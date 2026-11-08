@@ -1,7 +1,7 @@
 [project]
 site_name = "Zero Auth Lite"
 site_description = "Readable authentication, authorization, OAuth2, and OpenID Connect for FastAPI."
-site_url = "https://emmanuel-io.github.io/zero-auth-lite/"
+site_url = "https://zero-auth-lite.emmanuel-io.com"
 repo_url = "https://github.com/emmanuel-io/zero-auth-lite"
 repo_name = "emmanuel-io/zero-auth-lite"
 docs_dir = "docs"
