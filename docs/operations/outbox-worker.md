@@ -36,3 +36,19 @@ registered event without a notification builder is also terminal and signals a
 code or deployment mismatch.
 Configuration failures while constructing the mail service stop worker startup
 so operators can correct them.
+
+Processed events remain for `notification_outbox.retention_seconds`. At each
+cleanup interval, the worker drains events past a fixed retention cutoff in
+transactions of at most `cleanup_batch_size` rows. Each batch commits before
+the next begins, releasing SQLite's writer between batches. Shutdown is checked
+between batches; a backlog is not limited to one batch per interval.
+
+The same worker also cleans up workflow tokens after they have been consumed
+or expired for at least `retention_seconds`, using the same cleanup interval
+and batch size. Tokens for an email with any pending notification are retained,
+including claimed or retrying notifications. Those records let retries recover
+the same token and prevent older queued requests from replacing newer tokens.
+Each batch selects pending email IDs once, rather than searching the pending
+queue separately for every token. Payloads without an email ID do not block
+cleanup for other addresses.
+Keep the outbox worker running to perform both retention tasks.
