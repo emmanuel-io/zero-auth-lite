@@ -1,5 +1,6 @@
 """Tests for OAuth2 token persistence DTOs."""
 
+from dataclasses import replace
 from datetime import datetime, timedelta, UTC
 from typing import Any
 
@@ -17,6 +18,7 @@ from app.oauth2.tokens.dtos import (
 )
 from pydantic import ValidationError
 
+from tests.fixtures.oauth2_state import user_access_payload
 from tests.identifiers import deterministic_uuid
 
 
@@ -141,4 +143,29 @@ def test_new_machine_session_rejects_user_token_claims() -> None:
             user_id=None,
             organization_id=None,
             include_refresh_token=False,
+        )
+
+
+@pytest.mark.parametrize("mismatch", ["client", "scope", "user-principal"])
+def test_new_session_rejects_claims_inconsistent_with_its_authority(
+    mismatch: str,
+) -> None:
+    """Reject client, scope, and principal disagreement before writing a session."""
+    payload = user_access_payload()
+    client_id = payload.client_id
+    if mismatch == "client":
+        client_id = deterministic_uuid("other-client")
+    if mismatch == "scope":
+        payload = replace(payload, scope="other")
+    if mismatch == "user-principal":
+        payload = replace(payload, principal_type=PrincipalType.CLIENT)
+    with pytest.raises(ValueError, match=r"must match|invalid principal type"):
+        NewTokenSessionDTO(
+            access_payload=payload,
+            grant_type=OAuth2SessionGrantType.AUTHORIZATION_CODE,
+            client_id=client_id,
+            scope="read",
+            user_id=1,
+            organization_id=2,
+            include_refresh_token=True,
         )
