@@ -1,0 +1,46 @@
+{
+  "source_scope": "app",
+  "policy": "Application code stays unchanged; no coverage exclusions or fabricated states.",
+  "blockers": [
+    {
+      "source": "app/oauth2/settings.py",
+      "line": 192,
+      "destination": "193",
+      "status": "unreachable under current invariants",
+      "proof": "validate_startup_key_material returns at lines 187-188 when protocol_enabled is false. protocol_enabled is has_enabled_grants or jwks_enabled. At lines 190-192, signing_required is has_enabled_grants and verification_required is signing_required or jwks_enabled. The later not verification_required condition is therefore false whenever execution reaches it. Settings are frozen, and no intervening operation changes these inputs.",
+      "resolution": "Requires a separately authorized application-code correction. The branch checker must continue to count this outcome."
+    },
+    {
+      "source": "app/oauth2/authorization/code_exchange.py",
+      "line": 110,
+      "destination": "111",
+      "status": "unreachable under current invariants",
+      "proof": "OAuth2AuthorizationCodeDB has a CHECK constraint requiring code_challenge_method = S256. Canonical SQLite connections enable foreign keys and enforce CHECK constraints. A stored code read by the canonical server cannot take the non-S256 branch without violating the schema.",
+      "resolution": "Requires a separately authorized application-code correction; do not fabricate a persisted row that violates the CHECK constraint."
+    },
+    {
+      "source": "app/workflow_tokens/service.py",
+      "line": 175,
+      "destination": "176",
+      "status": "unreachable under current invariants",
+      "proof": "issue_token_for_event finds the existing row by a non-null source_event_id. UserWorkflowTokenDB.event_derivation_fields requires derivation_key_id to be non-null whenever source_event_id is non-null. Therefore an existing event token cannot have a missing derivation key identifier in the canonical schema.",
+      "resolution": "Requires a separately authorized application-code correction; do not disable constraints or manufacture an invalid row."
+    },
+    {
+      "source": "app/oauth2/tokens/introspection.py",
+      "line": 126,
+      "destination": "127",
+      "status": "unreachable under current invariants",
+      "proof": "The refresh family query matches refresh_token_hash to a non-null computed digest. OAuth2TokenStateDB.refresh_pair requires refresh_expires_at to be non-null whenever refresh_token_hash is non-null. A matching canonical SQLite row therefore cannot have a missing refresh deadline.",
+      "resolution": "Requires a separately authorized application-code correction; do not fabricate a query result that violates refresh_pair."
+    },
+    {
+      "source": "app/oauth2/tokens/refresh.py",
+      "line": 194,
+      "destination": "195",
+      "status": "unreachable under current invariants",
+      "proof": "handle_refresh_token_grant obtains its family through _load_refresh_family, which queries refresh_token_hash with a non-null digest. OAuth2TokenStateDB.refresh_pair requires a non-null refresh_expires_at for that matching row. _require_unexpired_refresh_family therefore cannot receive a missing deadline from the canonical flow. Calling the private helper with an access-only family bypasses that invariant.",
+      "resolution": "Requires a separately authorized application-code correction; do not fabricate a refresh lookup result or call the private helper with an unrelated access-only family."
+    }
+  ]
+}

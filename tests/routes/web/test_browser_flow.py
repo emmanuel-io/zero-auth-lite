@@ -10,7 +10,7 @@ from app.oauth2.authorization.code import create_s256_code_challenge
 from app.web.routes import BrowserPageRoute, ManagementPageRoute
 from fastapi import APIRouter, FastAPI, HTTPException, status
 
-from tests.fixtures.auth import UserCredentials
+from tests.fixtures.auth import login_browser, UserCredentials
 from tests.fixtures.oauth2 import (
     CODE_VERIFIER,
     create_public_authorization_code_client,
@@ -25,6 +25,71 @@ CONTENT_SECURITY_POLICY = (
     "default-src 'none'; style-src 'self'; script-src 'self'; form-action 'self'; "
     "connect-src 'self'; frame-ancestors 'none'; base-uri 'none'"
 )
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "continuation",
+    [
+        {},
+        {"transaction_id": "opaque-transaction"},
+        {"user_code": "ABCD-EFGH"},
+        {"return_url": "/management?view=full"},
+        {"return_url": "https://untrusted.example/path"},
+        {
+            "transaction_id": "opaque-transaction",
+            "user_code": "ABCD-EFGH",
+            "return_url": "/management",
+        },
+    ],
+)
+async def test_failed_login_preserves_only_safe_continuation_state(
+    client: httpx.AsyncClient, continuation: dict[str, str]
+) -> None:
+    """A credential failure retains supported state without creating authority."""
+    page = await client.get("/login")
+    response = await client.post(
+        "/login",
+        data={
+            "email": "unknown@example.com",
+            "password": "wrong-password",
+            "csrf_token": _hidden_value(page, "csrf_token"),
+            **continuation,
+        },
+        headers={"Origin": TEST_ORIGIN},
+        follow_redirects=False,
+    )
+    assert response.status_code == status.HTTP_303_SEE_OTHER
+    destination = urlparse(response.headers["location"])
+    assert destination.path == "/login"
+    expected = {"error": ["invalid"]}
+    expected.update(
+        {
+            name: [value]
+            for name, value in continuation.items()
+            if name != "return_url" or value.startswith("/")
+        }
+    )
+    assert parse_qs(destination.query) == expected
+    assert "sessionid" not in response.cookies
+    assert response.headers["cache-control"] == "no-store"
+
+
+@pytest.mark.asyncio
+async def test_invalid_device_decision_renders_an_actionable_browser_error(
+    client: httpx.AsyncClient, verified_user_credentials: UserCredentials
+) -> None:
+    """Authenticated users can recover from expired or unknown device codes."""
+    login = await login_browser(client, verified_user_credentials)
+    response = await client.post(
+        "/oauth2/device/verify",
+        data={"user_code": "ABCD-EFGH", "decision": "approve"},
+        headers={"Origin": TEST_ORIGIN, "X-CSRF-Token": login.headers["x-csrf-token"]},
+    )
+    assert response.status_code == status.HTTP_400_BAD_REQUEST
+    assert "Invalid or expired code" in response.text
+    assert "Try another code" in response.text
+    _assert_secure_html_headers(response)
 
 
 def _hidden_value(response: httpx.Response, name: str) -> str:

@@ -124,3 +124,19 @@ def test_rotated_access_token_does_not_outlive_family_deadline() -> None:
 
     assert tokens.access_expires_at == deadline
     assert tokens.access_token_lifetime_seconds == ROTATED_ACCESS_LIFETIME_SECONDS
+
+
+@pytest.mark.parametrize("seconds_remaining", [-1, 0, 0.5])
+def test_deadline_must_allow_a_positive_whole_second(seconds_remaining: float) -> None:
+    """Reject expired and subsecond families before signing unusable material."""
+    with pytest.raises(ValueError, match="deadline must be in the future"):
+        create_issued_tokens(
+            access_payload=create_client_access_token_payload(
+                client_id=deterministic_uuid("client"), audience=JWT_AUDIENCE
+            ),
+            access_token_lifetime_seconds=60,
+            refresh_token_lifetime_seconds=120,
+            issuer=JWT_ISSUER,
+            key=ed25519.Ed25519PrivateKey.generate(),
+            refresh_deadline=datetime.now(UTC) + timedelta(seconds=seconds_remaining),
+        )

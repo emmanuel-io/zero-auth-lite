@@ -11,6 +11,7 @@ Usage:
 Commands:
   test       Run pytest
   coverage   Run pytest and generate the local HTML coverage report
+  branch-coverage  Check exact branch coverage in the existing XML report
   mypy       Run mypy
   ty         Run ty
   ruff       Run ruff check
@@ -30,6 +31,9 @@ main() {
   case "$1" in
     test)
       uv run pytest
+      ;;
+    branch-coverage)
+      uv run python -m scripts.check_branch_coverage
       ;;
     coverage)
       uv run pytest

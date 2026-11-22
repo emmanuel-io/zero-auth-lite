@@ -2,6 +2,7 @@
 
 import pytest
 from app.db.models.organization_membership import OrganizationMembershipDB
+from app.identity.services.access_invariants import UserAccessInvariantService
 from app.identity.users.commands import (
     UserCreateCommand,
     UserOnboardingMode,
@@ -195,3 +196,90 @@ async def test_lifecycle_does_not_invite_user_with_established_password(
         await lifecycle.resend_invitation(target=target)
 
     assert publisher.events == []
+
+
+@pytest.mark.asyncio
+async def test_empty_lifecycle_operations_have_no_security_side_effects(
+    app: FastAPI,
+) -> None:
+    """No-op updates and empty deletion requests do not revoke user authority."""
+    organization = await create_organization(app, name="No-op lifecycle")
+    created = await create_user(
+        app, organization_id=organization.id, email="noop@example.com"
+    )
+    publisher = FakeNotificationPublisher()
+    async with app.state.core_session_factory() as session:
+        target = await load_user(session, created.id)
+        membership = await session.get(OrganizationMembershipDB, created.id)
+        lifecycle = build_lifecycle(app, session, publisher=publisher)
+        result, result_membership = await lifecycle.update(
+            target=target,
+            membership=membership,
+            command=UserUpdateCommand(),
+            email_policy=EmailUpdatePolicy.PENDING_VERIFICATION_ONLY,
+        )
+        assert result is target
+        assert result_membership is membership
+        assert target.sessions_invalid_before is None
+        assert await lifecycle.delete(targets=()) == 0
+        await UserAccessInvariantService(session).protect_delete(targets=())
+    assert publisher.events == []
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "changes",
+    [
+        {"role": OrganizationMembershipRole.MEMBER},
+        {"is_active": False},
+        {"email_verified": False},
+    ],
+)
+async def test_update_preserves_the_final_accessible_organization_admin(
+    app: FastAPI, changes: dict[str, object]
+) -> None:
+    """Protect administrator access before applying email or membership changes."""
+    organization = await create_organization(app, name="Final accessible admin")
+    created = await create_user(
+        app,
+        organization_id=organization.id,
+        email="last-admin@example.com",
+        role=OrganizationMembershipRole.ADMIN,
+    )
+    async with app.state.core_session_factory() as session:
+        target = await load_user(session, created.id)
+        membership = await session.get(OrganizationMembershipDB, created.id)
+        with pytest.raises(LastActiveOrganizationAdminError):
+            await build_lifecycle(app, session).update(
+                target=target,
+                membership=membership,
+                command=UserUpdateCommand(**changes),
+                email_policy=EmailUpdatePolicy.PENDING_VERIFICATION_ONLY,
+            )
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "changes", [{"is_operator": False}, {"is_active": False}, {"email_verified": False}]
+)
+async def test_update_preserves_the_final_accessible_operator(
+    app: FastAPI, changes: dict[str, object]
+) -> None:
+    """Protect the operator before any security-sensitive fields are modified."""
+    organization = await create_organization(app, name="Final accessible operator")
+    created = await create_user(
+        app,
+        organization_id=organization.id,
+        email="last-operator@example.com",
+        is_operator=True,
+    )
+    async with app.state.core_session_factory() as session:
+        target = await load_user(session, created.id)
+        membership = await session.get(OrganizationMembershipDB, created.id)
+        with pytest.raises(LastActiveOperatorError):
+            await build_lifecycle(app, session).update(
+                target=target,
+                membership=membership,
+                command=UserUpdateCommand(**changes),
+                email_policy=EmailUpdatePolicy.PENDING_VERIFICATION_ONLY,
+            )
