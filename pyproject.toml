@@ -89,6 +89,10 @@ pythonpath = ["."]
 testpaths = ["tests"]
 norecursedirs = ["__pycache__"]
 
+[tool.coverage.run]
+# SQLAlchemy's async bridge switches greenlets; aiosqlite also uses threads.
+concurrency = ["greenlet", "thread"]
+
 [tool.ruff]
 src = ["app", "tests", "docs/snippets", "scripts"]
 target-version = "py312"
