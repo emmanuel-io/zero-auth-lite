@@ -1,5 +1,6 @@
 """Tests for SMTP provider transport and message construction."""
 
+import smtplib
 import ssl
 from unittest.mock import patch
 
@@ -110,3 +111,15 @@ def test_plain_smtp_does_not_create_a_tls_context() -> None:
             provider._send_sync(_message())  # noqa: SLF001
 
     create_context.assert_not_called()
+
+
+@pytest.mark.asyncio
+async def test_smtp_rejection_is_translated_by_the_public_send_method() -> None:
+    """Keep SMTP protocol failures behind the mail delivery error contract."""
+    provider = SMTPMailProvider(settings=MailSettings())
+    with (
+        patch("app.mail.smtp.smtplib.SMTP", side_effect=smtplib.SMTPException),
+        pytest.raises(MailDeliveryError) as caught,
+    ):
+        await provider.send(_message())
+    assert isinstance(caught.value.__cause__, smtplib.SMTPException)

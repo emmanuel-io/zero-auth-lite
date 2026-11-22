@@ -4,6 +4,7 @@ import asyncio
 import signal
 from collections.abc import Callable
 from typing import Never
+from unittest.mock import Mock
 
 import pytest
 
@@ -71,3 +72,23 @@ def test_external_stop_event_does_not_install_process_signals(
 
     with worker.worker_stop_event(external_stop_event) as stop_event:
         assert stop_event is external_stop_event
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("unsupported_removal", [False, True])
+async def test_owned_worker_signals_are_removed_on_exception(
+    monkeypatch: pytest.MonkeyPatch, *, unsupported_removal: bool
+) -> None:
+    """Restore process signal ownership even when the worker body fails."""
+    loop = FakeSignalLoop()
+    loop.remove_signal_handler = Mock(
+        side_effect=NotImplementedError if unsupported_removal else None
+    )
+    monkeypatch.setattr(asyncio, "get_running_loop", lambda: loop)
+    with pytest.raises(LookupError), worker.worker_stop_event() as stop_event:
+        raise LookupError
+    assert not stop_event.is_set()
+    assert [call.args[0] for call in loop.remove_signal_handler.call_args_list] == [
+        signal.SIGINT,
+        signal.SIGTERM,
+    ]

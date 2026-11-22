@@ -5,11 +5,11 @@ from typing import cast, TYPE_CHECKING
 
 import pytest
 from app.core.errors.handlers import app_error_handler
-from app.db.dependencies import DbSessionDep
+from app.db.dependencies import database_session, DbSessionDep, is_sqlite_busy_error
 from app.db.errors import DatabaseBusyError
 from app.settings.root import Settings
 from app.settings.state import set_settings_snapshot
-from fastapi import FastAPI, status
+from fastapi import FastAPI, Request, status
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy.exc import OperationalError
 
@@ -72,6 +72,28 @@ async def test_commit_failure_happens_before_response_is_sent() -> None:
 
     assert response.status_code == status.HTTP_500_INTERNAL_SERVER_ERROR
     assert session.rollback_called is True
+
+
+@pytest.mark.parametrize("message", ["database is busy", "disk I/O error"])
+def test_busy_detection_without_driver_error_code(message: str) -> None:
+    """Recognize fallback messages without hiding unrelated errors."""
+    error = OperationalError("COMMIT", {}, sqlite3.OperationalError(message))
+    assert is_sqlite_busy_error(error) is (message == "database is busy")
+
+
+@pytest.mark.asyncio
+async def test_unrelated_operational_error_is_rolled_back_and_preserved() -> None:
+    """Do not translate permanent SQLite faults into retryable contention."""
+    failure = OperationalError("COMMIT", {}, sqlite3.OperationalError("disk I/O error"))
+    session = _FailingSession(failure)
+    app = FastAPI()
+    app.state.core_session_factory = lambda: _SessionContext(session)
+    request = Request({"type": "http", "app": app})
+    with pytest.raises(OperationalError) as caught:
+        async with database_session(request):
+            pass
+    assert caught.value is failure
+    assert session.rollback_called
 
 
 @pytest.mark.asyncio
