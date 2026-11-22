@@ -34,3 +34,23 @@ def test_form_csrf_cookie_name_is_derived_from_csrf_settings() -> None:
     assert CSRFSettings(cookie_name="custom-csrf").form_cookie_name == (
         "custom-csrf-form"
     )
+
+
+@pytest.mark.parametrize(
+    "values",
+    [
+        {"public_origin": None},
+        {"trusted_origins": "not-a-sequence"},
+        {"public_origin": 123},
+        {"trusted_origins": [123]},
+    ],
+)
+def test_origin_settings_preserve_optional_values_and_reject_wrong_types(
+    values: dict[str, object],
+) -> None:
+    """Let field validation reject invalid types instead of coercing origins."""
+    if values == {"public_origin": None}:
+        assert CSRFSettings(**values).public_origin is None
+    else:
+        with pytest.raises(ValidationError):
+            CSRFSettings(**values)

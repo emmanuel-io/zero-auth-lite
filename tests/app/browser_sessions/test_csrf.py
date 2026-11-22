@@ -2,19 +2,25 @@
 
 from http.cookies import SimpleCookie
 from types import SimpleNamespace
+from unittest.mock import AsyncMock
 
 import pytest
 from app.browser_sessions.csrf import (
+    require_logout_csrf_if_session_is_valid,
     validate_double_submit_csrf,
     validate_request_origin,
 )
+from app.browser_sessions.enums import CSRFPattern
 from app.browser_sessions.errors import (
+    BrowserSessionInvalidError,
     CSRFCookieHeaderMismatchError,
+    CSRFHeaderSessionMismatchError,
     CSRFMissingCookieError,
     CSRFMissingHeaderError,
     CSRFRequestSourceMissingError,
     CSRFRequestSourceUntrustedError,
 )
+from app.browser_sessions.lifecycle import BrowserSessionLifecycleService
 from app.browser_sessions.settings import CSRFSettings
 from app.core.compare import constant_time_equals
 from starlette.requests import Request
@@ -159,6 +165,61 @@ def test_validate_request_origin_can_be_disabled() -> None:
     validate_request_origin(
         request=make_request(),
         csrf_settings=CSRFSettings(origin_check_enabled=False),
+    )
+
+
+def test_same_origin_validation_does_not_require_a_public_origin() -> None:
+    """Direct same-origin requests remain valid without a configured public URL."""
+    validate_request_origin(
+        request=make_request(headers={"origin": "https://api.test"}),
+        csrf_settings=CSRFSettings(public_origin=None, trusted_origins=()),
+    )
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("submitted", [None, "wrong", CSRF_VALUE])
+async def test_logout_synchronizer_requires_the_live_session_token(
+    submitted: str | None,
+) -> None:
+    """Bind logout CSRF to server-side authority instead of an arbitrary cookie."""
+    lifecycle = AsyncMock(spec=BrowserSessionLifecycleService)
+    lifecycle.get_session_csrf.return_value = CSRF_VALUE
+    settings = CSRFSettings(pattern=CSRFPattern.SYNCHRONIZER_TOKEN)
+    headers = {"origin": "https://api.test"}
+    if submitted is not None:
+        headers[settings.header_name] = submitted
+    if submitted == CSRF_VALUE:
+        assert await require_logout_csrf_if_session_is_valid(
+            request=make_request(headers=headers),
+            lifecycle_service=lifecycle,
+            csrf_settings=settings,
+            session_id="session",
+        )
+    else:
+        error = (
+            CSRFMissingHeaderError
+            if submitted is None
+            else CSRFHeaderSessionMismatchError
+        )
+        with pytest.raises(error):
+            await require_logout_csrf_if_session_is_valid(
+                request=make_request(headers=headers),
+                lifecycle_service=lifecycle,
+                csrf_settings=settings,
+                session_id="session",
+            )
+
+
+@pytest.mark.asyncio
+async def test_logout_of_an_invalid_session_does_not_require_csrf() -> None:
+    """Expired browser authority can be cleared without authenticating a mutation."""
+    lifecycle = AsyncMock(spec=BrowserSessionLifecycleService)
+    lifecycle.get_session_csrf.side_effect = BrowserSessionInvalidError
+    assert not await require_logout_csrf_if_session_is_valid(
+        request=make_request(),
+        lifecycle_service=lifecycle,
+        csrf_settings=CSRFSettings(),
+        session_id="expired",
     )
 
 

@@ -1,10 +1,13 @@
 """Tests for current-user self-service."""
 
 import pytest
+from app.core.errors.common import ObjectNotFoundError
+from app.db.models.user import UserDB
 from app.identity.errors import CurrentPasswordMismatchError
 from app.identity.services.self import UserSelfService
 from app.identity.users.dtos import UserPasswordChangeDTO, UserSelfPatchDTO
 from fastapi import FastAPI
+from sqlalchemy import delete
 
 from .helpers import (
     build_lifecycle,
@@ -90,3 +93,50 @@ async def test_self_service_changes_password(app: FastAPI) -> None:
                 new_password=NEW_PASSWORD,
             )
         )
+
+
+@pytest.mark.asyncio
+async def test_empty_self_patch_preserves_the_current_profile(app: FastAPI) -> None:
+    """An omitted patch leaves profile and security authority unchanged."""
+    organization = await create_organization(app, name="Self no-op")
+    actor = await create_user(
+        app, organization_id=organization.id, email="self-noop@example.com"
+    )
+    async with app.state.core_session_factory() as session:
+        service = UserSelfService(
+            db_session=session,
+            user_ctx=user_context(actor),
+            lifecycle=build_lifecycle(app, session),
+        )
+        assert await service.patch(data=UserSelfPatchDTO()) == await service.read()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("operation", ["read", "password"])
+async def test_self_service_rejects_a_deleted_identity(
+    app: FastAPI, operation: str
+) -> None:
+    """Stale service contexts cannot read or change an identity that was deleted."""
+    organization = await create_organization(app, name="Deleted self")
+    actor = await create_user(
+        app, organization_id=organization.id, email="deleted-self@example.com"
+    )
+    context = user_context(actor)
+    async with app.state.core_session_factory.begin() as session:
+        await session.execute(delete(UserDB).where(UserDB.id == actor.id))
+    async with app.state.core_session_factory() as session:
+        service = UserSelfService(
+            db_session=session,
+            user_ctx=context,
+            lifecycle=build_lifecycle(app, session),
+        )
+        if operation == "read":
+            with pytest.raises(ObjectNotFoundError):
+                await service.read()
+        else:
+            with pytest.raises(ObjectNotFoundError):
+                await service.change_password(
+                    data=UserPasswordChangeDTO(
+                        current_password=TEST_PASSWORD, new_password=NEW_PASSWORD
+                    )
+                )
