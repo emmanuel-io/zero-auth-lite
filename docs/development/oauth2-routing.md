@@ -35,50 +35,39 @@ errors back to a client.
 
 ### Authorization Request
 
-Authorization request parameters belong in `Query` fields or a typed query
-dependency:
+GET and form POST authorization requests share `AuthorizationRequestFields` in
+`app/oauth2/authorization/forms.py`. The Pydantic model declares the transport
+constraints once; each route selects its input location:
 
 ```python
-class AuthorizationRequestParams:
-    def __init__(
-        self,
-        response_type: Annotated[Literal["code"], Query()],
-        client_id: Annotated[str, Query(min_length=1)],
-        redirect_uri: Annotated[AnyUrl, Query()],
-        code_challenge: Annotated[str, Query(pattern=r"^[A-Za-z0-9_-]{43,128}$")],
-        code_challenge_method: Annotated[Literal["S256"], Query()],
-        scope: Annotated[str | None, Query()] = None,
-        state: Annotated[str | None, Query()] = None,
-        nonce: Annotated[str | None, Query()] = None,
-    ) -> None: ...
+# GET /oauth2/authorize
+params: Annotated[AuthorizationRequestFields, Query()]
+
+# POST /oauth2/authorize
+params: Annotated[AuthorizationRequestFields, Form()]
 ```
 
-Adapt exact PKCE constraints to the current policy, but keep them typed and
-visible in the route contract.
+Fields remain flat query parameters or form fields. The model ignores unknown
+fields. Client and redirect-URI trust, response-type policy, and PKCE policy
+remain explicit service decisions so errors redirect only to a trusted client.
 
 ### Token Form
 
-Token request parameters belong in
-`application/x-www-form-urlencoded` `Form` fields:
+Token request parameters belong in an `application/x-www-form-urlencoded`
+Pydantic form model. `TokenRequestForm` in `app/oauth2/grants/dependencies.py`
+declares the supported raw fields and their transport bounds:
 
 ```python
-class TokenRequestForm:
-    def __init__(
-        self,
-        grant_type: Annotated[OAuth2GrantType, Form()],
-        client_id: Annotated[str | None, Form()] = None,
-        client_secret: Annotated[str | None, Form()] = None,
-        code: Annotated[str | None, Form()] = None,
-        redirect_uri: Annotated[str | None, Form()] = None,
-        code_verifier: Annotated[str | None, Form()] = None,
-        refresh_token: Annotated[str | None, Form()] = None,
-        device_code: Annotated[str | None, Form()] = None,
-        scope: Annotated[str | None, Form()] = None,
-    ) -> None: ...
+async def get_token_grant_request(
+    form: Annotated[TokenRequestForm, Form()],
+) -> GrantRequest:
+    return parse_token_grant(form.model_dump())
 ```
 
-Grant-specific conditional rules still belong in domain parsing and services,
-not in a giant endpoint signature.
+The transport model ignores unknown fields. The explicit grant parser selects
+relevant fields, requires grant-specific values, and builds the domain request.
+Client authentication remains a separate dependency. The route boundary maps
+unsupported grant types and other transport failures to OAuth2 errors.
 
 ### Revocation And Introspection
 
@@ -88,6 +77,11 @@ Revocation and introspection requests keep these fields in the form body:
 - `token_type_hint`
 - `client_id`
 - `client_secret`
+
+`TokenManagementForm` supplies `token` and `token_type_hint` for both routes.
+Client-authentication dependencies supply the credentials from the same flat
+form body. The token model ignores sibling credential fields, while each
+dependency retains its own authentication policy.
 
 Never move any of these into query parameters.
 

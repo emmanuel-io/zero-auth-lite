@@ -86,12 +86,17 @@ def _form_schema(app: FastAPI, path: str) -> dict[str, Any]:
         "application/x-www-form-urlencoded"
     ]["schema"]
     reference = form.get("$ref")
-    if reference is None:
+    if reference is not None:
+        form = schema["components"]["schemas"][reference.rsplit("/", 1)[1]]
+    if "allOf" not in form:
         return cast("dict[str, Any]", form)
-    return cast(
-        "dict[str, Any]",
-        schema["components"]["schemas"][reference.rsplit("/", 1)[1]],
-    )
+    properties = dict(form.get("properties", {}))
+    required = set(form.get("required", []))
+    for part in form["allOf"]:
+        component = schema["components"]["schemas"][part["$ref"].rsplit("/", 1)[1]]
+        properties.update(component.get("properties", {}))
+        required.update(component.get("required", []))
+    return {**form, "properties": properties, "required": sorted(required)}
 
 
 def test_openapi_exposes_membership_roles(
@@ -171,6 +176,21 @@ def test_authorization_openapi_separates_requests_and_decisions(
         "code_challenge_method",
         "nonce",
     }
+    required_fields = {
+        "response_type",
+        "client_id",
+        "redirect_uri",
+        "code_challenge",
+        "code_challenge_method",
+    }
+    assert set(request_form["required"]) == required_fields
+    assert {
+        name for name, item in parameters.items() if item["required"]
+    } == required_fields
+    assert (
+        request_form["properties"]["state"]["anyOf"][0]["maxLength"]
+        == OAuth2Specs.STATE_LENGTH_MAX
+    )
     decision_form = _form_schema(app, "/oauth2/authorize/decision")
     assert set(decision_form["properties"]) == {
         "transaction_id",
@@ -320,7 +340,13 @@ def test_token_protocol_openapi_uses_forms_and_basic_auth(app: FastAPI) -> None:
     assert introspection["security"] == [{"OAuth2ClientBasic": []}, {}]
     assert "422" not in introspection["responses"]
     for path in ("/oauth2/revoke", "/oauth2/introspect"):
-        hint = _form_schema(app, path)["properties"]["token_type_hint"]
+        form_schema = _form_schema(app, path)
+        assert form_schema["required"] == ["token"]
+        token = form_schema["properties"]["token"]
+        assert token["minLength"] == 1
+        assert token["maxLength"] == OAuth2Specs.PROTOCOL_VALUE_LENGTH_MAX
+        hint = form_schema["properties"]["token_type_hint"]
+        assert hint["anyOf"][0]["maxLength"] == OAuth2Specs.GRANT_TYPE_LENGTH_MAX
         assert "enum" not in hint
     assert (
         "content" not in _operation(app, "/oauth2/revoke", "post")["responses"]["200"]
@@ -1371,6 +1397,12 @@ def test_device_forms_and_referenced_security_schemes_are_defined(
         "client_secret",
         "scope",
     }
+    assert (
+        _form_schema(app, "/oauth2/device_authorization")["properties"]["scope"][
+            "anyOf"
+        ][0]["maxLength"]
+        == OAuth2Specs.SCOPE_LIST_LENGTH_MAX
+    )
     assert _operation(app, "/oauth2/device_authorization", "post")["requestBody"][
         "required"
     ]

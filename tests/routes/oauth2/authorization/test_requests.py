@@ -33,21 +33,26 @@ pytestmark = pytest.mark.api
 
 @pytest.mark.asyncio
 @pytest.mark.negative
+@pytest.mark.parametrize("method", ["GET", "POST"])
 async def test_authorize_rejects_oversized_protocol_state(
     client: httpx.AsyncClient,
+    method: str,
 ) -> None:
     """Reject oversized state through the OAuth2 error boundary, not as 422."""
 
-    response = await client.get(
+    fields = {
+        "response_type": "code",
+        "client_id": str(deterministic_uuid("public-client")),
+        "redirect_uri": "https://client.example/callback",
+        "state": "x" * (OAuth2Specs.STATE_LENGTH_MAX + 1),
+        "code_challenge": create_s256_code_challenge(code_verifier=CODE_VERIFIER),
+        "code_challenge_method": "S256",
+    }
+    response = await client.request(
+        method,
         "/oauth2/authorize",
-        params={
-            "response_type": "code",
-            "client_id": str(deterministic_uuid("public-client")),
-            "redirect_uri": "https://client.example/callback",
-            "state": "x" * (OAuth2Specs.STATE_LENGTH_MAX + 1),
-            "code_challenge": create_s256_code_challenge(code_verifier=CODE_VERIFIER),
-            "code_challenge_method": "S256",
-        },
+        params=fields if method == "GET" else None,
+        data=fields if method == "POST" else None,
     )
 
     assert response.status_code == status.HTTP_400_BAD_REQUEST
@@ -401,3 +406,29 @@ async def test_authorize_rejects_inactive_client(
     )
 
     assert response.status_code == status.HTTP_400_BAD_REQUEST
+
+
+@pytest.mark.asyncio
+@pytest.mark.negative
+@pytest.mark.parametrize("decision", ["", "invalid"])
+async def test_consent_rejects_malformed_decision(
+    app: FastAPI,
+    client: httpx.AsyncClient,
+    verified_user_credentials: UserCredentials,
+    decision: str,
+) -> None:
+    """Reject empty and unknown decisions through the protocol boundary."""
+    login = await login_browser_session(client, verified_user_credentials)
+    csrf_header = app.state.settings.browser_session.csrf.header_name
+
+    response = await client.post(
+        "/oauth2/authorize/decision",
+        data={"transaction_id": "unused-transaction", "decision": decision},
+        headers={
+            "Origin": str(client.base_url).rstrip("/"),
+            csrf_header: login.headers[csrf_header],
+        },
+    )
+
+    assert response.status_code == status.HTTP_400_BAD_REQUEST
+    assert response.json() == {"error": "invalid_request"}
