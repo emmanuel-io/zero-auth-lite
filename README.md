@@ -1,207 +1,164 @@
-# Zero Auth Lite
+# ZeroAuthLite
 
-Zero Auth Lite is a readable FastAPI reference server for authentication and
-authorization.
+**Authentication without the enterprise complexity.**
 
-It is designed to make browser sessions, user lifecycle management, CSRF,
-OAuth2, OpenID Connect, and token lifecycles easier to understand and test.
-It is a small educational identity provider, not a turnkey identity platform.
+ZeroAuthLite is a lightweight, open-source, self-hosted identity provider built
+with FastAPI and SQLite. It requires no external database or message broker.
+It provides user management, browser sessions, OAuth2, and OpenID Connect in a
+readable implementation you can inspect and operate.
 
-Zero Auth Lite targets prototypes, internal applications, and nominal-load
-deployments on one node. High-availability multi-node
-deployments are currently out of scope. Request rate limiting belongs at the
-deployment boundary and is not implemented by the server.
+**Early development:** APIs, configuration, and database schemas may change without
+backward compatibility. Review the [maturity and security considerations](#project-maturity-and-security)
+before deployment.
 
-## Project status: early development
+[![Quality](https://github.com/emmanuel-io/zero-auth-lite/actions/workflows/quality.yml/badge.svg)](https://github.com/emmanuel-io/zero-auth-lite/actions/workflows/quality.yml)
+[![Documentation](https://github.com/emmanuel-io/zero-auth-lite/actions/workflows/docs.yml/badge.svg)](https://github.com/emmanuel-io/zero-auth-lite/actions/workflows/docs.yml)
+[![Python 3.12+](https://img.shields.io/badge/python-3.12%2B-blue)](pyproject.toml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
-Zero Auth Lite is functional but not yet stable.
+[Website and documentation](https://zero-auth-lite.emmanuel-io.com/) ·
+[Getting started](https://zero-auth-lite.emmanuel-io.com/getting-started/installation/)
 
-APIs, configuration, database schema, and internal interfaces may change
-between releases without backward compatibility.
+## Why ZeroAuthLite?
+
+- **Small infrastructure footprint:** SQLite persistence, with no external
+  database or message broker dependency. Email workflows use an SMTP server.
+- **Developer control:** self-hosted authentication with explicit configuration,
+  readable flows, and focused feature modules.
+- **Standards-based integration:** OAuth2 grants and an OpenID Connect identity
+  layer with documented protocol boundaries.
+- **Understandable security decisions:** session, token, CSRF, and user lifecycle
+  behavior remain visible in the implementation and documentation.
+
+## Supported features
+
+- **User lifecycle:** registration, invitations, email verification, password
+  reset, profile updates, activation, deactivation, and account deletion.
+- **Browser authentication:** login, logout, persistent sessions, CSRF protection,
+  session inspection and revocation, and built-in authentication pages.
+- **Authorization and administration:** operator and organization-admin roles,
+  organization-scoped user administration, permissions, OAuth2 scopes, and
+  browser-based management pages.
+- **OAuth2:** authorization code with mandatory PKCE S256, client credentials,
+  device code, refresh-token rotation, revocation, introspection, and
+  authorization-server metadata.
+- **OpenID Connect:** discovery, JWKS, signed ID tokens, and UserInfo.
+- **Authentication email:** SMTP delivery through a persistent notification
+  outbox and a separate worker.
+
+Capabilities are configurable; see the [settings reference](docs/reference/settings.md)
+and [route reference](docs/reference/routes.md) for the exact supported surface.
+
+## Quick start with Docker Compose
+
+This is a **local development stack**, including Caddy HTTPS and Mailpit for
+email inspection. It is not a production deployment template; the supplied
+configuration and signing keys are for local use only.
+
+Prerequisites: Git, Docker with Compose, and OpenSSL to generate local secrets.
+Use a POSIX shell; on Windows, use WSL.
+
+```bash
+git clone https://github.com/emmanuel-io/zero-auth-lite.git
+cd zero-auth-lite
+```
+
+**Before starting**, follow the [Compose installation instructions](docs/getting-started/installation.md#local-compose-stack)
+to prepare `zero-auth-lite.toml`, configure the first operator, and replace the
+secret placeholders using the linked [initial configuration guide](docs/getting-started/configuration.md).
+Then start the stack:
+
+```bash
+ZA_CONFIG_FILE=./zero-auth-lite.toml docker compose up --build
+```
+
+Compose runs database migrations and starts the server and all three workers.
+Complete the [local HTTPS and certificate setup](docs/getting-started/installation.md#local-https-certificates),
+then sign in at <https://auth.zero-auth-lite.localhost:8443/login>. The installation
+guide covers local hostname resolution, bootstrap credential removal, and the
+other service URLs. Continue with [your first OAuth2 client](docs/getting-started/first-client.md).
+
+Stop with `docker compose down`; named volumes retain the database and Caddy
+state. For direct Python execution, see [installation](docs/getting-started/installation.md)
+and [development setup](docs/development/setup.md).
+
+## Architecture
+
+```mermaid
+flowchart LR
+    Browser[Browser] --> Proxy[Caddy / HTTPS]
+    Client[OAuth2 / OIDC client] --> Proxy
+    Proxy --> Server[FastAPI server]
+    Server --> Database[(SQLite)]
+    Workers[Notification and cleanup workers] --> Database
+    Workers --> SMTP[SMTP / local Mailpit]
+```
+
+One application node owns identity, browser sessions, clients, and token state.
+The server composes `/api/v1` application endpoints, `/oauth2` protocol endpoints,
+issuer-derived discovery routes, and optional browser pages. Separate processes
+deliver notifications and clean up expired state using the same SQLite database.
+See [server composition](docs/development/composition.md) for implementation details.
+
+## Intended use cases
+
+- Prototypes and internal applications that need a self-hosted identity provider.
+- Single-node deployments with nominal load and no high-availability requirement,
+  after reviewing the operational and security requirements.
+- Learning, testing, and adapting OAuth2, OpenID Connect, and authentication flows
+  through executable code.
+
+## Scope and limitations
+
+SQLite is the only supported database. The supported architecture is a single
+application node; high availability and multi-node operation are not guaranteed.
+
+The project excludes SAML, SCIM, LDAP, social login, provider federation,
+enterprise IAM administration, and Kubernetes deployment templates. The
+OAuth2/OIDC subset excludes the password grant, implicit and hybrid flows,
+dynamic client registration, PAR, JAR, DPoP, and token exchange. OpenID Connect
+uses public subjects, Ed25519 signing, and the `openid`, `profile`, and `email`
+scopes; it does not implement every OIDC feature.
+
+## Project maturity and security
+
+**Early-development software:** APIs, configuration, database schemas, and internal
+interfaces may change without backward compatibility.
+
+ZeroAuthLite does not claim production readiness, OAuth2 or OpenID Connect
+certification, or independent security auditing. Internal tests are not external
+certification or a security audit.
+
+Deployments exposed to untrusted traffic **must enforce request rate limiting**
+at a trusted reverse proxy, gateway, or equivalent boundary. The server has no
+built-in request limiter. Operators also own TLS, secret management, signing-key
+rotation, SMTP infrastructure, backups, and monitoring. Review
+[deployment](docs/operations/deployment.md) and
+[security](docs/operations/security.md) before exposing the server.
 
 ## Documentation
 
-The documentation is organized by purpose:
+- [Installation](docs/getting-started/installation.md),
+  [configuration](docs/getting-started/configuration.md), and
+  [first OAuth2 client](docs/getting-started/first-client.md).
+- [Authentication and authorization](docs/guides/authentication-and-authorization.md),
+  [OAuth2 flows](docs/guides/oauth2-flows.md), and
+  [OpenID Connect](docs/guides/openid-connect.md).
+- [Operations](docs/operations/deployment.md): database, migrations, workers,
+  signing keys, and security.
+- Reference: [settings](docs/reference/settings.md),
+  [routes](docs/reference/routes.md), and [errors](docs/reference/errors.md).
 
-- [Getting started](docs/getting-started/installation.md): installation,
-  initial configuration, and first OAuth2 client.
-- [Guides](docs/guides/authentication-and-authorization.md): OAuth2, OIDC,
-  sessions, users, and organizations.
-- [Operations](docs/operations/deployment.md): deployment, persistence,
-  workers, backups, logging, and security.
-- Reference: canonical [settings](docs/reference/settings.md),
-  [routes](docs/reference/routes.md), and [error](docs/reference/errors.md)
-  contracts.
-- [Development](docs/development/setup.md): contributor setup, internal
-  architecture, tests, conventions, and contribution.
+## Development and contribution
 
-## Server Shape
+Development requires Python 3.12+, a POSIX environment, and `uv`. Start with
+[development setup](docs/development/setup.md) for native execution, checks,
+coverage reports, and documentation builds. See the
+[repository structure](docs/development/repository-structure.md) and
+[contribution checklist](docs/development/documentation.md) before submitting a
+pull request. Preserve the typed [OAuth2 routing contract](docs/development/oauth2-routing.md)
+when changing protocol endpoints.
 
-- `app/main.py` is the canonical FastAPI server entrypoint.
-- `app/openapi.py` composes generic, application-security, and OAuth2/OIDC
-  OpenAPI policies owned by their respective modules.
-- `app/browser_sessions/`, `app/oauth2/`, `app/oauth2/oidc/`, `app/workflow_tokens/`,
-  `app/identity/`, and `app/password/` hold the readable auth building blocks
-  used by the server.
-- `app/api/v1/auth/` owns the versioned registration, verification,
-  invitation, and password-recovery HTTP contract. Identity registration lives
-  in `app/identity/`, while `app/notifications/` builds durable auth
-  notifications and `app/mail/` owns mail transport and template rendering.
-- `app/api/v1/organization/` groups current-organization metadata, user administration,
-  and optional OAuth2 operations behind one settings-aware router.
-- `app/web/` provides the optional built-in Jinja login, consent, device, and
-  authentication-email pages without moving behavior out of auth services.
-- `/api/v1/organization/users` is organization-scoped and organization-admin-only.
-- `app/` also owns settings, database setup, and email delivery. Root-level
-  Caddy and Compose files run the local stack.
-- `tests/` focuses on behavior: login, logout, grants, discovery, JWKS, and
-  other end-to-end auth flows.
+## License
 
-## Supported Surface
-
-Zero Auth Lite demonstrates:
-
-- AuthN: registration, login, logout, browser sessions, CSRF, email
-  verification, password reset, and session revocation.
-- AuthZ: roles, permissions, organization boundaries, OAuth2 scopes, and bearer
-  principal resolution.
-- Administration: organization-scoped user listing, creation or invitation,
-  lifecycle updates through `PATCH`, organization-admin role management, and
-  organization-scoped full replacement and deletion through `PUT` and `DELETE`.
-- OAuth2 and OIDC: authorization code with PKCE, refresh tokens, client
-  credentials, device code, revocation, introspection, discovery, JWKS, ID
-  tokens, and UserInfo.
-
-It intentionally does not include SAML, SCIM, LDAP, social login, provider
-federation, enterprise IAM administration, bot or fraud detection, WAF or
-edge-security systems, built-in request rate limiting, or Kubernetes deployment
-templates. Deployments exposed to untrusted traffic must add request limiting
-at a trusted reverse proxy, gateway, or other deployment boundary.
-
-The OAuth2/OIDC subset also deliberately excludes password, implicit, hybrid,
-dynamic client registration, PAR, JAR, DPoP, and token exchange. Internal
-runtime and OpenAPI tests do not constitute external protocol certification;
-Zero Auth Lite does not claim OAuth2 or OpenID Connect certification.
-
-## Run Locally
-
-Native execution requires a POSIX operating system because bootstrap operations
-use a POSIX file lock. On Windows, use WSL or the Docker Compose stack instead
-of running the Python processes directly.
-
-```bash
-uv sync --all-groups --all-extras
-cp config/development.example.toml zero-auth-lite.toml
-uv run alembic upgrade head
-uv run uvicorn app.main:create_app --factory --reload --no-access-log --no-proxy-headers
-```
-
-Run these commands from the repository root so the server loads the copied
-`zero-auth-lite.toml` development profile. Open the UI through
-`http://localhost:8000` exactly; the profile intentionally uses non-secure,
-host-only cookies for that direct HTTP origin.
-
-In separate terminals from the same directory, run durable event delivery and
-OAuth2 persistence cleanup:
-
-```bash
-uv run python -m app.notifications.worker
-uv run python -m app.browser_sessions.cleanup_worker
-uv run python -m app.oauth2.cleanup_worker
-```
-
-Open `http://localhost:8000/` for the built-in landing page,
-`http://localhost:8000/login` for browser login,
-`http://localhost:8000/health/live` for process liveness,
-`http://localhost:8000/health/ready` for SQLite readiness, Swagger UI at
-`http://localhost:8000/api/docs`, or ReDoc at
-`http://localhost:8000/api/redocs`.
-The server-rendered authentication forms and interactive JSON adapters are
-enabled by default. Set `ZA_UI__IDENTITY_WORKFLOW_MODE=external` when a separate
-frontend should replace the built-in forms; use
-`ZA_API__INTERACTIVE_AUTH_ROUTES_ENABLED` to control the JSON adapters for sessions,
-identity workflows, and external OAuth2 interactions independently. This flag
-does not disable the `/me`, `/organization`, or `/server` APIs.
-`ZA_UI__MANAGEMENT_AUTHENTICATION` independently
-chooses the built-in or external management login, while
-`ZA_UI__OAUTH2_INTERACTION` chooses built-in, external, or disabled OAuth2
-interaction. See the [built-in UI](docs/guides/builtin-authentication-ui.md)
-and [external UI](docs/guides/external-authentication-ui.md) guides for the
-required URLs and supported combinations.
-The explicit profile disables secure-cookie requirements only for this local
-HTTP process. The Compose path below retains the canonical HTTPS defaults.
-
-For the local stack:
-
-```bash
-docker compose up --build
-```
-
-Mailpit is available through Caddy at
-`https://mailpit.localhost:8443`. Caddy exposes the server on
-`https://auth.zero-auth-lite.localhost:8443`. Open Swagger UI at
-`https://auth.zero-auth-lite.localhost:8443/api/docs` or ReDoc at
-`https://auth.zero-auth-lite.localhost:8443/api/redocs`. Compose migrates the shared
-database volume before starting the backend and also starts the notification
-outbox, browser-session cleanup, and OAuth2 persistence-cleanup workers. Mailpit remains directly
-reachable at `http://localhost:8025` for local tooling.
-
-## Development
-
-```bash
-./scripts/check.sh test
-./scripts/check.sh coverage
-./scripts/check.sh ruff
-./scripts/check.sh mypy
-./scripts/check.sh ty
-./scripts/check.sh format
-```
-
-The coverage command runs the full test suite with branch coverage, writes the
-LCOV data to `reports/coverage/coverage.lcov`, and builds both HTML reports:
-
-- Standard coverage.py HTML: `reports/coverage/html/index.html`
-- Interactive lcoview HTML: `reports/coverage/lcoview/index.html`
-
-Open either report locally with:
-
-```bash
-python -m webbrowser reports/coverage/html/index.html
-python -m webbrowser reports/coverage/lcoview/index.html
-```
-
-The dedicated `lcoview` Docker image contains its Node.js runtime. The project
-environment, regular test command, and CI do not require Node or npm.
-
-Direct equivalents:
-
-```bash
-uv run alembic upgrade head
-uv run pytest
-uv run ruff check app tests docs/snippets scripts
-uv run mypy --explicit-package-bases app
-uv run ty check app
-```
-
-OAuth2 route changes should also preserve typed FastAPI request parameters,
-keep secrets out of query strings, and update both runtime protocol tests and
-OpenAPI contract tests. The detailed rule lives in
-[docs/development/architecture/adr-oauth2-typed-fastapi-parameters.md](docs/development/architecture/adr-oauth2-typed-fastapi-parameters.md).
-
-## Build the Documentation
-
-Serve the local documentation site with live reload:
-
-```bash
-uv sync --frozen --group docs
-uv run --group docs zensical serve
-```
-
-Open `http://127.0.0.1:8008`.
-
-For a strict local build that matches CI:
-
-```bash
-uv run --group docs pytest --no-cov tests/docs/test_snippets.py
-uv run --group docs zensical build --strict
-```
+[MIT](LICENSE), copyright Emmanuel Amadio.

@@ -1,7 +1,7 @@
 # External Authentication UI
 
 Use an external frontend when another application should render identity or
-OAuth2 screens. Zero Auth Lite remains responsible for credentials, browser
+OAuth2 screens. ZeroAuthLite remains responsible for credentials, browser
 sessions, CSRF, organization policy, OAuth2 state, decisions, codes, and
 tokens. The frontend presents server-owned state; it does not become an
 authorization server.
@@ -48,7 +48,7 @@ ZA_UI__URLS__LOGOUT=https://frontend.example/logout
 External management authentication requires the interactive authentication API routes. A
 management page without a session redirects to `ui.urls.login` with a validated
 internal `return_url`; Sign out navigates to `ui.urls.logout`. Any valid
-session created by Zero Auth Lite is accepted by management regardless of which
+session created by ZeroAuthLite is accepted by management regardless of which
 frontend initiated it.
 
 When built-in identity-workflow forms are combined with external management
@@ -64,14 +64,14 @@ query parameter.
 
 ## Configure The Browser Topology
 
-When the frontend and Zero Auth Lite use different origins, add the frontend's
+When the frontend and ZeroAuthLite use different origins, add the frontend's
 exact origin to both `cors.allowed_origins` and
 `browser_session.csrf.trusted_origins`. Browser requests must use the Fetch
 `credentials: "include"` option so the browser accepts and sends the server's
 cookies. CORS permits the browser to read an accepted response; it does not
 replace CSRF origin and token validation.
 
-A frontend served through the same origin as Zero Auth Lite does not need CORS
+A frontend served through the same origin as ZeroAuthLite does not need CORS
 and may set `cors.allowed_origins` to an empty collection. Host-only session and
 CSRF cookies remain sufficient because requests still target the server origin.
 

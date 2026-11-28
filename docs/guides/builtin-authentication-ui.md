@@ -1,13 +1,13 @@
 # Built-In Authentication UI
 
-Zero Auth Lite uses its built-in authentication UI by default. It provides small,
+ZeroAuthLite uses its built-in authentication UI by default. It provides small,
 server-rendered pages for login, logout, registration, email verification,
 password recovery, and invitation acceptance. The canonical server still owns
 credentials, browser sessions, identity state, CSRF policy, OAuth2
 transactions, and every authorization decision.
 
-Use these pages for the runnable reference server or whenever a separate
-frontend is unnecessary. To render the same workflows in another application,
+Use these pages when operating the server without a separate frontend.
+To render the same workflows in another application,
 use the [external authentication UI](external-authentication-ui.md) contract
 instead.
 
@@ -80,13 +80,13 @@ sessions are enabled.
 
 ## Authenticate A Browser
 
-1. The browser opens `GET /login`. Zero Auth Lite renders the form and issues
+1. The browser opens `GET /login`. ZeroAuthLite renders the form and issues
    anonymous CSRF state.
 2. The browser submits the email, password, and hidden CSRF value to
    `POST /login` from an accepted origin.
-3. Zero Auth Lite verifies the credentials, creates server-side session state, and
+3. ZeroAuthLite verifies the credentials, creates server-side session state, and
    gives the browser an opaque `HttpOnly` session cookie.
-4. Zero Auth Lite redirects the browser to the server-owned continuation or a
+4. ZeroAuthLite redirects the browser to the server-owned continuation or a
    configured post-login destination.
 
 The browser never receives the password hash or stored session. Login uses the
@@ -98,7 +98,7 @@ lifetime, session renewal, and revocation.
 ## Continue OAuth2 Interactions
 
 An unauthenticated Authorization Code request redirects the browser to
-`/login` with an opaque `transaction_id`. After login, Zero Auth Lite resumes
+`/login` with an opaque `transaction_id`. After login, ZeroAuthLite resumes
 the validated transaction at `/consent`. This browser navigation binds the
 transaction and consumes it immediately when explicit consent is not required.
 The client receives an authorization code only after the server has authenticated
@@ -107,12 +107,12 @@ user's password.
 
 For Device Code, the login page carries the `user_code` shown to the user. It
 never carries the separate `device_code` secret held by the client. After
-authentication, Zero Auth Lite returns the browser to `/oauth2/device/verify`,
+authentication, ZeroAuthLite returns the browser to `/oauth2/device/verify`,
 where the user approves or denies the request.
 
 The continuation values identify server-side state. They are not access
 tokens, redirect destinations, or data for the browser to decode. When login is
-not continuing a protocol interaction, Zero Auth Lite accepts only a validated
+not continuing a protocol interaction, ZeroAuthLite accepts only a validated
 same-origin `return_url`, then falls back to `ZA_DEFAULT_REDIRECT_URL`
 or `/`.
 

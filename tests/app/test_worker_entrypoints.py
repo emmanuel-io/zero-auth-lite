@@ -2,19 +2,25 @@
 
 import asyncio
 import importlib
+import os
 import runpy
+import subprocess
 import sys
 from collections.abc import Coroutine
+from pathlib import Path
 from typing import Any
 from unittest.mock import Mock
 
 import pytest
+from alembic import command
+from alembic.config import Config
 from app.settings.root import Settings
 
 
-pytestmark = pytest.mark.unit
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
 
 
+@pytest.mark.unit
 @pytest.mark.parametrize(
     ("module_name", "arguments", "process_name"),
     [
@@ -46,3 +52,29 @@ def test_module_entrypoint_selects_its_process(
     runpy.run_path(module.__file__, run_name="__main__")
     assert selected == [process_name]
     configured_logging.assert_called_once_with(settings.app.log_level)
+
+
+@pytest.mark.integration
+def test_standalone_browser_session_cleanup(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Complete a real cleanup in a process without the web app's model imports."""
+    config_file = tmp_path / "settings.toml"
+    config_file.write_text("", encoding="utf-8")
+    monkeypatch.setenv("ZA_CONFIG_FILE", str(config_file))
+    monkeypatch.setenv("ZA_DB_PATH", str(tmp_path / "sessions.db"))
+    config = Config(str(PROJECT_ROOT / "alembic.ini"))
+    config.set_main_option("script_location", str(PROJECT_ROOT / "alembic"))
+    command.upgrade(config, "head")
+
+    result = subprocess.run(
+        [sys.executable, "-m", "app.browser_sessions.cleanup_worker", "--once"],
+        cwd=PROJECT_ROOT,
+        env=os.environ.copy(),
+        capture_output=True,
+        text=True,
+        timeout=30,
+        check=False,
+    )
+
+    assert result.returncode == 0, result.stdout + result.stderr

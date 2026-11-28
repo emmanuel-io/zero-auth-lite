@@ -11,7 +11,7 @@ the authenticated user. Important claims include issuer (`iss`), subject
 
 The client validates the signature, issuer, audience, and expiry. An ID token
 is not an API access token and should not be sent to resource endpoints as one.
-Zero Auth Lite issues one only when `openid` was granted. It preserves `nonce`,
+ZeroAuthLite issues one only when `openid` was granted. It preserves `nonce`,
 uses the configured issuer and client audience, and includes a `kid` that
 resolves in JWKS.
 
@@ -50,7 +50,7 @@ present in every response. Protocol claims such as `auth_time` and optional
 `nonce` belong to ID tokens, while `profile` and `email` control the optional
 identity claims.
 
-## Zero Auth Lite Behavior
+## ZeroAuthLite Behavior
 
 `OAuth2Settings` enables OIDC and JWKS by default. OIDC also requires both the
 authorization-code grant and JWKS publication to remain enabled. The explicit
@@ -65,5 +65,7 @@ protocol feature. With the defaults, the canonical application exposes:
 Mounting a router does not make disabled features active. Settings remain the
 source of truth for protocol behavior.
 
-Zero Auth Lite currently uses Ed25519/OKP signing keys. It does not implement OIDC
-implicit or hybrid response types and has not been externally certified.
+ZeroAuthLite implements a limited OIDC subset: authorization-code responses,
+public subjects, Ed25519/OKP signing keys, and the `openid`, `profile`, and `email`
+scopes. It does not implement implicit or hybrid response types and does not
+claim OAuth2 or OpenID Connect certification or independent security auditing.

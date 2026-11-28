@@ -1,12 +1,13 @@
 [project]
 name = "zero-auth-lite"
 version = "0.1.0"
-description = "Readable single-node SQLite FastAPI identity server for sessions, OAuth2, and OIDC."
+description = "A lightweight, open-source, self-hosted identity provider built with FastAPI and SQLite, supporting OAuth2 and OpenID Connect."
 readme = "README.md"
 requires-python = ">=3.12"
 license = "MIT"
 authors = [{ name = "Emmanuel Amadio" }]
 classifiers = ["Operating System :: POSIX"]
+keywords = ["identity-provider", "authentication", "self-hosted", "oauth2", "openid-connect", "fastapi", "sqlite"]
 dependencies = [
     "alembic>=1.19.1",
     "aiosqlite>=0.22.1",
@@ -50,8 +51,8 @@ docs = [
 ]
 
 [project.urls]
-Homepage = "https://github.com/emmanuel-io/zero-auth-lite"
-Documentation = "https://emmanuel-io.github.io/zero-auth-lite/"
+Homepage = "https://zero-auth-lite.emmanuel-io.com/"
+Documentation = "https://zero-auth-lite.emmanuel-io.com/"
 Repository = "https://github.com/emmanuel-io/zero-auth-lite"
 Issues = "https://github.com/emmanuel-io/zero-auth-lite/issues"
 

@@ -29,7 +29,7 @@ state. Contributors who change ORM models should follow the separate
 
 ## Pre-release Databases
 
-Zero Auth Lite has not published a stable database schema. Its tracked migration
+ZeroAuthLite has not published a stable database schema. Its tracked migration
 history starts with one canonical baseline and applies later reviewed revisions in
 order. A database whose current Alembic revision belongs to that history is an
 upgrade target and should be advanced with `uv run alembic upgrade head`.

@@ -4,7 +4,7 @@ This page is the canonical inventory of environment variables, configuration
 keys, defaults, and constraints. Guides repeat a setting only when it is needed
 to explain a concrete workflow or operational decision.
 
-Zero Auth Lite loads one immutable Pydantic settings snapshot when `create_app()` is
+ZeroAuthLite loads one immutable Pydantic settings snapshot when `create_app()` is
 called. It reads the optional `zero-auth-lite.toml` file from the working directory;
 `ZA_CONFIG_FILE` selects another file and requires that file to exist. TOML
 tables mirror the settings model, so `browser_session.csrf.header_name` is written as
@@ -33,7 +33,7 @@ file fails startup.
 | Environment variable | Default | Purpose |
 | --- | --- | --- |
 | `ZA_APP__ENVIRONMENT` | `development` | Use `deployment` to reject local secrets and missing baseline security controls. |
-| `ZA_APP__LOG_LEVEL` | `INFO` | Application log threshold for the console (`stdout`) handler. Zero Auth Lite does not configure syslog directly. |
+| `ZA_APP__LOG_LEVEL` | `INFO` | Application log threshold for the console (`stdout`) handler. ZeroAuthLite does not configure syslog directly. |
 | `ZA_APP__TRUSTED_HOSTS` | empty | Hosts accepted by trusted-host middleware. Deployment mode requires a non-empty restrictive list and rejects `*`. |
 | `ZA_APP__TRUSTED_PROXY_IPS` | empty | Valid IP addresses or CIDR networks trusted when resolving source addresses. Deployment mode rejects malformed entries. |
 | `ZA_DEFAULT_REDIRECT_URL` | unset | Trusted application URL used after a standalone interactive login when no protocol flow or internal return target takes priority. Deployment mode requires HTTPS and rejects local-only hosts. |
@@ -351,7 +351,7 @@ This closes new self-registration without disabling invitations,
 administrative user creation, password recovery, or
 `/api/v1/auth/email/change/confirm`. The three workflow URLs select the exact
 consumer pages placed in notification links. Built-in mode validates their
-canonical Zero Auth Lite paths; external mode accepts application-owned paths
+canonical ZeroAuthLite paths; external mode accepts application-owned paths
 that submit tokens to the confirmation endpoints.
 
 To rotate it safely, choose a new `ZA_IDENTITY_WORKFLOW__WORKFLOW_TOKENS__DERIVATION_KEY_ID`, set the new
@@ -392,7 +392,7 @@ the delivery intention; it never includes template rendering or SMTP network I/O
 | `ZA_MAIL__SMTP_TIMEOUT_SECONDS` | `10` | Connection and SMTP operation timeout. |
 
 Choose the TLS mode expected by the SMTP server. With
-`ZA_MAIL__SMTP_SSL=true`, Zero Auth Lite uses implicit TLS and does not call
+`ZA_MAIL__SMTP_SSL=true`, ZeroAuthLite uses implicit TLS and does not call
 STARTTLS; otherwise `ZA_MAIL__SMTP_STARTTLS=true` upgrades the plain connection.
 Both modes verify the SMTP server certificate and hostname against the operating
 system trust store. Do not enable SSL and STARTTLS together. SMTP authentication

@@ -22,7 +22,7 @@ concurrency.
 
 One worker is enough for the supported topology. Row claims and renewable
 leases prevent concurrent ownership, so an operator may explicitly run more
-than one, but Zero Auth Lite does not provide distributed orchestration or automatic
+than one, but ZeroAuthLite does not provide distributed orchestration or automatic
 failover.
 
 If the worker is stopped, committed events remain durable and are retried when
