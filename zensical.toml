@@ -71,6 +71,7 @@ nav = [
 
 [project.theme]
 variant = "modern"
+custom_dir = "overrides"
 font = false
 features = [
     "content.code.annotate",
