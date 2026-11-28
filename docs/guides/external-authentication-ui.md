@@ -1,3 +1,8 @@
+---
+description: >-
+  Connect an external authentication UI to versioned JSON APIs while ZeroAuthLite owns credentials, browser sessions, CSRF, and OAuth2 decisions.
+---
+
 # External Authentication UI
 
 Use an external frontend when another application should render identity or

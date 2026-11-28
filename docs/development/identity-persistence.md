@@ -1,3 +1,8 @@
+---
+description: >-
+  Trace identity persistence through users, organizations, email records, service DTOs, and atomic account changes that revoke browser and OAuth2 sessions.
+---
+
 # Identity Persistence
 
 Users and organizations are application-owned SQLAlchemy models. Services query them

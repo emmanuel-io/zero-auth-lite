@@ -1,3 +1,8 @@
+---
+description: >-
+  Install ZeroAuthLite with Docker Compose or Python. Run the FastAPI authentication server, SQLite migrations, workers, and local HTTPS stack.
+---
+
 # Installation
 
 ZeroAuthLite is a lightweight, self-hosted identity provider built with FastAPI

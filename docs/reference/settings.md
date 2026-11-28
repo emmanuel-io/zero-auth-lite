@@ -1,3 +1,8 @@
+---
+description: >-
+  Look up ZeroAuthLite environment variables, TOML keys, defaults, validation constraints, feature flags, and the OAuth2 settings Python API.
+---
+
 # Settings Reference
 
 This page is the canonical inventory of environment variables, configuration

@@ -1,3 +1,8 @@
+---
+description: >-
+  Navigate the ZeroAuthLite repository: canonical server composition, authentication features, versioned APIs, SQLite models, migrations, and tests.
+---
+
 # Repository Structure
 
 ```text

@@ -1,3 +1,8 @@
+---
+description: >-
+  Operate SQLite persistence with SQLAlchemy, WAL, busy timeouts, explicit transactions, foreign keys, and short writes for identity and session state.
+---
+
 # Database
 
 The application owns the SQLite engine and request-scoped SQLAlchemy session

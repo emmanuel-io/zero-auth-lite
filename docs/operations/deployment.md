@@ -1,3 +1,8 @@
+---
+description: >-
+  Deploy the self-hosted authentication server on a single node with SQLite, explicit workers, HTTPS, trusted proxies, secrets, and external rate limiting.
+---
+
 # Deployment
 
 The application in `app/` is the ZeroAuthLite server: a lightweight, self-hosted

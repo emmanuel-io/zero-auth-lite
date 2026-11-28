@@ -1,3 +1,8 @@
+---
+description: >-
+  Review ZeroAuthLite security limits and deployment hardening: HTTPS, secrets, cookie policy, trusted proxies, signing keys, and external rate limiting.
+---
+
 # Production Hardening
 
 ZeroAuthLite exposes security decisions but is not a complete production identity

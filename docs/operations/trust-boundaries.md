@@ -1,3 +1,8 @@
+---
+description: >-
+  Review trust boundaries for browser input, identity persistence, OAuth2 clients, scopes, notification delivery, and deployment-owned security controls.
+---
+
 # Trust Boundaries
 
 ## Browser And Client Input

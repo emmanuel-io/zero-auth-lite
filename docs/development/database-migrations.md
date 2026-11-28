@@ -1,3 +1,8 @@
+---
+description: >-
+  Develop and review Alembic migrations against SQLite, register ORM metadata, inspect generated revisions, and test upgrades through the schema history.
+---
+
 # Database Migration Development
 
 Alembic migrations are the explicit history of the canonical server schema.

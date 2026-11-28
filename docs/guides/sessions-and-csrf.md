@@ -1,3 +1,8 @@
+---
+description: >-
+  Use server-side browser sessions with HttpOnly cookies, CSRF protection, login and logout, and session revocation after security-sensitive account changes.
+---
+
 # Browser Sessions And CSRF
 
 Browser sessions answer which user is operating the current browser. ZeroAuthLite

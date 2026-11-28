@@ -1,3 +1,8 @@
+---
+description: >-
+  Register your first OAuth2 client and follow Authorization Code with PKCE, browser login, CSRF state, callbacks, token exchange, and OIDC validation.
+---
+
 # Your First OAuth2 Client
 
 This walkthrough uses the built-in authentication UI and the local Compose

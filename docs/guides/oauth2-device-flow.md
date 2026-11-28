@@ -1,3 +1,8 @@
+---
+description: >-
+  Implement OAuth2 Device Code authorization with user verification, consent, bounded polling, and protocol errors within the supported non-OIDC grant.
+---
+
 # OAuth2 Device Flow
 
 A device requests codes with a form POST to

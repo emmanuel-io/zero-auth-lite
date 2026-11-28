@@ -1,3 +1,8 @@
+---
+description: >-
+  Monitor authentication outcomes, token reuse, signing failures, and outbox delivery while keeping credentials, raw tokens, and notification links out of logs.
+---
+
 # Logging And Monitoring
 
 Record authentication outcomes, client IDs, public subject identifiers, source

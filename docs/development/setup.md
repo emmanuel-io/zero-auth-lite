@@ -1,3 +1,8 @@
+---
+description: >-
+  Set up Python and uv for ZeroAuthLite development, run quality checks and tests, and start the canonical FastAPI server with explicit workers.
+---
+
 # Development Setup
 
 ZeroAuthLite requires Python 3.12 or newer and uses `uv` to manage its development
@@ -32,7 +37,7 @@ Direct equivalents for the main checks are:
 
 ```bash
 uv run pytest
-uv run ruff check app tests docs/snippets scripts
+uv run ruff check app tests scripts
 uv run mypy --explicit-package-bases app
 uv run ty check app
 ```

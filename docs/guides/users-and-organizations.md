@@ -1,3 +1,8 @@
+---
+description: >-
+  Manage registration, invitations, profiles, email changes, password recovery, organization roles, and account lifecycle with explicit session revocation.
+---
+
 # Identity And User Lifecycle
 
 ZeroAuthLite owns a small identity lifecycle in addition to OAuth2/OIDC protocol

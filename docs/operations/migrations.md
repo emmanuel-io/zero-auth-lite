@@ -1,3 +1,8 @@
+---
+description: >-
+  Apply Alembic migrations before starting ZeroAuthLite, target the current schema head, and coordinate web processes and workers during upgrades.
+---
+
 # Database Migrations
 
 The runnable server always expects a migrated relational schema. It does not

@@ -31,6 +31,6 @@ jobs:
       - run: uv sync --frozen --all-groups --all-extras
 
       - run: ./scripts/check.sh ruff
-      - run: uv run ruff format --check app tests docs/snippets scripts
+      - run: uv run ruff format --check app tests scripts
       - run: ./scripts/check.sh mypy
       - run: ./scripts/check.sh test

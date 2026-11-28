@@ -1,3 +1,8 @@
+---
+description: >-
+  Configure the built-in authentication UI for login, registration, account recovery, invitations, and OAuth2 consent with server-owned security decisions.
+---
+
 # Built-In Authentication UI
 
 ZeroAuthLite uses its built-in authentication UI by default. It provides small,

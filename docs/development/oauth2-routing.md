@@ -1,3 +1,8 @@
+---
+description: >-
+  Preserve typed FastAPI OAuth2 parameters while translating validation errors at the protocol boundary and testing runtime and OpenAPI contracts.
+---
+
 # OAuth2 Routing Guide
 
 Use this guide when changing routes under `/oauth2/*`.

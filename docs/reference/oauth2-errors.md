@@ -1,3 +1,8 @@
+---
+description: >-
+  Look up OAuth2 authorization and token errors, trusted redirect rules, device polling failures, and FastAPI validation translation at protocol boundaries.
+---
+
 # OAuth2 Errors
 
 OAuth2 protocol routes translate FastAPI request validation failures into

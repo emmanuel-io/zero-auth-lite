@@ -1,3 +1,8 @@
+---
+description: >-
+  Understand how create_app composes the FastAPI authentication server, immutable settings, feature routers, request transactions, and worker lifecycles.
+---
+
 # Composition Reference
 
 The canonical server has one supported application entry point:

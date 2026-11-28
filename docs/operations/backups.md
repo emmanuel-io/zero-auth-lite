@@ -1,3 +1,8 @@
+---
+description: >-
+  Plan consistent SQLite backups and isolated recovery checks for identity and token state, with separate protection for signing keys and environment secrets.
+---
+
 # Backups And Recovery
 
 The SQLite database contains the durable identity, browser-session, OAuth2

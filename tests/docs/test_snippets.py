@@ -21,7 +21,7 @@ from fastapi import FastAPI
 pytestmark = pytest.mark.unit
 
 ROOT = Path(__file__).parents[2]
-SNIPPETS = ROOT / "docs" / "snippets"
+SNIPPETS = ROOT / "tests" / "docs" / "snippets"
 
 
 def _load_snippet(name: str) -> ModuleType:

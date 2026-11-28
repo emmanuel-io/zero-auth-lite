@@ -1,3 +1,8 @@
+---
+description: >-
+  Understand the OpenID Connect provider scope: ID token validation, nonce, JWKS, discovery, UserInfo, and how login identity differs from API access.
+---
+
 # OpenID Connect
 
 OAuth2 grants access. It does not by itself define a standard login identity.

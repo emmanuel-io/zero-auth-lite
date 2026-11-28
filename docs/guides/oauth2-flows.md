@@ -1,3 +1,8 @@
+---
+description: >-
+  Explore the OAuth2 authorization server flows: mandatory PKCE S256, client credentials, device code, refresh tokens, revocation, and introspection.
+---
+
 # OAuth2 Flows
 
 OAuth2 lets a client obtain limited access without receiving the user's

@@ -1,3 +1,8 @@
+---
+description: >-
+  Understand browser and bearer authentication, canonical principals, OAuth2 scopes, organization access, and the difference between identity and permission.
+---
+
 # Authentication And Authorization
 
 Authentication and authorization answer different questions. Keeping them

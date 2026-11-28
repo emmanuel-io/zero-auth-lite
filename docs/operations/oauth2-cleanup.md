@@ -1,3 +1,8 @@
+---
+description: >-
+  Run dedicated OAuth2 persistence cleanup for expired grants, sessions, and token state with bounded batches outside HTTP request handling.
+---
+
 # Run OAuth2 Persistence Cleanup
 
 Expired OAuth2 records must be removed independently from HTTP request

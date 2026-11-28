@@ -95,7 +95,7 @@ norecursedirs = ["__pycache__"]
 concurrency = ["greenlet", "thread"]
 
 [tool.ruff]
-src = ["app", "tests", "docs/snippets", "scripts"]
+src = ["app", "tests", "scripts"]
 target-version = "py312"
 line-length = 88
 

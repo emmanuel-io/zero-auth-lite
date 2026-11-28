@@ -1,3 +1,8 @@
+---
+description: >-
+  Configure ZeroAuthLite with TOML profiles and environment variables, bootstrap the first operator, and set issuer URLs, secrets, and SQLite storage.
+---
+
 # Initial Configuration
 
 ZeroAuthLite loads the optional `zero-auth-lite.toml` file from its working directory

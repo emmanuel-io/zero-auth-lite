@@ -1,3 +1,8 @@
+---
+description: >-
+  Learn why startup settings are immutable and how one configuration snapshot controls routes, middleware, issuer paths, and server lifecycle behavior.
+---
+
 # Startup Settings Are an Immutable Composition
 
 ## Context

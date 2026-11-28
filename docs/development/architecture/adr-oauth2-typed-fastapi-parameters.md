@@ -1,3 +1,8 @@
+---
+description: >-
+  Understand the decision to preserve typed FastAPI OAuth2 parameters, translate protocol validation errors, and retain accurate OpenAPI request contracts.
+---
+
 # Preserve Typed FastAPI Parameters On OAuth2 Protocol Routes
 
 ZeroAuthLite keeps typed FastAPI request extraction on OAuth2 and OIDC protocol

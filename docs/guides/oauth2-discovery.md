@@ -1,3 +1,8 @@
+---
+description: >-
+  Find OAuth2 and OpenID Connect provider metadata using issuer-derived discovery paths, canonical endpoint URLs, and feature-dependent capabilities.
+---
+
 # OAuth2 And OIDC Discovery
 
 The configured absolute HTTP(S) issuer supplies the public origin for metadata

@@ -1,3 +1,8 @@
+---
+description: >-
+  Run the notification outbox worker to deliver committed authentication email, manage retries and leases, and clean up terminal rows in bounded batches.
+---
+
 # Run The Outbox Worker
 
 Notification intentions are committed to the SQL outbox with the identity

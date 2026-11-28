@@ -3,6 +3,19 @@
 {% block extrahead %}
     {{ super() }}
 
+    {% if page and page.canonical_url %}
+        {% set title = page.meta.title or page.title | striptags %}
+        {% set description = page.meta.description or config.site_description %}
+        <meta property="og:title" content="{{ title | e }} - {{ config.site_name | e }}">
+        <meta property="og:description" content="{{ description | e }}">
+        <meta property="og:type" content="website">
+        <meta property="og:url" content="{{ page.canonical_url | e }}">
+        <meta property="og:site_name" content="{{ config.site_name | e }}">
+        <meta name="twitter:card" content="summary">
+        <meta name="twitter:title" content="{{ title | e }} - {{ config.site_name | e }}">
+        <meta name="twitter:description" content="{{ description | e }}">
+    {% endif %}
+
     <script
         defer
         src="https://stats.emmanuel-io.com/t.js"

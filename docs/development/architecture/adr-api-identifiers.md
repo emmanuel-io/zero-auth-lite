@@ -1,3 +1,8 @@
+---
+description: >-
+  Learn why HTTP contracts use raw UUIDv4 resource identifiers, how they differ from internal database keys, and where identifier validation belongs.
+---
+
 # API Identifiers Use Raw UUIDv4 Values
 
 ## Context

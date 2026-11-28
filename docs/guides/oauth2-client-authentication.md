@@ -1,3 +1,8 @@
+---
+description: >-
+  Authenticate public and confidential OAuth2 clients with client IDs, PKCE S256, client_secret_basic, and optional client_secret_post endpoint policy.
+---
+
 # OAuth2 Client Authentication
 
 Client authentication depends on the endpoint, registered client type, and

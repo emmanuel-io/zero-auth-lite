@@ -14,7 +14,27 @@ authentication flows and security boundaries readable, with no external database
 or message broker dependency. Authentication email uses SMTP infrastructure you
 provide.
 
-[Source repository](https://github.com/emmanuel-io/zero-auth-lite)
+MIT licensed · Early development · Single-node architecture
+
+APIs, configuration, and database schemas may change without backward
+compatibility. Review the [status and boundaries](#status-and-boundaries) before
+choosing a deployment.
+
+[Get started](getting-started/installation.md){ .md-button .md-button--primary }
+[View on GitHub](https://github.com/emmanuel-io/zero-auth-lite){ .md-button }
+
+Then follow [Your first OAuth2 client](getting-started/first-client.md) to work
+through login, PKCE, callbacks, and token exchange.
+
+<div class="grid cards" markdown>
+
+- **SQLite-first:** No external database required.
+- **OAuth2 and OpenID Connect:** Standards-based integration within the
+  [documented protocol scope](guides/oauth2-flows.md#supported-subset).
+- **Self-hosted:** Control over identity infrastructure and configuration.
+- **Developer-first:** Readable implementation and explicit architectural decisions.
+
+</div>
 
 ## Getting started
 

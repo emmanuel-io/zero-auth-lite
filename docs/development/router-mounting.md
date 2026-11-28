@@ -1,3 +1,8 @@
+---
+description: >-
+  Compose FastAPI routers by feature ownership, keep versioned application APIs separate from OAuth2, and select conditional surfaces at startup.
+---
+
 # Compose Routers
 
 Use this guide when adding or relocating a route. The

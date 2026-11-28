@@ -132,7 +132,9 @@ show_signature_annotations = true
 [project.markdown_extensions.pymdownx.details]
 
 [project.markdown_extensions.pymdownx.highlight]
-anchor_linenums = true
+# API signatures reuse the highlighter's block counter. Keep syntax highlighting
+# and copy controls without generating duplicate per-line anchor IDs.
+anchor_linenums = false
 
 [project.markdown_extensions.pymdownx.inlinehilite]
 
