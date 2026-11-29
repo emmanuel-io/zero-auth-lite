@@ -28,26 +28,71 @@
 
 [data-md-color-scheme="slate"] {
   --md-hue: 145;
-  --md-default-bg-color: #0a0a0a;
-  --md-default-fg-color: #00cc3f;
-  --md-default-fg-color--light: #00b638;
-  --md-default-fg-color--lighter: #378f55;
-  --md-default-fg-color--lightest: #1f3a2e;
-  --md-primary-fg-color: #13271d;
-  --md-primary-fg-color--light: #1a2c23;
-  --md-primary-fg-color--dark: #0a0a0a;
-  --md-primary-bg-color: #00ff4a;
-  --md-primary-bg-color--light: #00cc3f;
-  --md-accent-fg-color: #00ff4a;
-  --md-accent-fg-color--transparent: rgba(0, 255, 74, 0.12);
-  --md-accent-bg-color: #13271d;
-  --md-typeset-color: #00cc3f;
-  --md-typeset-a-color: #00ff4a;
-  --md-code-fg-color: #00cc3f;
-  --md-code-bg-color: #1a2c23;
-  --md-code-hl-color: rgba(38, 77, 58, 0.84);
-  --md-code-hl-color--light: rgba(38, 77, 58, 0.42);
-  --md-typeset-table-color: #1f3a2e;
+  --md-default-bg-color: #121212;
+  --md-default-bg-color--light: #121413;
+  --md-default-fg-color: #d3ddd6;
+  --md-default-fg-color--light: #a1b3a7;
+  --md-default-fg-color--lighter: #304439;
+  --md-default-fg-color--lightest: #1b231e;
+  --md-primary-fg-color: #00ff4b;
+  --md-primary-fg-color--light: #98cba5;
+  --md-primary-fg-color--dark: #121413;
+  --md-primary-bg-color: #121212;
+  --md-primary-bg-color--light: #1b231e;
+  --md-accent-fg-color: #00ff4b;
+  --md-accent-fg-color--transparent: rgba(0, 255, 75, 0.12);
+  --md-accent-bg-color: #121212;
+  --md-typeset-color: #d3ddd6;
+  --md-typeset-a-color: #00ff4b;
+  --md-code-fg-color: #d3ddd6;
+  --md-code-bg-color: #1b231e;
+  --md-code-hl-color: #304439;
+  --md-code-hl-color--light: rgba(152, 203, 165, 0.12);
+  --md-typeset-table-color: #304439;
+  --md-typeset-table-color--light: rgba(152, 203, 165, 0.06);
+
+  /* The modern search interface consumes space-separated RGB channels. */
+  /* Retain white here: native search fades breadcrumb text to 45% opacity. */
+  --color-foreground: 255 255 255;
+  --color-background: 18 18 18;
+  --color-background-subtle: 27 35 30;
+  --color-backdrop: 18 20 19;
+}
+
+/* The theme assigns heading colours directly rather than through a variable. */
+[data-md-color-scheme="slate"] .md-typeset :is(h1, h2, h3, h4, h5, h6) {
+  color: #f1f5f2;
+}
+
+[data-md-color-scheme="slate"] :is(.md-header, .md-header__title) {
+  color: var(--md-accent-fg-color);
+}
+
+[data-md-color-scheme="slate"]
+  :is(.md-nav, .md-tabs, .md-button:not(.md-button--primary)) {
+  --md-default-fg-color--light: var(--md-primary-fg-color--light);
+  color: var(--md-primary-fg-color--light);
+}
+
+[data-md-color-scheme="slate"] .md-tabs__item--active .md-tabs__link {
+  color: var(--md-accent-fg-color);
+  text-decoration: underline;
+  text-underline-offset: 0.3em;
+}
+
+[data-md-color-scheme="slate"] :focus-visible,
+[data-md-color-scheme="slate"] .md-typeset .md-button.focus-visible {
+  outline: 2px solid var(--md-accent-fg-color);
+  outline-offset: 0.2rem;
+}
+
+/* Keep code-copy icons discernible before hover without brightening borders. */
+[data-md-color-scheme="slate"] .md-code__button {
+  color: var(--md-default-fg-color--light);
+}
+
+[data-md-color-scheme="slate"] .md-code__button:is(:hover, .focus-visible) {
+  color: var(--md-accent-fg-color);
 }
 
 .md-header__title,
