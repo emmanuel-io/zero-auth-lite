@@ -1,3 +1,8 @@
+---
+description: >-
+  Navigate the ZeroAuthLite repository: canonical server composition, authentication features, versioned APIs, SQLite models, migrations, and tests.
+---
+
 # Repository Structure
 
 ```text
@@ -39,7 +44,7 @@
 
 ## Canonical Server Boundary
 
-Zero Auth Lite is organized as one configurable authentication and authorization
+ZeroAuthLite is organized as one configurable authentication and authorization
 server. Feature folders own their domain behavior, HTTP dependencies, routes,
 and persistence. `app/main.py` is the server entrypoint: it attaches stable
 app state, always mounts the identity-management baseline, and composes the

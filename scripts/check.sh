@@ -60,13 +60,13 @@ main() {
       uv run ty check app
       ;;
     ruff)
-      uv run ruff check app tests docs/snippets scripts
+      uv run ruff check app tests scripts
       ;;
     ruff-fix)
-      uv run ruff check app tests docs/snippets scripts --fix
+      uv run ruff check app tests scripts --fix
       ;;
     format)
-      uv run ruff format app tests docs/snippets scripts
+      uv run ruff format app tests scripts
       ;;
     -h|--help|help)
       usage

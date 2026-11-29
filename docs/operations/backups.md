@@ -1,3 +1,8 @@
+---
+description: >-
+  Plan consistent SQLite backups and isolated recovery checks for identity and token state, with separate protection for signing keys and environment secrets.
+---
+
 # Backups And Recovery
 
 The SQLite database contains the durable identity, browser-session, OAuth2
@@ -6,7 +11,7 @@ outbox state. Back it up as one relational unit so that related lifecycle and
 revocation records are restored together.
 
 Define the backup frequency, retention, encryption, storage access, and restore
-objectives for the deployment. Test restores against an isolated Zero Auth Lite
+objectives for the deployment. Test restores against an isolated ZeroAuthLite
 instance before relying on the procedure. After restoring, apply the complete
 [migration chain](migrations.md) before starting the web process or workers.
 
@@ -16,7 +21,7 @@ configuration aligned with the restored data. Losing keys can invalidate
 tokens; restoring old token state without its matching key and derivation-key
 material does not recreate a coherent server.
 
-Zero Auth Lite does not provide an automated backup command or disaster-recovery
+ZeroAuthLite does not provide an automated backup command or disaster-recovery
 orchestration. While the server is running, use SQLite's online backup API or
 the `sqlite3` CLI `.backup` command against the configured database. These
 mechanisms take a consistent snapshot while WAL mode is active.

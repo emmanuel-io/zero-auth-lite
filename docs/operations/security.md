@@ -1,8 +1,18 @@
+---
+description: >-
+  Review ZeroAuthLite security limits and deployment hardening: HTTPS, secrets, cookie policy, trusted proxies, signing keys, and external rate limiting.
+---
+
 # Production Hardening
 
-Zero Auth Lite exposes security decisions but is not a complete production identity
+ZeroAuthLite exposes security decisions but is not a complete production identity
 service. Review each item against the deployment's threat model and
 architecture.
+
+The project is in early development. APIs, configuration, database schemas, and
+internal interfaces may change without backward compatibility. ZeroAuthLite does
+not claim OAuth2 or OpenID Connect certification or independent security auditing.
+Internal tests do not establish either guarantee.
 
 Set `ZA_APP__ENVIRONMENT=deployment` before exposing the server. Startup
 then rejects the checked-in development secrets and signing key, missing
@@ -16,11 +26,11 @@ checks catch unsafe local defaults; the rest of this checklist still applies.
 
 It targets prototypes, internal applications, and nominal-load deployments on
 one node. This checklist hardens that deployment model; it does not
-turn Zero Auth Lite into a high-availability multi-node service.
+turn ZeroAuthLite into a high-availability multi-node service.
 
 ## Deployment Topology
 
-- Run one Zero Auth Lite application node and execute Alembic before starting its
+- Run one ZeroAuthLite application node and execute Alembic before starting its
   application processes.
 - Ensure every process on that node uses the same database, immutable settings,
   signing keys, hash secrets, and runtime lock directory.
@@ -90,7 +100,7 @@ redaction or suppression to every reverse proxy and gateway.
 
 ## Request Limiting And Edge Security
 
-Zero Auth Lite does not implement a request limiter. That control belongs to the
+ZeroAuthLite does not implement a request limiter. That control belongs to the
 deployment boundary because this project is focused on a readable, single-node,
 SQLite identity provider rather than edge-security infrastructure.
 
@@ -127,7 +137,7 @@ the packaged `zero-auth-lite@example.com` address is for local examples only.
 
 ## Unsupported Guarantees
 
-Zero Auth Lite does not provide high availability or supported multi-node
+ZeroAuthLite does not provide high availability or supported multi-node
 deployment. It also does not provide disaster recovery, external secret
 management, distributed tracing, managed key custody, automated key rotation,
 a managed mail-delivery service, fraud detection, compliance certification, or

@@ -1,3 +1,8 @@
+---
+description: >-
+  Find HTTP methods, paths, authentication and CSRF requirements, plus the startup route matrix for versioned APIs, browser UI, OAuth2, and OIDC.
+---
+
 # Route Reference
 
 This page is the canonical inventory of HTTP methods, paths, authentication

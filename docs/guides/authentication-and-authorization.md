@@ -1,3 +1,8 @@
+---
+description: >-
+  Understand browser and bearer authentication, canonical principals, OAuth2 scopes, organization access, and the difference between identity and permission.
+---
+
 # Authentication And Authorization
 
 Authentication and authorization answer different questions. Keeping them
@@ -46,7 +51,7 @@ dedicated `/api/v1/server/*` surface.
 
 A scope is not automatically an application permission. A resource server must
 map token scopes and principal context to an explicit access decision. In the
-canonical Zero Auth Lite API, that mapping is intentionally direct and readable:
+canonical ZeroAuthLite API, that mapping is intentionally direct and readable:
 API permission names such as `users:read` are also exposed as OAuth2 scope
 names. A bearer principal receives the intersection of its role-derived
 permissions and granted scopes. Browser-session principals are authorized from
@@ -64,7 +69,7 @@ control-plane actions.
 
 ## Where Decisions Live
 
-Zero Auth Lite provides authenticated user and principal contexts. The application
+ZeroAuthLite provides authenticated user and principal contexts. The application
 owns resource-specific authorization policy because only the application knows
 the meaning of its resources, roles, and organization relationships.
 

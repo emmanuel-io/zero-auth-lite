@@ -1,12 +1,17 @@
+---
+description: >-
+  Deploy the self-hosted authentication server on a single node with SQLite, explicit workers, HTTPS, trusted proxies, secrets, and external rate limiting.
+---
+
 # Deployment
 
-The application in `app/` is the canonical runnable Zero Auth Lite server. It is a
-small educational identity provider, not a generic framework or a replacement
-for a complete identity platform.
+The application in `app/` is the ZeroAuthLite server: a lightweight, self-hosted
+identity provider built with FastAPI and SQLite. Operators control its
+configuration, secrets, mail transport, and deployment boundary.
 
 ## Deployment Model
 
-Zero Auth Lite targets prototypes, internal applications, and nominal-load
+ZeroAuthLite targets prototypes, internal applications, and nominal-load
 deployments on a single node that do not require high availability.
 Native deployment requires a POSIX operating system. Windows hosts must run the
 server through WSL or the canonical container deployment.
@@ -17,7 +22,7 @@ browser-session, and OAuth2 state.
 
 Multiple application processes on the same node must use the same database,
 settings, and signing material. Alembic must run once
-before those processes start. Deploying Zero Auth Lite across multiple
+before those processes start. Deploying ZeroAuthLite across multiple
 application nodes requires coordination and failure-mode testing that the
 project does not currently provide or claim to support.
 
@@ -102,8 +107,12 @@ plain-HTTP localhost process. It is deliberately unsuitable for deployment.
 
 ## Docker Compose
 
+The Compose stack is for local development. For a first start, prepare bootstrap
+credentials and secrets using the [installation guide](../getting-started/installation.md#local-compose-stack)
+and select the copied configuration:
+
 ```bash
-docker compose up --build
+ZA_CONFIG_FILE=./zero-auth-lite.toml docker compose up --build
 ```
 
 Compose starts:
@@ -125,8 +134,9 @@ Open the canonical HTTPS documentation surfaces at:
 
 The backend is also exposed directly on the host loopback interface at
 `http://localhost:8000`, but use the canonical HTTPS origin when exercising
-browser sessions and secure cookies from Swagger UI. The first browser visit
-may require accepting or trusting Caddy's local development certificate.
+browser sessions and secure cookies from Swagger UI. Follow the
+[local certificate instructions](../getting-started/installation.md#local-https-certificates)
+to trust Caddy's development certificate authority in your host and browser.
 
 Compose gives Caddy the fixed internal address `172.30.0.10` and configures the
 backend to trust forwarded source addresses only from that exact address. This
@@ -136,7 +146,7 @@ address is changed, update `ZA_APP__TRUSTED_PROXY_IPS` to the same exact
 `/32`; do not trust the whole container subnet.
 
 The canonical launch commands disable Uvicorn's own proxy-header rewriting.
-Zero Auth Lite must receive the direct TCP peer in `request.client` so
+ZeroAuthLite must receive the direct TCP peer in `request.client` so
 `ZA_APP__TRUSTED_PROXY_IPS` remains the single authority that decides whether
 `Forwarded` or `X-Forwarded-For` may supply a source address. Apply the same
 rule to custom ASGI launchers; do not enable a second proxy trust list there.
@@ -228,7 +238,7 @@ SQLite is the only supported relational database for this server. SQLAlchemy
 keeps persistence explicit and composable; its use does not imply compatibility
 with other database engines.
 
-Zero Auth Lite deliberately excludes SAML, SCIM, LDAP, social login, provider
+ZeroAuthLite deliberately excludes SAML, SCIM, LDAP, social login, provider
 federation, enterprise IAM administration, bot or fraud detection, built-in
 request limiting, WAF or edge-security systems, and Kubernetes deployment
 scaffolding.

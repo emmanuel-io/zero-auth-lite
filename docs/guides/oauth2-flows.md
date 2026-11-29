@@ -1,7 +1,12 @@
+---
+description: >-
+  Explore the OAuth2 authorization server flows: mandatory PKCE S256, client credentials, device code, refresh tokens, revocation, and introspection.
+---
+
 # OAuth2 Flows
 
 OAuth2 lets a client obtain limited access without receiving the user's
-password. Zero Auth Lite keeps each grant in a separate service so authentication,
+password. ZeroAuthLite keeps each grant in a separate service so authentication,
 authorization, and token issuance remain visible.
 
 The transport contract for `/oauth2/*` routes is documented separately in the
@@ -49,7 +54,7 @@ session and configured CSRF header or hidden-form protection.
 **Actors:** OAuth2 client and authorization server; the original user may not
 be present.
 
-The client sends a refresh token to `/oauth2/token`. Zero Auth Lite verifies the token
+The client sends a refresh token to `/oauth2/token`. ZeroAuthLite verifies the token
 family, client, OAuth2 session, expiry, and current user state before rotating
 the refresh token and issuing a new access token. Reuse of an older rotated
 refresh token ends the family because it can indicate theft.
@@ -117,7 +122,7 @@ authentication is intentionally not implemented.
 
 ## Supported Subset
 
-Zero Auth Lite supports authorization code with mandatory PKCE S256, refresh token,
+ZeroAuthLite supports authorization code with mandatory PKCE S256, refresh token,
 client credentials, and device code. It also implements revocation and
 introspection. It deliberately does not implement password, implicit, hybrid,
 dynamic client registration, PAR, JAR, DPoP, or token exchange.

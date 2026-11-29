@@ -1,3 +1,8 @@
+---
+description: >-
+  Review trust boundaries for browser input, identity persistence, OAuth2 clients, scopes, notification delivery, and deployment-owned security controls.
+---
+
 # Trust Boundaries
 
 ## Browser And Client Input
@@ -12,7 +17,7 @@ dependency, but its CPU-bound work must never run on the request event loop.
 
 ## Application Identity Boundary
 
-Zero Auth Lite trusts its application-owned SQLAlchemy models, focused mapping
+ZeroAuthLite trusts its application-owned SQLAlchemy models, focused mapping
 helpers, and identity services to return current user, organization, password-hash,
 role, and lifecycle state. A faulty join, missing organization predicate, or invalid
 ORM-to-DTO mapping can authenticate the wrong account or cross an organization
@@ -44,4 +49,4 @@ authority.
 
 An authenticated principal does not imply access to every resource. The
 application must enforce organization, role, permission, scope, and ownership checks
-after Zero Auth Lite establishes identity.
+after ZeroAuthLite establishes identity.

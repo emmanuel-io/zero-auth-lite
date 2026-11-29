@@ -1,10 +1,15 @@
+---
+description: >-
+  Run dedicated OAuth2 persistence cleanup for expired grants, sessions, and token state with bounded batches outside HTTP request handling.
+---
+
 # Run OAuth2 Persistence Cleanup
 
 Expired OAuth2 records must be removed independently from HTTP request
 handling. Running cleanup in every ASGI worker duplicates work and turns the
 web-process count into an accidental scheduler configuration.
 
-Zero Auth Lite therefore provides a dedicated executable:
+ZeroAuthLite therefore provides a dedicated executable:
 
 ```bash
 uv run python -m app.oauth2.cleanup_worker

@@ -1,6 +1,11 @@
+---
+description: >-
+  Understand the decision to preserve typed FastAPI OAuth2 parameters, translate protocol validation errors, and retain accurate OpenAPI request contracts.
+---
+
 # Preserve Typed FastAPI Parameters On OAuth2 Protocol Routes
 
-Zero Auth Lite keeps typed FastAPI request extraction on OAuth2 and OIDC protocol
+ZeroAuthLite keeps typed FastAPI request extraction on OAuth2 and OIDC protocol
 routes. This is a deliberate architectural choice, not an incidental framework
 detail.
 
@@ -114,7 +119,7 @@ distinguish those cases: a public client that omits `client_secret` is valid,
 while a client that submits `client_secret=` has attempted a credential method
 and must be rejected.
 
-Zero Auth Lite therefore rereads only `client_id` and `client_secret` from the cached
+ZeroAuthLite therefore rereads only `client_id` and `client_secret` from the cached
 form body when their typed values are `None`. This is a narrow framework-level
 exception that preserves field presence. The typed `Form` parameters remain in
 the dependency signature and remain the source of the generated OpenAPI request

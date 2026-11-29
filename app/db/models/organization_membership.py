@@ -1,17 +1,12 @@
 """Persist a user's membership in one organization."""
 
-from typing import TYPE_CHECKING
-
 from sqlalchemy import CheckConstraint, Enum, ForeignKey
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base
+from app.db.models.organization import OrganizationDB
+from app.db.models.user import UserDB
 from app.identity.users.enums import OrganizationMembershipRole
-
-
-if TYPE_CHECKING:
-    from app.db.models.organization import OrganizationDB
-    from app.db.models.user import UserDB
 
 
 class OrganizationMembershipDB(Base):
@@ -44,13 +39,13 @@ class OrganizationMembershipDB(Base):
         default=OrganizationMembershipRole.MEMBER,
     )
 
-    user: Mapped["UserDB"] = relationship(
-        "UserDB",
+    user: Mapped[UserDB] = relationship(
+        UserDB,
         back_populates="organization_membership",
         lazy="raise",
     )
-    organization: Mapped["OrganizationDB"] = relationship(
-        "OrganizationDB",
+    organization: Mapped[OrganizationDB] = relationship(
+        OrganizationDB,
         back_populates="memberships",
         lazy="raise",
     )

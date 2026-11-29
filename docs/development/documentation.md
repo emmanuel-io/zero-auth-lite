@@ -1,3 +1,8 @@
+---
+description: >-
+  Review authentication documentation for clear actors, flows, trust assumptions, runnable examples, complete configuration profiles, and strict builds.
+---
+
 # Documentation Review Checklist
 
 Use this checklist for every authentication, authorization, OAuth2, OIDC, or
@@ -55,3 +60,35 @@ documents, not minimal lists of overrides. Keep
 - For `/oauth2/*` changes, confirm protocol routes do not advertise `422` and
   normal application APIs still do when appropriate.
 - Avoid claiming production guarantees that the code does not implement.
+
+## Site Metadata And Build Hygiene
+
+Give every authored page a unique `description` in YAML front matter. Use a
+folded scalar (`description: >-`) or quote descriptions containing colons.
+The theme uses this value for the HTML description, Open Graph, and Twitter
+metadata. Social URLs come from the page's canonical URL; keep `site_url` set to
+the official documentation origin.
+
+Keep `docs/` limited to published Markdown and intentional static assets.
+Executable snippets live in `tests/docs/snippets/`, outside `docs_dir`, so test
+imports cannot publish Python bytecode. They currently support executable tests;
+no documentation page includes or links to them. Future snippet inclusions can
+use the configured repository-root snippet base path without copying Python
+sources into `docs/`.
+
+Zensical 0.0.53 does not apply `exclude_docs`. Do not rely on that setting to
+exclude caches or temporary files with this version. Keep `__pycache__/`,
+`*.pyc`, `*.pyo`, test caches, and temporary development files outside `docs/`.
+The Documentation workflow rejects development artifacts before uploading the
+site. Check the generated site after running tests and a clean build:
+
+```bash
+uv run --group docs pytest --no-cov tests/docs
+uv run --group docs zensical build --strict --clean
+```
+
+The small `overrides/404.html` override gives the theme's skip link a focusable
+destination. Highlighting keeps per-line anchors disabled because generated
+API signatures reuse the block counter; syntax highlighting and code copy
+controls remain enabled. Recheck both behaviors when upgrading Zensical or
+mkdocstrings.

@@ -1,3 +1,8 @@
+---
+description: >-
+  Find OAuth2 and OpenID Connect provider metadata using issuer-derived discovery paths, canonical endpoint URLs, and feature-dependent capabilities.
+---
+
 # OAuth2 And OIDC Discovery
 
 The configured absolute HTTP(S) issuer supplies the public origin for metadata
@@ -31,7 +36,7 @@ not advertised. OIDC discovery requires `jwks_uri`. Discovery, access tokens,
 ID tokens, and introspection use the exact same issuer.
 
 The token endpoint advertises `none` only while an enabled grant accepts public
-clients. Zero Auth Lite does not implement JWT-based client authentication, so it
+clients. ZeroAuthLite does not implement JWT-based client authentication, so it
 does not publish client-authentication signing algorithms. OAuth scopes are
 registered per client and therefore are not exposed as a misleading exhaustive
 `scopes_supported` list in OAuth2 metadata. The separate OIDC discovery
@@ -43,7 +48,7 @@ When every grant is disabled but JWKS remains enabled, OAuth2 metadata and the
 JWKS endpoint remain available while token, revocation, and introspection URLs
 are omitted. Their HTTP routes are not mounted in that configuration.
 
-Zero Auth Lite publishes Ed25519/OKP verification keys. Every key has a unique
+ZeroAuthLite publishes Ed25519/OKP verification keys. Every key has a unique
 `kid`, JWT headers reference a published key, private key material is never
 published, and retained verification keys remain available during rotation.
 

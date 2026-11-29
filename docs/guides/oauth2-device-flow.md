@@ -1,3 +1,8 @@
+---
+description: >-
+  Implement OAuth2 Device Code authorization with user verification, consent, bounded polling, and protocol errors within the supported non-OIDC grant.
+---
+
 # OAuth2 Device Flow
 
 A device requests codes with a form POST to
@@ -9,7 +14,7 @@ and positive polling interval, with no-store/no-cache headers.
 
 This implementation keeps Device Code as an OAuth2 authorization flow. It
 rejects the `openid` scope with `invalid_scope` and therefore does not issue an
-OIDC ID token through this grant. Zero Auth Lite demonstrates OIDC identity through
+OIDC ID token through this grant. ZeroAuthLite demonstrates OIDC identity through
 the Authorization Code flow instead.
 
 With the built-in UI enabled, `GET /oauth2/device/verify` authenticates the

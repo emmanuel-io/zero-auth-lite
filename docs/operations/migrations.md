@@ -1,3 +1,8 @@
+---
+description: >-
+  Apply Alembic migrations before starting ZeroAuthLite, target the current schema head, and coordinate web processes and workers during upgrades.
+---
+
 # Database Migrations
 
 The runnable server always expects a migrated relational schema. It does not
@@ -29,7 +34,7 @@ state. Contributors who change ORM models should follow the separate
 
 ## Pre-release Databases
 
-Zero Auth Lite has not published a stable database schema. Its tracked migration
+ZeroAuthLite has not published a stable database schema. Its tracked migration
 history starts with one canonical baseline and applies later reviewed revisions in
 order. A database whose current Alembic revision belongs to that history is an
 upgrade target and should be advanced with `uv run alembic upgrade head`.

@@ -36,6 +36,18 @@ jobs:
       - name: Build documentation
         run: uv run --group docs zensical build --strict
 
+      - name: Reject development artifacts
+        run: |
+          find site \( -name __pycache__ -o -name '*.pyc' -o -name '*.pyo' \
+            -o -name .pytest_cache -o -name .mypy_cache -o -name .ruff_cache \
+            -o -name .cache -o -name '*.tmp' -o -name '*.bak' -o -name '*~' \
+            -o -name '*.swp' -o -name '*.swo' \) \
+            -print > "$RUNNER_TEMP/docs-development-artifacts.txt"
+          if [ -s "$RUNNER_TEMP/docs-development-artifacts.txt" ]; then
+            cat "$RUNNER_TEMP/docs-development-artifacts.txt"
+            exit 1
+          fi
+
       - uses: actions/configure-pages@v6
         if: github.event_name == 'push'
 

@@ -1,6 +1,11 @@
+---
+description: >-
+  Set up Python and uv for ZeroAuthLite development, run quality checks and tests, and start the canonical FastAPI server with explicit workers.
+---
+
 # Development Setup
 
-Zero Auth Lite requires Python 3.12 or newer and uses `uv` to manage its development
+ZeroAuthLite requires Python 3.12 or newer and uses `uv` to manage its development
 environment.
 
 ```bash
@@ -28,6 +33,34 @@ than implementation details. Before changing a feature boundary, read the
 [repository structure](repository-structure.md), the relevant architecture
 decisions, and the matching project skill under `.agents/skills/`.
 
+Direct equivalents for the main checks are:
+
+```bash
+uv run pytest
+uv run ruff check app tests scripts
+uv run mypy --explicit-package-bases app
+uv run ty check app
+```
+
+### Coverage reports
+
+`./scripts/check.sh coverage` runs the full suite with branch coverage, writes
+LCOV data to `reports/coverage/coverage.lcov`, and builds two HTML reports:
+
+- Standard coverage.py HTML: `reports/coverage/html/index.html`
+- Interactive lcoview HTML: `reports/coverage/lcoview/index.html`
+
+Open either report locally:
+
+```bash
+uv run python -m webbrowser reports/coverage/html/index.html
+uv run python -m webbrowser reports/coverage/lcoview/index.html
+```
+
+The coverage wrapper requires Docker to build and run the dedicated `lcoview`
+image, which contains its own Node.js runtime. The Python environment, regular
+test command, and CI do not require Node or npm.
+
 ## Local Debugging
 
 For day-to-day development, run FastAPI and its workers directly from the
@@ -49,11 +82,17 @@ already points SMTP delivery at `localhost:1025`:
 cp config/development.example.toml zero-auth-lite.toml
 ```
 
-Every Zero Auth Lite process started from the project directory reads this file.
-The development profile sets `app.log_level = "DEBUG"`. Zero Auth Lite writes
+Every ZeroAuthLite process started from the project directory reads this file.
+The development profile sets `app.log_level = "DEBUG"`. ZeroAuthLite writes
 application logs to the process console (`stdout`); it does not send logs to
 syslog itself. A process supervisor or container runtime may capture and
 forward that console stream independently.
+
+Before the first startup against an empty database, follow
+[operator bootstrap](../getting-started/configuration.md#bootstrap-the-first-operator)
+to export both operator credentials. Remove them from the environment after the
+operator has been created. Native development uses local-only secrets and HTTP
+cookies; see [initial configuration](../getting-started/configuration.md).
 
 Run the migration and application in one terminal:
 
@@ -96,15 +135,13 @@ Mailpit at `http://localhost:8025`. Stop the Mailpit container with
 Use the full Compose stack when checking the complete local topology rather
 than debugging one Python process. It exercises Caddy, HTTPS, secure cookies,
 the canonical `auth.zero-auth-lite.localhost` origin, migrations, workers, and
-Mailpit together:
+Mailpit together. Follow the [Compose installation](../getting-started/installation.md#local-compose-stack)
+to prepare a full-server HTTPS configuration with operator credentials and
+secrets, then select that file with `ZA_CONFIG_FILE`.
 
-```bash
-docker compose up --build
-```
-
-This command intentionally uses Compose's default HTTPS profile. Do not pass
-the direct HTTP `zero-auth-lite.toml` created above to Compose; its issuer,
-cookie, and CSRF settings describe a different browser origin.
+Do not pass the direct HTTP `zero-auth-lite.toml` created above to Compose; its
+issuer, cookie, and CSRF settings describe a different browser origin. Keep a
+separate copy of each profile when switching development workflows.
 
 The two workflows serve different purposes: direct console processes are the
 recommended development loop, while Compose is the integration check for
@@ -121,11 +158,13 @@ uv sync --frozen --group docs
 uv run --group docs zensical serve
 ```
 
+Open `http://127.0.0.1:8008` for the documentation preview.
+
 Run the strict documentation checks before contributing a documentation
 change:
 
 ```bash
-uv run --group docs pytest --no-cov tests/docs/test_snippets.py
+uv run --group docs pytest --no-cov tests/docs
 uv run --group docs zensical build --strict
 ```
 

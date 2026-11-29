@@ -1,3 +1,8 @@
+---
+description: >-
+  Provision confidential machine OAuth2 clients locally for deployments without browser sessions, with explicit scopes and organization access policy.
+---
+
 # Provision Machine OAuth2 Clients
 
 A deployment without browser sessions has no authenticated human operator who

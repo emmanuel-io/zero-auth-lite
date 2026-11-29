@@ -1,3 +1,8 @@
+---
+description: >-
+  Monitor authentication outcomes, token reuse, signing failures, and outbox delivery while keeping credentials, raw tokens, and notification links out of logs.
+---
+
 # Logging And Monitoring
 
 Record authentication outcomes, client IDs, public subject identifiers, source
@@ -11,7 +16,7 @@ Monitor pending outbox age, retry counts, lease recovery, and accumulated
 delivery errors, and size retention and cleanup for the expected notification
 volume.
 
-Give security logs an explicit retention and access policy. Zero Auth Lite does not
+Give security logs an explicit retention and access policy. ZeroAuthLite does not
 ship a complex observability stack; collection, storage, alert routing, and
 access controls belong to the deployment boundary.
 
@@ -26,7 +31,7 @@ prepared and flushed in the request transaction; the request dependency still
 owns the commit, so that event does not claim commit success. Operations that
 finish an independent transaction before logging may use `outcome=success`.
 
-Zero Auth Lite writes application logs to `stdout`. Each completed HTTP request has
+ZeroAuthLite writes application logs to `stdout`. Each completed HTTP request has
 one summary containing its method, path, status, duration, and correlation ID.
 The query string is intentionally omitted because OAuth2 codes and
 authentication workflow tokens may appear there. The same correlation ID is
@@ -44,7 +49,7 @@ Accepted UUID request IDs are normalized to the RFC 9562 hexadecimal
 representation: 16 bytes encoded as 32 lowercase hexadecimal characters
 without hyphens. The outbox column uses that same explicit length rather than
 an unrelated storage allowance. This representation is also compatible in
-size with a W3C Trace ID, but Zero Auth Lite does not claim OpenTelemetry tracing
+size with a W3C Trace ID, but ZeroAuthLite does not claim OpenTelemetry tracing
 semantics.
 Application `DEBUG` logging keeps the low-level `aiosqlite` driver and general
 SQLAlchemy internals at `WARNING`, while `sqlalchemy.engine` remains at `INFO`.

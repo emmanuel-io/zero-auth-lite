@@ -1,3 +1,8 @@
+---
+description: >-
+  Preserve typed FastAPI OAuth2 parameters while translating validation errors at the protocol boundary and testing runtime and OpenAPI contracts.
+---
+
 # OAuth2 Routing Guide
 
 Use this guide when changing routes under `/oauth2/*`.
@@ -15,7 +20,7 @@ dependency parameters just to suppress FastAPI `422` responses.
 
 ## Route Boundary
 
-Zero Auth Lite scopes protocol-validation translation through the custom route class
+ZeroAuthLite scopes protocol-validation translation through the custom route class
 in `app/oauth2/protocol_route.py`.
 
 `OAuth2ProtocolRoute` is applied to OAuth2 routers such as:

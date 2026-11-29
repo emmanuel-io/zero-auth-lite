@@ -1,3 +1,8 @@
+---
+description: >-
+  Run browser-session cleanup as a dedicated worker or one-shot command, deleting expired and revoked rows in bounded SQLite transactions.
+---
+
 # Run Browser-Session Cleanup
 
 Expired and revoked browser-session rows no longer carry authority, but they

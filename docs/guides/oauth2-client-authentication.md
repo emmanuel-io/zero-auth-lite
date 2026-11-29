@@ -1,3 +1,8 @@
+---
+description: >-
+  Authenticate public and confidential OAuth2 clients with client IDs, PKCE S256, client_secret_basic, and optional client_secret_post endpoint policy.
+---
+
 # OAuth2 Client Authentication
 
 Client authentication depends on the endpoint, registered client type, and
@@ -7,7 +12,7 @@ Public clients identify themselves with `client_id` and do not have a client
 secret. Authorization-code public clients must use PKCE S256. Confidential
 clients authenticate with `client_secret_basic`. They may use
 `client_secret_post` when the server-wide `allow_client_secret_post` policy is
-enabled. Zero Auth Lite does not currently register an authentication method per
+enabled. ZeroAuthLite does not currently register an authentication method per
 client. Credentials are never accepted in query strings.
 
 For `client_secret_basic`, encode the client identifier and secret as individual

@@ -1,7 +1,7 @@
 [project]
-site_name = "Zero Auth Lite"
-site_description = "Readable authentication, authorization, OAuth2, and OpenID Connect for FastAPI."
-site_url = "https://zero-auth-lite.emmanuel-io.com"
+site_name = "ZeroAuthLite"
+site_description = "ZeroAuthLite is a lightweight, open-source, self-hosted identity provider built with FastAPI and SQLite, with OAuth2, OpenID Connect, and browser sessions."
+site_url = "https://zero-auth-lite.emmanuel-io.com/"
 repo_url = "https://github.com/emmanuel-io/zero-auth-lite"
 repo_name = "emmanuel-io/zero-auth-lite"
 docs_dir = "docs"
@@ -132,7 +132,9 @@ show_signature_annotations = true
 [project.markdown_extensions.pymdownx.details]
 
 [project.markdown_extensions.pymdownx.highlight]
-anchor_linenums = true
+# API signatures reuse the highlighter's block counter. Keep syntax highlighting
+# and copy controls without generating duplicate per-line anchor IDs.
+anchor_linenums = false
 
 [project.markdown_extensions.pymdownx.inlinehilite]
 

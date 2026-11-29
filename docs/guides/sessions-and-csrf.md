@@ -1,6 +1,11 @@
+---
+description: >-
+  Use server-side browser sessions with HttpOnly cookies, CSRF protection, login and logout, and session revocation after security-sensitive account changes.
+---
+
 # Browser Sessions And CSRF
 
-Browser sessions answer which user is operating the current browser. Zero Auth Lite
+Browser sessions answer which user is operating the current browser. ZeroAuthLite
 stores session state on the server and gives the browser an opaque `HttpOnly`
 cookie. JavaScript does not need to read the session cookie.
 
@@ -104,7 +109,7 @@ Browsers attach cookies automatically. Another site could therefore cause a
 browser to send an authenticated request unless the server verifies the origin
 and requires a value the other site cannot supply.
 
-Zero Auth Lite supports origin checks and synchronizer-token or double-submit
+ZeroAuthLite supports origin checks and synchronizer-token or double-submit
 validation. Cookie flags still matter:
 
 - `HttpOnly` prevents JavaScript from reading the session cookie.

@@ -1,3 +1,8 @@
+---
+description: >-
+  Learn why startup settings are immutable and how one configuration snapshot controls routes, middleware, issuer paths, and server lifecycle behavior.
+---
+
 # Startup Settings Are an Immutable Composition
 
 ## Context
@@ -52,7 +57,7 @@ require the issuer and frontend to share one host. Deployment mode does not
 imply high availability or replace a deployment threat-model review.
 
 This process-local snapshot matches the supported single-node deployment model.
-Zero Auth Lite does not provide a distributed configuration source, live
+ZeroAuthLite does not provide a distributed configuration source, live
 cross-node convergence, or coordinated key and settings rollout. Those
 capabilities belong to the currently unsupported high-availability multi-node
 topology.

@@ -1,3 +1,8 @@
+---
+description: >-
+  Understand transaction ownership and the durable notification outbox, including atomic session revocation, post-commit email delivery, and retries.
+---
+
 # Transaction Boundaries And Durable Outbox
 
 ## Status

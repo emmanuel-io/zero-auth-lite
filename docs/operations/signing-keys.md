@@ -1,6 +1,11 @@
+---
+description: >-
+  Configure Ed25519 signing keys, publish public verification material through JWKS, and rotate key IDs while retaining keys needed by unexpired tokens.
+---
+
 # Configure Signing Keys
 
-Zero Auth Lite signs JWTs with Ed25519. Configure the private key only on the
+ZeroAuthLite signs JWTs with Ed25519. Configure the private key only on the
 authorization server and publish the matching public key through JWKS when
 clients need offline verification.
 

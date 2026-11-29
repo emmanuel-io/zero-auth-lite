@@ -1,13 +1,18 @@
+---
+description: >-
+  Manage registration, invitations, profiles, email changes, password recovery, organization roles, and account lifecycle with explicit session revocation.
+---
+
 # Identity And User Lifecycle
 
-Zero Auth Lite owns a small identity lifecycle in addition to OAuth2/OIDC protocol
+ZeroAuthLite owns a small identity lifecycle in addition to OAuth2/OIDC protocol
 endpoints. A user belongs to one organization through an explicit membership
 and may authenticate through a browser session. Organization administrators manage users inside
 their organization; server operators use a separate control plane that may
 cross organization boundaries.
 
-This is the part of the server that makes it an educational identity provider
-rather than only an OAuth2 token issuer.
+These lifecycle operations let the identity provider manage accounts as well as
+issue OAuth2 tokens.
 
 ## Actors
 
@@ -26,7 +31,7 @@ or use the server control plane.
 
 ## Administration Terminology
 
-Zero Auth Lite separates resource scope from authorization roles:
+ZeroAuthLite separates resource scope from authorization roles:
 
 - **server** names resources and operations whose scope is the whole canonical
   server. The HTTP surface is `/api/v1/server`;
@@ -345,5 +350,5 @@ because the user row continues to exist.
 - An OAuth2 scope does not grant organization-admin or operator status by itself.
 - Access-token expiry still matters after session or account revocation.
 
-Zero Auth Lite intentionally has no membership resource, generic role engine,
+ZeroAuthLite intentionally has no membership resource, generic role engine,
 federation, SCIM, or enterprise identity-governance workflow.

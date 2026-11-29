@@ -1,3 +1,8 @@
+---
+description: >-
+  Understand application error envelopes, status codes, request validation, and how versioned JSON API errors differ from OAuth2 protocol responses.
+---
+
 # Error Reference
 
 ## Startup Configuration Errors

@@ -1,3 +1,8 @@
+---
+description: >-
+  Understand why service DTOs and HTTP schemas have separate owners, with explicit mappings that keep domain behavior independent of transport validation.
+---
+
 # Separate HTTP schemas from service DTOs
 
 ## Status

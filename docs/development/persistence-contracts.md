@@ -1,3 +1,8 @@
+---
+description: >-
+  Understand direct SQLAlchemy persistence with SQLite: explicit relationship loading, request-scoped sessions, transaction ownership, and conditional writes.
+---
+
 # Direct SQLAlchemy Persistence
 
 The canonical server supports SQLite through SQLAlchemy. Relational services

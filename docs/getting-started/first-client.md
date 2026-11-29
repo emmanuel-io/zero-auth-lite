@@ -1,3 +1,8 @@
+---
+description: >-
+  Register your first OAuth2 client and follow Authorization Code with PKCE, browser login, CSRF state, callbacks, token exchange, and OIDC validation.
+---
+
 # Your First OAuth2 Client
 
 This walkthrough uses the built-in authentication UI and the local Compose
@@ -156,7 +161,7 @@ PY
 ```
 
 While the listener is waiting, open the printed `AUTHORIZATION_URL` in the
-browser where the operator is signed in. Zero Auth Lite validates the client,
+browser where the operator is signed in. ZeroAuthLite validates the client,
 redirect URI, scopes, and PKCE challenge, then asks the user to approve the
 requested access. The authorization code does not authenticate the user; it is
 a temporary artifact created only after browser authentication and consent.
