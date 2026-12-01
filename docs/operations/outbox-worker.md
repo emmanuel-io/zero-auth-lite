@@ -25,6 +25,27 @@ environment. For a managed deployment, define it as a separate service beside
 the web process. Stopping or scaling web workers then has no effect on outbox
 concurrency.
 
+For native runs, all three worker loops can instead share one process:
+
+```bash
+uv run python -m app.workers
+```
+
+Use the same settings and migrated database as the web server. This command
+runs outbox delivery, OAuth2 cleanup, and browser-session cleanup when sessions
+are enabled. It shares one database engine and session factory; concurrent
+operations still open independent sessions. Outbox and workflow-token retention
+remain owned by the dispatcher. Run either the combined command or the separate
+workers for that database to avoid duplicating cleanup.
+
+SIGINT and SIGTERM request cooperative shutdown. All loops share the existing
+`notification_outbox.shutdown_timeout_seconds` drain period, after which overdue
+tasks are cancelled and awaited before the engine is disposed. Unexpected loop
+return or failure stops siblings and exits with an error; ordinary cycle errors
+keep their existing retry behavior. There is no automatic process restart.
+An active SMTP thread may continue after task cancellation, so process exit also
+depends on the SMTP transport timeouts. Delivery remains at least once.
+
 One worker is enough for the supported topology. Row claims and renewable
 leases prevent concurrent ownership, so an operator may explicitly run more
 than one, but ZeroAuthLite does not provide distributed orchestration or automatic
