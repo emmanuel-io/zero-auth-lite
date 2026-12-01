@@ -25,6 +25,9 @@
           {% if show_operator_ui %}
             <a class="app-nav__link" href="/management/operator" {% if request.url.path.startswith('/management/operator') %}aria-current="page"{% endif %}>Operator</a>
           {% endif %}
+          {% if show_mail_reader_ui | default(false) %}
+            <a class="app-nav__link" href="/mail/" {% if request.url.path.startswith('/mail/') %}aria-current="page"{% endif %}>Mail</a>
+          {% endif %}
           {% if current_user_name or current_organization_name %}
             <span class="app-identity">
               <span class="app-identity__name">{{ current_user_name }}</span>
@@ -45,6 +48,9 @@
             {% endif %}
             {% if show_operator_ui %}
               <a class="app-nav__link" href="/management/operator" {% if request.url.path.startswith('/management/operator') %}aria-current="page"{% endif %}>Operator</a>
+            {% endif %}
+            {% if show_mail_reader_ui | default(false) %}
+              <a class="app-nav__link" href="/mail/" {% if request.url.path.startswith('/mail/') %}aria-current="page"{% endif %}>Mail</a>
             {% endif %}
             {% if current_user_name or current_organization_name %}
               <span class="app-identity">

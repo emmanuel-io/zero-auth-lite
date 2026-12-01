@@ -20,6 +20,7 @@ trusted_hosts = ["auth.zero-auth-lite.localhost", "api.zero-auth-lite.localhost"
 # interactive_auth_routes_enabled = true
 
 [ui]
+# mail_reader_enabled = false # Requires enabled capture delivery and browser sessions.
 # identity_workflow_mode = "builtin"
 # management_authentication = "builtin"
 # oauth2_interaction = "builtin"

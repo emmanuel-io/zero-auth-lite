@@ -100,6 +100,7 @@ class UISettings(BaseModel):
     urls: UIURLs = UIURLs()
     organization_admin_enabled: bool = True
     operator_enabled: bool = True
+    mail_reader_enabled: bool = False
 
     @property
     def identity_workflow_is_builtin(self) -> bool:

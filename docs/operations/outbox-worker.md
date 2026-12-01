@@ -105,8 +105,8 @@ eviction and insertion share one transaction to preserve the bound across
 concurrent deliveries. Mailbox queries
 list newest first, default to 25 rows, accept an exclusive `before_id` cursor and
 reject limits outside 1–100. List summaries omit bodies; detail retrieves one
-message. Both reads hide expired messages immediately. No HTTP routes or reader
-interface are provided yet.
+message. Both reads hide expired messages immediately. The optional private reader
+uses these same queries.
 
 The outbox dispatcher's existing maintenance cadence deletes expired captures
 in `notification_outbox.cleanup_batch_size` transactions, checking shutdown
@@ -119,3 +119,63 @@ read-visible expiry until maintenance runs. Deleting a capture never revokes or
 consumes a workflow token. Retention/count bounds do not guarantee immediate
 SQLite file shrinkage. Captured links are plaintext and shared across the local
 mailbox; restrict database access.
+
+## Inspect captured mail in a browser
+
+Enable capture and opt into the reader in the same configuration used by the
+server and workers:
+
+```toml
+[mail]
+enabled = true
+provider = "capture"
+
+[ui]
+mail_reader_enabled = true
+```
+
+The equivalent environment settings are `ZA_MAIL__ENABLED=true`,
+`ZA_MAIL__PROVIDER=capture` and `ZA_UI__MAIL_READER_ENABLED=true`. Reader startup
+requires capture delivery and browser sessions. SMTP and disabled-mail
+configurations cannot enable it. Capture alone leaves the reader unmounted.
+
+Sign in as an active, verified **server operator**, then choose **Mail** in the
+management navigation or open `/mail/`. An organization administrator or ordinary
+member cannot read the shared inbox, even when a message names their address.
+For an empty development database, configure the existing
+[operator bootstrap](../reference/settings.md#identity-workflows) before
+first startup; self-registration does not grant operator authority. The reader
+uses the configured built-in or external management login. The operator console
+can be disabled independently of the reader.
+
+The inbox shows recipients, subjects and UTC creation times, newest first.
+**Older messages** uses bounded cursor pagination, 25 messages per page;
+**Back to newest** returns to the first page. **Refresh inbox** returns to the newest messages
+through HTMX, with ordinary navigation available without JavaScript. There is no
+automatic polling. Detail shows sender, recipients, optional reply-to, creation
+and expiry times, plain text, and escaped HTML source in a disclosure element.
+No email HTML, scripts or external image/style resources are executed or loaded.
+
+To exercise registration, register a disposable account in another browser
+profile, keep one existing outbox delivery command running, and refresh the
+operator's inbox. Open the verification message and select its **Workflow link**.
+This opens the ordinary top-level verification page; submit its confirmation form
+and sign in as the disposable user. Recovery, pending email changes and
+organization invitations use the same rendered links and existing identity
+services. Use a separate browser profile when changing between operator and
+disposable-user sessions.
+
+Only the exact configured `ui.urls.verification`, `ui.urls.password_reset` and
+`ui.urls.invitation` origins and paths become clickable workflow links. This
+includes an explicitly configured external workflow frontend. Links require one
+nonempty token and retain their original query parameters. Relative, credentialed,
+foreign-origin, different-path and ambiguous links are not promoted to actions.
+Viewing a message or its source never follows a link or consumes a token.
+
+Messages are **captured locally, not delivered externally**. They contain bearer
+workflow links and are visible to all authorized operators. Reader pages, HTMX
+fragments, redirects and errors send no-store and noindex headers, and retain
+the standard CSP, nosniff and referrer policy. Existing capture retention/count
+limits and outbox-owned cleanup apply; expired messages immediately disappear
+from both inbox and detail. Mailbox expiry/deletion does not revoke a token.
+The reader has no public/shared-demo mode.

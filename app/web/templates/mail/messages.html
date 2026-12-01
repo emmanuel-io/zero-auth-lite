@@ -1,0 +1,24 @@
+<div id="mail-results" aria-live="polite">
+  {% if messages %}
+    <div class="table-wrap" tabindex="0" role="region" aria-label="Captured messages">
+      <table>
+        <thead><tr><th>Recipient</th><th>Subject</th><th>Created (UTC)</th></tr></thead>
+        <tbody>
+          {% for message in messages %}
+            <tr>
+              <td>{% for recipient in message.recipients %}{{ recipient.name or '' }} &lt;{{ recipient.email }}&gt;{% if not loop.last %}<br>{% endif %}{% endfor %}</td>
+              <td><a href="/mail/{{ message.id }}">{{ message.subject }}</a></td>
+              <td><time datetime="{{ message.created_at.isoformat() }}">{{ message.created_at.strftime('%Y-%m-%d %H:%M:%S') }}</time></td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <div class="empty-state"><p>No unexpired captured messages.</p><p class="muted">Application email will appear here after the outbox worker processes it.</p></div>
+  {% endif %}
+  <nav class="pagination" aria-label="Mail pagination">
+    {% if before_id %}<a href="/mail/" hx-get="/mail/" hx-target="#mail-results" hx-swap="outerHTML" hx-push-url="true">Back to newest</a>{% else %}<span></span>{% endif %}
+    {% if older_url %}<a href="{{ older_url }}" hx-get="{{ older_url }}" hx-target="#mail-results" hx-swap="outerHTML" hx-push-url="true">Older messages</a>{% endif %}
+  </nav>
+</div>

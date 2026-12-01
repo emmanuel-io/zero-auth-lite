@@ -1,0 +1,29 @@
+{% extends "management/fragment_base.html" if fragment else "management/base.html" %}
+{% block title %}{{ message.subject }} · Captured mail{% endblock %}
+{% block content %}
+  <header class="page-header">
+    <p class="eyebrow">Local capture · Message {{ message.id }}</p>
+    <h1>{{ message.subject }}</h1>
+    <p class="muted">Captured locally, not delivered externally.</p>
+  </header>
+  <section class="panel mail-message" aria-label="Message details">
+    <dl class="mail-envelope">
+      <dt>From</dt><dd>{{ message.sender.name or '' }} &lt;{{ message.sender.email }}&gt;</dd>
+      <dt>To</dt><dd>{% for recipient in message.recipients %}{{ recipient.name or '' }} &lt;{{ recipient.email }}&gt;{% if not loop.last %}<br>{% endif %}{% endfor %}</dd>
+      {% if message.reply_to %}<dt>Reply-to</dt><dd>{{ message.reply_to.name or '' }} &lt;{{ message.reply_to.email }}&gt;</dd>{% endif %}
+      <dt>Created (UTC)</dt><dd><time datetime="{{ message.created_at.isoformat() }}">{{ message.created_at.strftime('%Y-%m-%d %H:%M:%S') }}</time></dd>
+      <dt>Expires (UTC)</dt><dd><time datetime="{{ message.expires_at.isoformat() }}">{{ message.expires_at.strftime('%Y-%m-%d %H:%M:%S') }}</time></dd>
+    </dl>
+    {% if workflow_links %}
+      <section aria-label="Authentication workflow links">
+        <h2>Workflow links</h2>
+        <p class="muted">Open a normal confirmation page. Viewing this message does not use a link.</p>
+        <ul>{% for link in workflow_links %}<li><a href="{{ link.url }}" rel="noreferrer" data-workflow-link>{{ link.label }}</a></li>{% endfor %}</ul>
+      </section>
+    {% endif %}
+    <h2>Plain text</h2>
+    {% if message.text_body is not none %}<pre class="mail-body">{{ message.text_body }}</pre>{% else %}<p class="muted">No plain-text alternative.</p>{% endif %}
+    {% if message.html_body is not none %}<details><summary>HTML source (escaped)</summary><pre class="mail-body">{{ message.html_body }}</pre></details>{% endif %}
+  </section>
+  <a class="text-link" href="/mail/">← Back to inbox</a>
+{% endblock %}

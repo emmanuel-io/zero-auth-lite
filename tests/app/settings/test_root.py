@@ -1701,3 +1701,36 @@ def test_mail_provider_and_capture_limits_load_from_environment(
     settings = Settings()
     assert settings.mail.provider == "capture"
     assert settings.mail.capture.max_messages == 7  # noqa: PLR2004
+
+
+@pytest.mark.parametrize(
+    "mail",
+    [
+        {"enabled": True, "provider": "smtp"},
+        {"enabled": False, "provider": "capture"},
+    ],
+)
+def test_private_mail_reader_requires_active_capture(mail: dict[str, object]) -> None:
+    """Reject reader configurations that cannot provide locally captured delivery."""
+    with pytest.raises(ValidationError, match="requires enabled capture"):
+        Settings(mail=mail, ui={"mail_reader_enabled": True})
+
+
+def test_private_mail_reader_requires_browser_sessions() -> None:
+    """Keep private operator authorization available whenever the reader is mounted."""
+    with pytest.raises(ValidationError, match="browser sessions"):
+        Settings(
+            mail={"provider": "capture"},
+            ui={"mail_reader_enabled": True},
+            browser_session={"enabled": False},
+        )
+
+
+def test_mail_reader_is_opt_in_and_loads_from_environment(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Keep capture private by default with the canonical settings source."""
+    assert Settings(mail={"provider": "capture"}).ui.mail_reader_enabled is False
+    monkeypatch.setenv("ZA_UI__MAIL_READER_ENABLED", "true")
+    monkeypatch.setenv("ZA_MAIL__PROVIDER", "capture")
+    assert Settings().ui.mail_reader_enabled is True

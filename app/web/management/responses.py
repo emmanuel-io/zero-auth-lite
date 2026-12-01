@@ -82,6 +82,7 @@ async def render_management_page(
             and Role.ORGANIZATION_ADMIN in user_ctx.roles
         ),
         show_operator_ui=settings.ui.operator_enabled and user_ctx.is_operator,
+        show_mail_reader_ui=settings.ui.mail_reader_enabled and user_ctx.is_operator,
         **management_shell_navigation(request),
         fragment=is_htmx(request),
         notice=notice,

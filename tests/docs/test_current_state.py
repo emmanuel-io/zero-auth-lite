@@ -6,6 +6,7 @@ from collections.abc import Iterable
 from pathlib import Path
 
 from app.browser_sessions.settings import BrowserSessionSettings
+from app.mail.settings import MailSettings
 from app.main import create_app
 from app.oauth2.settings import OAuth2Settings
 from app.settings.api import APISettings
@@ -115,6 +116,10 @@ def _route_settings_variants() -> tuple[Settings, ...]:
     )
     return (
         Settings.model_construct(),
+        Settings.model_construct(
+            mail=MailSettings(provider="capture"),
+            ui=UISettings(mail_reader_enabled=True),
+        ),
         Settings.model_construct(ui=external_ui),
         Settings.model_construct(
             ui=UISettings(identity_workflow_mode=IdentityWorkflowUIMode.DISABLED),
@@ -207,13 +212,21 @@ def test_route_reference_matches_every_supported_route_contract() -> None:
 
 def test_route_reference_profiles_cover_conditional_mounting() -> None:
     """Exercise each settings boundary represented by the startup matrix."""
-    builtin, external, headless, machine = (
+    builtin, mail, external, headless, machine = (
         _application_routes(create_app(settings))
         for settings in _route_settings_variants()
     )
 
     assert ("GET", "/login") in builtin
     assert ("GET", "/consent") in builtin
+    mail_routes = {
+        ("GET", "/mail/"),
+        ("GET", "/mail/{message_id}"),
+        ("GET", "/mail/{unmatched_path:path}"),
+    }
+    assert mail_routes <= mail
+    for routes in (builtin, external, headless, machine):
+        assert mail_routes.isdisjoint(routes)
     authorization_interaction = (
         "POST",
         "/api/v1/oauth2/authorization-interactions/{transaction_id}",

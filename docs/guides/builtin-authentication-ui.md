@@ -165,3 +165,12 @@ Security Policy permits scripts and asynchronous connections only to the same
 origin through `script-src 'self'` and `connect-src 'self'`; no deployment host
 is embedded in the policy. Validation and application failures on these pages
 are rendered as HTML, including fragment responses for htmx requests.
+
+## Inspect Local Authentication Email
+
+The optional `/mail/` reader lets an active server operator inspect SQLite
+captures and follow normal verification, recovery, email-change and invitation
+links. Enable `mail.provider="capture"`, keep mail enabled, and opt into
+`ui.mail_reader_enabled=true`. Capture alone never publishes the mailbox.
+See the [outbox runbook](../operations/outbox-worker.md#inspect-captured-mail-in-a-browser)
+for first-operator setup, retention and the complete workflow.

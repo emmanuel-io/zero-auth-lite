@@ -45,7 +45,8 @@ before deployment.
   authorization-server metadata.
 - **OpenID Connect:** discovery, JWKS, signed ID tokens, and UserInfo.
 - **Authentication email:** SMTP delivery or local SQLite capture through a
-  persistent notification outbox and a separate worker.
+  persistent notification outbox and a separate worker, with an optional private
+  operator mail reader.
 
 Capabilities are configurable; see the [settings reference](docs/reference/settings.md)
 and [route reference](docs/reference/routes.md) for the exact supported surface.

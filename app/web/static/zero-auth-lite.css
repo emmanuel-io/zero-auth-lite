@@ -394,3 +394,10 @@ td small { color: var(--color-text-muted); overflow-wrap: anywhere; }
 @media (prefers-reduced-motion: no-preference) {
   a, button, input, select, textarea, summary { transition: color .15s ease, background-color .15s ease, border-color .15s ease, outline-color .15s ease; }
 }
+
+/* Captured mail stays plain text, including optional HTML source. */
+.mail-envelope { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--space-2) var(--space-4); }
+.mail-envelope dt { color: var(--color-text-muted); }
+.mail-envelope dd { margin: 0; overflow-wrap: anywhere; }
+.mail-body { white-space: pre-wrap; overflow-wrap: anywhere; padding: var(--space-4); border: 1px solid var(--color-border); border-radius: var(--radius-sm); background: var(--color-surface-subtle); }
+.mail-message details { margin-top: var(--space-4); }
