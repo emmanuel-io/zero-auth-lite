@@ -105,6 +105,113 @@ Open:
 This opt-in profile aligns issuer, CORS, CSRF, links, and cookie policy with a
 plain-HTTP localhost process. It is deliberately unsuitable for deployment.
 
+## Standalone Docker Runtime
+
+The existing image can run the complete application in one container for
+learning, prototyping, integration tests, and disposable demonstrations. It
+contains SQLite, one Uvicorn process, and one combined asynchronous worker.
+Capture delivery stores email in SQLite; the embedded `/mail/` reader requires
+an active, verified operator. No additional infrastructure service or frontend
+build is required.
+
+Prepare an existing valid `zero-auth-lite.toml` before starting. For local HTTP
+learning, copy `config/development.example.toml`, configure both first-operator
+credentials in its `[bootstrap]` table, and follow the
+[initial configuration guide](../getting-started/configuration.md).
+The development profile contains local-only settings and keys. Standalone does
+not generate configuration, secrets, signing keys, or credentials.
+
+Build and run from the repository root:
+
+```bash
+docker build -f docker/Dockerfile -t zero-auth-lite:local .
+docker run -d --name zero-auth-lite \
+  -p 127.0.0.1:8000:8000 \
+  --mount type=bind,src="$(pwd)/zero-auth-lite.toml",dst=/workspace/zero-auth-lite.toml,readonly \
+  --mount type=volume,src=zero-auth-lite-data,dst=/data \
+  -e ZA_DB_PATH=/data/zero-auth-lite.db \
+  -e ZA_RUNTIME_DIR=/run/zero-auth-lite \
+  -e ZA_MAIL__PROVIDER=capture \
+  -e ZA_UI__MAIL_READER_ENABLED=true \
+  zero-auth-lite:local python -m app.standalone
+```
+
+Sign in at `http://localhost:8000/login`, then open `http://localhost:8000/mail/`.
+Register another account at `/register` and inspect its captured verification
+link as the operator. Opening a message does not consume its token; submit the
+ordinary verification form to verify the account. The reader remains private
+under the existing operator policy, including when accessed through HTMX.
+See [capture delivery and retention](outbox-worker.md) for mailbox limits and
+the security implications of storing authentication links.
+
+The example explicitly selects capture mode. SMTP remains the default provider;
+omit those two environment overrides and configure SMTP when that is wanted.
+Settings still use environment overrides followed by TOML. `ZA_CONFIG_FILE` can
+select a different mounted path, and the existing environment-only configuration
+is supported. Keep the mounted configuration and signing material stable while
+the container runs; restart to apply changes to both application processes.
+
+Set `db_path` to `/data/zero-auth-lite.db` and `runtime_dir` to
+`/run/zero-auth-lite` in TOML, or pass the explicit environment overrides shown
+above. The image creates both directories without overriding TOML storage
+choices. Every process receives the same settings inputs and resolved paths. SQLite
+needs local persistent storage with POSIX locking. New named volumes inherit
+UID/GID `10001` ownership from the image. Existing volumes and bind mounts must
+already be writable by that identity; startup does not change ownership.
+The runtime directory is ephemeral and does not need its own persistent volume.
+
+The standalone HTTP listener binds `0.0.0.0:8000` by default. `PORT` selects a
+different internal port; `python -m app.standalone --port 8080` takes precedence
+over `PORT`. Both accept ports 1 through 65535, subject to the runtime user's
+bind permissions. Match Docker's port mapping to that internal port. Public
+issuer, workflow links, CSRF origins, and cookie settings still describe the
+external URL and are never rewritten to match `PORT`.
+
+HTTPS terminates at an explicitly configured external proxy. Existing
+deployment validation, secure cookies, signing requirements, and
+`ZA_APP__TRUSTED_PROXY_IPS` apply. Uvicorn's proxy rewriting stays disabled so
+the application can evaluate the actual TCP peer. Keep the local HTTP profile
+on loopback; configure deployment security before exposing another origin.
+
+On startup, the coordinator validates settings, probes writable storage and
+runtime directories, and runs `alembic upgrade head` before either application
+process starts. The existing web lifespan performs first-operator bootstrap
+and skips it when users already exist. Remove bootstrap credentials after the
+first successful start. A startup or migration failure exits nonzero.
+Migrations run to completion without an arbitrary startup timeout; readiness
+remains unavailable until initialization and web startup succeed.
+
+When invoked as PID 1, the standalone command replaces itself with
+[Tini](https://github.com/krallin/tini), which launches the coordinator, forwards
+signals, and reaps orphans. The coordinator supervises its direct children
+without restarting them. An unexpected exit from either web or worker,
+including status zero, stops its sibling and fails the container. `SIGTERM`
+and `SIGINT` request cooperative shutdown of both child process groups. They
+share one outer deadline: the configured outbox shutdown timeout rounded up
+to seconds, plus five seconds. Overdue processes and remaining group members
+are killed, direct children are reaped, and a forced shutdown exits nonzero.
+This also bounds a worker held open by a slow SMTP thread.
+
+Allow Docker more time than that outer deadline; with the default settings:
+
+```bash
+docker stop --timeout 30 zero-auth-lite
+docker start zero-auth-lite
+```
+
+The `/data` volume retains users, sessions, tokens, and captured mail across
+restarts and container replacement. `/health/live` and `/health/ready` retain
+their existing HTTP and migrated-database meanings; neither is a worker
+heartbeat. Child-exit supervision and a real email workflow verify worker
+operation. With a read-only container root, provide writable `/data`, a
+`/run/zero-auth-lite` tmpfs owned by UID/GID `10001`, and a writable `/tmp`.
+
+The image's default command remains web-only. Command overrides still support
+`python -m app.workers`, the three independent worker modules, and
+`alembic upgrade head`. There is no global entrypoint or automatic standalone
+startup for other commands; the existing Compose services keep their separate
+process roles.
+
 ## Docker Compose
 
 The Compose stack is for local development. For a first start, prepare bootstrap

@@ -14,6 +14,7 @@ description: >-
 │   ├── oauth2/                 # OAuth2/OIDC flows and scoped session administration
 │   ├── workflow_tokens/        # Single-use verification/reset token lifecycle
 │   ├── bootstrap/              # First-run operator creation and process lock
+│   ├── standalone/             # Opt-in migration and web/worker process supervision
 │   ├── notifications/          # Durable authentication notifications and worker
 │   ├── web/                    # Optional built-in Jinja browser presentation
 │   ├── identity/               # Identity DTOs, registration, services, and persistence mapping

@@ -84,6 +84,12 @@ Stop with `docker compose down`; named volumes retain the database and Caddy
 state. For direct Python execution, see [installation](docs/getting-started/installation.md)
 and [development setup](docs/development/setup.md).
 
+For a single container with the web server, combined worker, automatic migrations,
+and SQLite persistence, use the explicit `python -m app.standalone` command from
+the same image. It requires an existing valid configuration; see
+[standalone Docker runtime](docs/operations/deployment.md#standalone-docker-runtime).
+Capture mail and the private operator reader can run without SMTP or Mailpit.
+
 ## Architecture
 
 ```mermaid
