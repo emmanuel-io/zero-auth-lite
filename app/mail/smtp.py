@@ -7,6 +7,7 @@ from email.message import EmailMessage as StdlibEmailMessage
 from email.utils import formataddr
 
 from app.mail.errors import MailDeliveryError
+from app.mail.message import resolve_message
 from app.mail.schemas import EmailAddress, EmailMessage
 from app.mail.settings import MailSettings
 
@@ -84,19 +85,15 @@ class SMTPMailProvider:
 
     def _build_mime_message(self, message: EmailMessage) -> StdlibEmailMessage:
         """Build the stdlib MIME representation of an application message."""
+        message = resolve_message(message, self.settings)
         mime_message = StdlibEmailMessage()
-        from_email = message.from_email or EmailAddress(
-            email=self.settings.default_from_email,
-            name=self.settings.default_from_name,
-        )
+        assert message.from_email is not None  # noqa: S101
         mime_message["Subject"] = message.subject
-        mime_message["From"] = self._format_address(from_email)
+        mime_message["From"] = self._format_address(message.from_email)
         mime_message["To"] = ", ".join(
             self._format_address(recipient) for recipient in message.to
         )
         reply_to = message.reply_to
-        if reply_to is None and self.settings.reply_to_email is not None:
-            reply_to = EmailAddress(email=self.settings.reply_to_email)
         if reply_to is not None:
             mime_message["Reply-To"] = self._format_address(reply_to)
 

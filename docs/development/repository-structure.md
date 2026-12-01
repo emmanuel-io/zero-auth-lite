@@ -22,7 +22,7 @@ description: >-
 │   ├── security/               # AuthN/AuthZ composition and session_revocation
 │   ├── core/                   # Shared errors, request helpers, logging, and primitives
 │   ├── db/                     # SQLite engine, ORM models, and session setup
-│   ├── mail/                   # Email rendering and SMTP delivery
+│   ├── mail/                   # Email rendering, SMTP and SQLite capture
 │   └── settings/               # Server settings
 ├── tests/
 │   ├── routes/                 # Black-box HTTP tests using the canonical app lifespan
@@ -159,11 +159,12 @@ the identity-workflow presentation mode.
 transaction, while `app/workflow_tokens/` owns single-use token issuance and
 confirmation.
 `app/notifications/` persists notification intentions in the request transaction and
-builds them after commit, while `app/mail/` owns rendering and SMTP
-integration. This keeps HTTP transport, identity lifecycle, token lifecycle,
+builds them after commit, while `app/mail/` owns rendering and delivery. This keeps HTTP transport, identity lifecycle, token lifecycle,
 and delivery infrastructure as explicit boundaries.
-`MailService` accepts a narrow provider protocol. SMTP is the canonical shipped
-implementation; an embedding application can supply another asynchronous
+`MailService` accepts a narrow provider protocol with SMTP (the default) and
+SQLite capture implementations. `app/mail/capture/` owns capture delivery,
+bounded mailbox queries and expiration maintenance; the outbox dispatcher owns
+its cleanup cadence. An embedding application can supply another asynchronous
 provider without adding vendor-specific integrations to the server itself.
 
 Feature-local `dtos.py` modules contain reusable service-boundary and

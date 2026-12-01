@@ -1,7 +1,7 @@
 """Settings for authentication email delivery."""
 
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, Literal
 
 from pydantic import (
     BaseModel,
@@ -16,8 +16,18 @@ from app.core.types import EmailValue
 from app.mail.schemas import EmailHeaderValue
 
 
-SMTPHost = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
+SMTPHost = Annotated[str, StringConstraints(strip_whitespace=True)]
 DEFAULT_MAIL_FROM_EMAIL = "zero-auth-lite@example.com"
+
+
+class CaptureSettings(BaseModel):
+    """Finite local mailbox limits, independent of workflow-token lifetime."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    retention_seconds: int = Field(default=3_600, ge=1)
+    max_messages: int = Field(default=200, ge=1)
+    max_message_bytes: int = Field(default=262_144, ge=1)
 
 
 class MailSettings(BaseModel):
@@ -26,21 +36,34 @@ class MailSettings(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     enabled: bool = True
+    provider: Literal["smtp", "capture"] = "smtp"
+    capture: CaptureSettings = CaptureSettings()
     default_from_email: EmailValue = DEFAULT_MAIL_FROM_EMAIL
     default_from_name: EmailHeaderValue | None = "Zero Auth Lite"
     reply_to_email: EmailValue | None = None
     template_dir: Path | None = None
     smtp_host: SMTPHost = "localhost"
-    smtp_port: int = Field(default=1025, ge=1, le=65535)
+    smtp_port: int = 1025
     smtp_username: str | None = None
     smtp_password: SecretStr | None = None
     smtp_starttls: bool = False
     smtp_ssl: bool = False
-    smtp_timeout_seconds: float = Field(default=10.0, gt=0)
+    smtp_timeout_seconds: float = 10.0
 
     @model_validator(mode="after")
     def validate_smtp_transport(self) -> "MailSettings":
         """Reject ambiguous TLS and authentication configuration."""
+        if not self.enabled or self.provider != "smtp":
+            return self
+        if not self.smtp_host:
+            msg = "smtp_host must not be blank"
+            raise ValueError(msg)
+        if not 1 <= self.smtp_port <= 65535:  # noqa: PLR2004
+            msg = "smtp_port must be between 1 and 65535"
+            raise ValueError(msg)
+        if not 0 < self.smtp_timeout_seconds < float("inf"):
+            msg = "smtp_timeout_seconds must be finite and positive"
+            raise ValueError(msg)
         if self.smtp_ssl and self.smtp_starttls:
             msg = "SMTP SSL and STARTTLS are mutually exclusive"
             raise ValueError(msg)

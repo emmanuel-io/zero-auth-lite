@@ -22,7 +22,8 @@ before deployment.
 ## Why ZeroAuthLite?
 
 - **Small infrastructure footprint:** SQLite persistence, with no external
-  database or message broker dependency. Email workflows use an SMTP server.
+  database or message broker dependency. Email workflows use SMTP or explicit
+  local SQLite capture.
 - **Developer control:** self-hosted authentication with explicit configuration,
   readable flows, and focused feature modules.
 - **Standards-based integration:** OAuth2 grants and an OpenID Connect identity
@@ -43,8 +44,8 @@ before deployment.
   device code, refresh-token rotation, revocation, introspection, and
   authorization-server metadata.
 - **OpenID Connect:** discovery, JWKS, signed ID tokens, and UserInfo.
-- **Authentication email:** SMTP delivery through a persistent notification
-  outbox and a separate worker.
+- **Authentication email:** SMTP delivery or local SQLite capture through a
+  persistent notification outbox and a separate worker.
 
 Capabilities are configurable; see the [settings reference](docs/reference/settings.md)
 and [route reference](docs/reference/routes.md) for the exact supported surface.

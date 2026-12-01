@@ -405,3 +405,67 @@ async def test_concurrent_operations_open_independent_sessions(
         workers.run_workers_process(worker_settings, stop_event=stop), timeout=10
     )
     assert all(not item.in_transaction() for item in sessions)
+
+
+@pytest.mark.parametrize("module", ["app.workers", "app.notifications.worker"])
+async def test_capture_delivery_and_retention_in_real_worker_process(
+    worker_settings: Settings,
+    monkeypatch: pytest.MonkeyPatch,
+    module: str,
+) -> None:
+    """Capture with either entry point, then read persisted mail after process exit."""
+    from app.db.models.captured_email import CapturedEmailDB  # noqa: PLC0415
+    from app.mail.capture.mailbox import CaptureMailbox  # noqa: PLC0415
+
+    monkeypatch.setenv("ZA_MAIL__ENABLED", "true")
+    monkeypatch.setenv("ZA_MAIL__PROVIDER", "capture")
+    monkeypatch.setenv("ZA_MAIL__SMTP_HOST", "")
+    async with open_worker_database(worker_settings) as factory:
+        await _seed_verification(factory)
+        async with factory() as session:
+            session.add(
+                CapturedEmailDB(
+                    sender={"email": "old@example.com", "name": None},
+                    recipients=[{"email": "reader@example.com", "name": None}],
+                    subject="expired",
+                    text_body="old",
+                    created_at=datetime.now(UTC) - timedelta(hours=2),
+                    expires_at=datetime.now(UTC) - timedelta(hours=1),
+                )
+            )
+            await session.commit()
+        process = await _start_process("-m", module)
+        try:
+            async with asyncio.timeout(25):
+                while True:
+                    async with factory() as session:
+                        result = await session.scalar(
+                            select(NotificationOutboxDB.processing_result)
+                        )
+                        count = await session.scalar(
+                            select(func.count()).select_from(CapturedEmailDB)
+                        )
+                    if result == "delivered" and count == 1:
+                        break
+                    if process.returncode is not None:
+                        output, _ = await process.communicate()
+                        pytest.fail(output.decode())
+                    await asyncio.sleep(0.02)
+            process.send_signal(signal.SIGTERM)
+            output, _ = await asyncio.wait_for(process.communicate(), timeout=5)
+            assert process.returncode == 0, output.decode()
+        finally:
+            await _reap(process)
+    # Reopen the database after the worker and the parent's original engine close.
+    async with (
+        open_worker_database(worker_settings) as factory,
+        factory() as session,
+    ):
+        mailbox = CaptureMailbox(session)
+        summaries = await mailbox.list_messages()
+        assert len(summaries) == 1
+        message = await mailbox.get_message(summaries[0].id)
+        assert message is not None
+        assert message.subject != "expired"
+        assert message.recipients[0].email == "worker@example.com"
+        assert "token=" in (message.text_body or "")

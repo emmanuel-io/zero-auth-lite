@@ -377,13 +377,17 @@ stored token.
 
 ## Mail Delivery
 
-These settings configure rendering and SMTP delivery after an authentication
+These settings configure rendering and delivery after an authentication
 notification has been committed to the outbox. The database transaction records
 the delivery intention; it never includes template rendering or SMTP network I/O.
 
 | Environment variable | Default | Purpose |
 | --- | --- | --- |
-| `ZA_MAIL__ENABLED` | `true` | Deliver notification email through the configured SMTP server. |
+| `ZA_MAIL__ENABLED` | `true` | Deliver notification email through the selected provider. |
+| `ZA_MAIL__PROVIDER` | `smtp` | Delivery provider: `smtp` or local SQLite `capture`. |
+| `ZA_MAIL__CAPTURE__RETENTION_SECONDS` | `3600` | Captured message lifetime, independent of workflow-token lifetime; positive seconds. |
+| `ZA_MAIL__CAPTURE__MAX_MESSAGES` | `200` | Maximum retained captures, enforced on each insertion; positive count. |
+| `ZA_MAIL__CAPTURE__MAX_MESSAGE_BYTES` | `262144` | Maximum UTF-8 JSON bytes of the complete resolved message, including addresses, subject, and bodies; positive count. |
 | `ZA_MAIL__DEFAULT_FROM_EMAIL` | `zero-auth-lite@example.com` | Default envelope and message-header sender address. |
 | `ZA_MAIL__DEFAULT_FROM_NAME` | `Zero Auth Lite` | Display name paired with the default sender address. |
 | `ZA_MAIL__REPLY_TO_EMAIL` | unset | Default reply-to address when a message does not provide one. |
@@ -396,16 +400,25 @@ the delivery intention; it never includes template rendering or SMTP network I/O
 | `ZA_MAIL__SMTP_SSL` | `false` | Open an implicit TLS SMTP connection. |
 | `ZA_MAIL__SMTP_TIMEOUT_SECONDS` | `10` | Connection and SMTP operation timeout. |
 
-Choose the TLS mode expected by the SMTP server. With
+SMTP remains the default. Set `ZA_MAIL__PROVIDER=capture` to persist fully
+rendered application mail in the canonical SQLite database without SMTP or an
+external mail service. Keep `ZA_MAIL__ENABLED=true` for either provider.
+Capture is a shared development mailbox containing plaintext bearer workflow
+links; restrict access to the database. Capture selection exposes no HTTP reader.
+
+For SMTP, choose the TLS mode expected by the server. With
 `ZA_MAIL__SMTP_SSL=true`, ZeroAuthLite uses implicit TLS and does not call
 STARTTLS; otherwise `ZA_MAIL__SMTP_STARTTLS=true` upgrades the plain connection.
 Both modes verify the SMTP server certificate and hostname against the operating
 system trust store. Do not enable SSL and STARTTLS together. SMTP authentication
 requires a nonempty username and password together; partial credentials are
 rejected at startup, as are credentials configured without either TLS mode.
-Deployment mode requires SSL or STARTTLS whenever mail delivery is enabled.
+SMTP transport validation applies only when mail is enabled and SMTP is selected.
+Deployment mode requires SSL or STARTTLS for SMTP delivery.
 It also rejects the packaged `zero-auth-lite@example.com` sender; configure an
-address on a domain authorized to send mail for the deployment. SMTP hostnames
+address on a domain authorized to send mail for the deployment. Capture permits
+the local display sender and does not require SMTP TLS; all other deployment
+checks, including HTTPS, cookies, origins, and secrets, still apply. SMTP hostnames
 must not be blank. Keep SMTP credentials out of source control and logs. A custom
 `ZA_MAIL__TEMPLATE_DIR` replaces the packaged template root and must
 contain the same relative template paths used by authentication notifications.
@@ -424,7 +437,7 @@ contain the same relative template paths used by authentication notifications.
 | `ZA_NOTIFICATION_OUTBOX__SHUTDOWN_TIMEOUT_SECONDS` | `15` | Maximum graceful outbox-worker shutdown wait. |
 
 The dedicated outbox worker runs the dispatcher. HTTP success means that a
-notification was transactionally scheduled; SMTP delivery may happen just
+notification was transactionally scheduled; delivery may happen just
 after the response.
 Delivery is at least once, so mail consumers should tolerate duplicates.
 Retained rows expose a terminal processing result for delivered and deliberately
@@ -432,7 +445,7 @@ discarded notifications, as well as permanent payload, template, or handler
 failures. SMTP transport failures remain pending and use the configured retry
 backoff.
 
-`ZA_MAIL__ENABLED=false` disables external email delivery, not the
+`ZA_MAIL__ENABLED=false` disables SMTP and capture delivery, not the
 outbox worker. Every currently supported outbox event is an email notification,
 so the dispatcher completes each one with an explicit discarded result and does
 not create or invalidate its workflow token. Security-session cleanup is not an

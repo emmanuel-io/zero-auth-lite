@@ -11,7 +11,8 @@ from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import async_sessionmaker, AsyncSession
 
 from app.db.models.notification_outbox import NotificationOutboxDB
-from app.mail.errors import MailTemplateError
+from app.mail.capture.maintenance import drain_capture_cleanup
+from app.mail.errors import CapturedMessageTooLargeError, MailTemplateError
 from app.mail.service import build_mail_service, MailService
 from app.notifications.builder import (
     AuthNotificationBuilder,
@@ -160,7 +161,9 @@ async def dispatch_pending_once(
         if not event_ids:
             break
         if settings.mail.enabled and mail_service is None:
-            mail_service = await asyncio.to_thread(build_mail_service, settings.mail)
+            mail_service = await asyncio.to_thread(
+                build_mail_service, settings.mail, session_factory=session_factory
+            )
         event_db_id = event_ids[0]
         event_correlation_id = await _claimed_correlation_id(
             session_factory,
@@ -208,6 +211,7 @@ async def dispatch_pending_once(
                     (
                         PermanentOutboxError,
                         MailTemplateError,
+                        CapturedMessageTooLargeError,
                         UnsupportedNotificationEventError,
                     ),
                 ):
@@ -233,6 +237,7 @@ async def dispatch_pending_once(
                 (
                     PermanentOutboxError,
                     MailTemplateError,
+                    CapturedMessageTooLargeError,
                     UnsupportedNotificationEventError,
                 ),
             ):
@@ -316,6 +321,11 @@ async def run_outbox_dispatcher(
                 await drain_workflow_token_cleanup(
                     session_factory,
                     retention_seconds=settings.notification_outbox.retention_seconds,
+                    batch_size=settings.notification_outbox.cleanup_batch_size,
+                    stop_event=stop_event,
+                )
+                await drain_capture_cleanup(
+                    session_factory,
                     batch_size=settings.notification_outbox.cleanup_batch_size,
                     stop_event=stop_event,
                 )

@@ -16,7 +16,8 @@ uv run python -m app.notifications.worker
 Run this command as a long-lived side process with the same application
 settings and database as the web server. It validates that Alembic migrations
 are current before polling. When mail is enabled, the worker constructs one
-mail service, template environment, and TLS context for its complete lifetime.
+mail service and template environment for its complete lifetime, plus a TLS
+context when SMTP uses TLS. Capture reuses the process database session factory.
 It does not apply deployment-owned request controls.
 
 Compose starts one `outbox-worker` service automatically.
@@ -78,3 +79,43 @@ Each batch selects pending email IDs once, rather than searching the pending
 queue separately for every token. Payloads without an email ID do not block
 cleanup for other addresses.
 Keep the outbox worker running to perform both retention tasks.
+
+## Local mail capture
+
+Select `mail.provider = "capture"` (or `ZA_MAIL__PROVIDER=capture`) and keep
+mail enabled. Registration verification, password recovery, email changes and
+organization invitations use the same notification builder, workflow tokens and
+templates as SMTP. Capture stores the effective sender, recipients, reply-to,
+subject, rendered text/HTML and creation/expiration timestamps in `captured_email`.
+Run `uv run alembic upgrade head` before starting application and worker processes.
+
+Capture commits in its own short transaction before reporting delivery success.
+The outbox and workflow tokens remain separate. A crash after capture commit but
+before outbox finalization can produce a second message with the same workflow
+link on retry; delivery remains at least once. Message identifiers and timestamps
+distinguish deliveries. An oversized rendered message is a permanent delivery
+failure; database failures use the existing retry policy. No bodies or bearer
+links are included in capture error messages.
+
+The local mailbox defaults to 200 messages, one-hour retention and a 256 KiB
+limit on the UTF-8 JSON representation of each resolved message (envelope,
+subject and both bodies). Insertion evicts old identifiers above the configured
+count. A large limit reduction drains excess mail in batches of 100; the final
+eviction and insertion share one transaction to preserve the bound across
+concurrent deliveries. Mailbox queries
+list newest first, default to 25 rows, accept an exclusive `before_id` cursor and
+reject limits outside 1–100. List summaries omit bodies; detail retrieves one
+message. Both reads hide expired messages immediately. No HTTP routes or reader
+interface are provided yet.
+
+The outbox dispatcher's existing maintenance cadence deletes expired captures
+in `notification_outbox.cleanup_batch_size` transactions, checking shutdown
+between commits. It performs this maintenance even when mail is disabled or SMTP
+is selected, so previously captured mail can expire after configuration changes.
+The combined worker and the independent outbox command each retain this same
+cleanup owner; run one delivery command. OAuth2 and browser-session cleanup
+commands retain their own responsibilities. Physical expiry deletion may lag the
+read-visible expiry until maintenance runs. Deleting a capture never revokes or
+consumes a workflow token. Retention/count bounds do not guarantee immediate
+SQLite file shrinkage. Captured links are plaintext and shared across the local
+mailbox; restrict database access.

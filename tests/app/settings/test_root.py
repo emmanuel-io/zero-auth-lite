@@ -1679,3 +1679,25 @@ def test_every_settings_section_rejects_unknown_fields(
     """Reject configuration typos at every nested settings boundary."""
     with pytest.raises(ValidationError, match="unknown"):
         Settings.model_validate(settings)
+
+
+def test_deployment_capture_requires_no_smtp_but_preserves_security() -> None:
+    """Skip only SMTP checks when delivery is captured locally."""
+    values = deployment_settings_kwargs()
+    values["mail"] = {"provider": "capture"}
+    settings = Settings(**values)
+    assert settings.mail.provider == "capture"
+    values["browser_session"]["cookie_secure"] = False
+    with pytest.raises(ValidationError, match="secure browser-session"):
+        Settings(**values)
+
+
+def test_mail_provider_and_capture_limits_load_from_environment(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Use the canonical nested Pydantic environment settings source."""
+    monkeypatch.setenv("ZA_MAIL__PROVIDER", "capture")
+    monkeypatch.setenv("ZA_MAIL__CAPTURE__MAX_MESSAGES", "7")
+    settings = Settings()
+    assert settings.mail.provider == "capture"
+    assert settings.mail.capture.max_messages == 7  # noqa: PLR2004

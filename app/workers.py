@@ -49,7 +49,9 @@ async def run_workers_process(
     with worker_stop_event(stop_event) as worker_stop:
         async with open_worker_database(settings) as session_factory:
             mail_service = (
-                await asyncio.to_thread(build_mail_service, settings.mail)
+                await asyncio.to_thread(
+                    build_mail_service, settings.mail, session_factory=session_factory
+                )
                 if settings.mail.enabled
                 else None
             )

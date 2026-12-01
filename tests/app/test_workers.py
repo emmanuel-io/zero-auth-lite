@@ -111,6 +111,8 @@ async def test_workers_share_resources_and_stop_cooperatively(
         {"browser"} if browser_enabled else set()
     )
     assert build_mail.call_count == int(mail_enabled)
+    if mail_enabled:
+        build_mail.assert_called_once_with(settings.mail, session_factory=factory)
     signals.assert_not_called()
     engine.dispose.assert_awaited_once()
     database_worker.create_engine.assert_called_once_with(

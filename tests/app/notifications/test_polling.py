@@ -26,6 +26,7 @@ async def test_outbox_polling_recovers_and_cleans_up_before_shutdown(
     )
     cleanup = AsyncMock(return_value=0)
     tokens = AsyncMock(return_value=0)
+    captures = AsyncMock(return_value=0)
     waits = []
 
     async def wait_for_stop(
@@ -40,6 +41,7 @@ async def test_outbox_polling_recovers_and_cleans_up_before_shutdown(
     monkeypatch.setattr(dispatcher, "dispatch_pending_once", dispatch)
     monkeypatch.setattr(dispatcher, "drain_processed_events", cleanup)
     monkeypatch.setattr(dispatcher, "drain_workflow_token_cleanup", tokens)
+    monkeypatch.setattr(dispatcher, "drain_capture_cleanup", captures)
     monkeypatch.setattr(asyncio, "wait_for", wait_for_stop)
     await dispatcher.run_outbox_dispatcher(
         AsyncMock(), Settings(), stop, mail_service=None
@@ -47,6 +49,9 @@ async def test_outbox_polling_recovers_and_cleans_up_before_shutdown(
     assert dispatch.await_count == len(waits)
     cleanup.assert_awaited_once()
     tokens.assert_awaited_once()
+    captures.assert_awaited_once_with(
+        captures.call_args.args[0], batch_size=100, stop_event=stop
+    )
 
 
 @pytest.mark.asyncio

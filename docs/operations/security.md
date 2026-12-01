@@ -131,9 +131,12 @@ SMTP SSL and STARTTLS verify the mail server certificate and hostname against
 the operating system trust store. Install a private certificate authority in
 that trust store when the deployment uses an internal SMTP relay; do not disable
 certificate verification. Deployment mode requires one of these TLS modes for
-mail delivery, and SMTP authentication is never permitted over plaintext.
+SMTP delivery, and SMTP authentication is never permitted over plaintext.
 Configure an explicit sender address on a domain controlled by the deployment;
-the packaged `zero-auth-lite@example.com` address is for local examples only.
+the packaged `zero-auth-lite@example.com` address is for local SMTP examples.
+Local capture uses display addresses without external delivery. Its shared SQLite
+mailbox contains plaintext bearer workflow links; restrict database access.
+Capture skips SMTP-specific checks while retaining all other deployment checks.
 
 ## Unsupported Guarantees
 

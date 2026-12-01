@@ -122,6 +122,7 @@ async def app(  # noqa: PLR0915
     from app.db.base import Base
     from app.db.engine import create_engine, create_session_factory
     from app.db.models.browser_session import BrowserSessionDB
+    from app.db.models.captured_email import CapturedEmailDB
     from app.db.models.notification_outbox import NotificationOutboxDB
     from app.db.models.oauth2_authorization_code import (
         OAuth2AuthorizationCodeDB,
@@ -203,6 +204,7 @@ async def app(  # noqa: PLR0915
                         OAuth2RefreshTokenHistoryDB.__table__,
                         UserWorkflowTokenDB.__table__,
                         NotificationOutboxDB.__table__,
+                        CapturedEmailDB.__table__,
                     ],
                 ),
             )

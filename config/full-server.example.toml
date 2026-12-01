@@ -117,6 +117,7 @@ derivation_secret = "replace-with-at-least-32-random-characters"
 # reset_token_ttl_seconds = 3600
 
 [mail]
+# provider = "smtp" # Select "capture" for local SQLite delivery without SMTP.
 # enabled = true
 # default_from_email = "zero-auth-lite@example.com"
 # default_from_name = "Zero Auth Lite"
@@ -130,6 +131,11 @@ smtp_host = "mailpit"
 # smtp_starttls = false
 # smtp_ssl = false
 # smtp_timeout_seconds = 10.0
+
+[mail.capture]
+# retention_seconds = 3600
+# max_messages = 200
+# max_message_bytes = 262144
 
 [notification_outbox]
 # poll_interval_seconds = 1.0

@@ -12,7 +12,7 @@ with FastAPI and SQLite. It manages users, browser sessions, OAuth2 clients, and
 tokens, with OpenID Connect for client login identity. The implementation keeps
 authentication flows and security boundaries readable, with no external database
 or message broker dependency. Authentication email uses SMTP infrastructure you
-provide.
+provide or explicit local SQLite capture.
 
 MIT licensed · Early development · Single-node architecture
 

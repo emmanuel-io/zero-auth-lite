@@ -29,7 +29,7 @@ def _alembic_config(*, database_path: Path, monkeypatch: pytest.MonkeyPatch) -> 
 @pytest.mark.unit
 def test_checkout_exposes_the_canonical_alembic_head() -> None:
     """Resolve the canonical migration head shipped by the checkout."""
-    assert _expected_migration_heads() == frozenset({"20260917_0001"})
+    assert _expected_migration_heads() == frozenset({"20261201_0002"})
 
 
 def test_migration_logging_preserves_existing_application_loggers(
@@ -188,7 +188,7 @@ def test_initial_migration_creates_the_canonical_schema(
                     where_clause,
                 )
 
-    assert revision == ("20260917_0001",)
+    assert revision == ("20261201_0002",)
     assert "oauth2_token_state" in tables
     assert "oauth2_token_pair" not in tables
     assert {"organization_id", "user_id", "role"} == membership_columns
@@ -380,5 +380,83 @@ def test_migrations_match_canonical_orm_metadata(
         database_path=tmp_path / "migration-drift.db",
         monkeypatch=monkeypatch,
     )
+    command.upgrade(config, "head")
+    command.check(config)
+
+
+@pytest.mark.integration
+def test_capture_forward_upgrade_constraints_and_query_plans(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Preserve baseline data and validate mailbox constraints and query plans."""
+    database_path = tmp_path / "capture-forward.db"
+    config = _alembic_config(database_path=database_path, monkeypatch=monkeypatch)
+    command.upgrade(config, "20260917_0001")
+    with sqlite3.connect(database_path) as connection:
+        connection.execute(
+            "INSERT INTO organization (name, public_id) VALUES (?, ?)",
+            ("preserved", "00000000000000000000000000000001"),
+        )
+    command.upgrade(config, "head")
+    with sqlite3.connect(database_path) as connection:
+        assert connection.execute("SELECT name FROM organization").fetchall() == [
+            ("preserved",)
+        ]
+        connection.executemany(
+            "INSERT INTO captured_email (sender, recipients, subject, text_body, "
+            "created_at, expires_at) VALUES ('{}', '[{}]', ?, 'body', '2026-01-01', ?)",
+            [
+                (f"message-{number}", "2026-01-02" if number % 2 else "2099-01-01")
+                for number in range(100)
+            ],
+        )
+        for assignment in (
+            "expires_at = created_at",
+            "text_body = NULL, html_body = NULL",
+            "subject = ''",
+            "recipients = '[]'",
+        ):
+            with pytest.raises(sqlite3.IntegrityError):
+                connection.execute(
+                    f"UPDATE captured_email SET {assignment} WHERE id = 1"  # noqa: S608
+                )
+        cleanup_plan = " ".join(
+            str(row[3])
+            for row in connection.execute(
+                "EXPLAIN QUERY PLAN SELECT id FROM captured_email "
+                "WHERE expires_at <= ? "
+                "ORDER BY expires_at, id LIMIT 2",
+                ("2026-02-01",),
+            )
+        )
+        listing_plan = " ".join(
+            str(row[3])
+            for row in connection.execute(
+                "EXPLAIN QUERY PLAN SELECT id, subject FROM captured_email "
+                "WHERE expires_at > ? AND id < ? ORDER BY id DESC LIMIT 25",
+                ("2026-02-01", 90),
+            )
+        )
+        assert "ix_captured_email_expires_at_id" in cleanup_plan
+        assert "INTEGER PRIMARY KEY" in listing_plan
+        assert "TEMP B-TREE" not in listing_plan
+        connection.execute("DELETE FROM captured_email")
+        connection.execute(
+            "INSERT INTO captured_email (sender, recipients, subject, text_body, "
+            "created_at, expires_at) VALUES ('{}', '[{}]', 'new', 'body', "
+            "'2026-01-01', '2099-01-01')"
+        )
+        assert connection.execute("SELECT id FROM captured_email").fetchone()[0] > 100  # noqa: PLR2004
+    command.downgrade(config, "20260917_0001")
+    with sqlite3.connect(database_path) as connection:
+        assert connection.execute("SELECT name FROM organization").fetchall() == [
+            ("preserved",)
+        ]
+        assert (
+            connection.execute(
+                "SELECT name FROM sqlite_master WHERE name = 'captured_email'"
+            ).fetchone()
+            is None
+        )
     command.upgrade(config, "head")
     command.check(config)
