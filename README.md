@@ -45,8 +45,8 @@ before deployment.
   authorization-server metadata.
 - **OpenID Connect:** discovery, JWKS, signed ID tokens, and UserInfo.
 - **Authentication email:** SMTP delivery or local SQLite capture through a
-  persistent notification outbox and a separate worker, with an optional private
-  operator mail reader.
+  persistent notification outbox and a separate worker, with an optional shared
+  mail reader for disposable development identities.
 
 Capabilities are configurable; see the [settings reference](docs/reference/settings.md)
 and [route reference](docs/reference/routes.md) for the exact supported surface.
@@ -88,7 +88,7 @@ For a single container with the web server, combined worker, automatic migration
 and SQLite persistence, use the explicit `python -m app.standalone` command from
 the same image. It requires an existing valid configuration; see
 [standalone Docker runtime](docs/operations/deployment.md#standalone-docker-runtime).
-Capture mail and the private operator reader can run without SMTP or Mailpit.
+Capture mail and the shared anonymous reader can run without SMTP or Mailpit.
 
 ## Architecture
 

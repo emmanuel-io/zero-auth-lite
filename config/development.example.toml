@@ -18,7 +18,7 @@ log_level = "DEBUG"
 # interactive_auth_routes_enabled = true
 
 [ui]
-# mail_reader_enabled = false # Requires enabled capture delivery and browser sessions.
+# mail_reader_enabled = false # Requires enabled capture delivery.
 # identity_workflow_mode = "builtin"
 # management_authentication = "builtin"
 # oauth2_interaction = "builtin"

@@ -319,6 +319,7 @@ td small { color: var(--color-text-muted); overflow-wrap: anywhere; }
 .inline-actions form { display: inline-flex; margin: 0; }
 .user-management-actions { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); }
 .user-management-actions form, .user-management-actions .button { width: 100%; }
+.mail-empty-actions { justify-content: center; }
 .pagination { min-height: var(--control-height); display: flex; justify-content: space-between; align-items: center; gap: var(--space-4); margin-top: var(--space-4); }
 .pagination a { font-weight: 680; }
 .secret { overflow-wrap: anywhere; padding: var(--space-4); border: 1px dashed #a56a00; border-radius: var(--radius-sm); background: var(--color-warning-soft); }
@@ -326,8 +327,8 @@ td small { color: var(--color-text-muted); overflow-wrap: anywhere; }
 .htmx-request .htmx-indicator, .htmx-request.htmx-indicator { opacity: 1; }
 
 @media (max-width: 64rem) {
-  .app-header__inner { width: min(100% - 1rem, var(--content-width)); min-height: 3.75rem; justify-content: flex-end; }
-  .app-header__inner > .brand { display: none; }
+  .app-header__inner { width: min(100% - 1rem, var(--content-width)); min-height: 3.75rem; justify-content: space-between; }
+  .app-header__inner > .brand { display: inline-flex; }
   .app-nav--desktop { display: none; }
   .app-menu--mobile { display: block; }
   .app-menu summary { display: flex; }

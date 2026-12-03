@@ -44,6 +44,16 @@
         </a>
       </section>
     {% endif %}
+    {% if show_mail_reader_ui %}
+      <section class="feature-card feature-card--quiet">
+        <div>
+          <p class="feature-card__label">Development</p>
+          <h2>Captured mail</h2>
+          <p>Inspect verification emails, password resets and invitations in the shared mailbox.</p>
+        </div>
+        <a class="card-link" href="/mail/">Open captured mail <span aria-hidden="true">→</span></a>
+      </section>
+    {% endif %}
     {% if show_api_docs %}
       <section class="feature-card feature-card--quiet">
         <div>

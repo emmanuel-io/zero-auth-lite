@@ -75,7 +75,7 @@ Other guides link here instead of restating the mounting rules.
 | `browser_session.enabled=true`, `ui.organization_admin_enabled=true` | `/management/organization/*` | Organization API unchanged | A current organization-admin browser session is required. |
 | `browser_session.enabled=true`, `ui.operator_enabled=true` | `/management/operator/*` | Server API unchanged | A current server-operator browser session is required. |
 | `browser_session.enabled=false` or either administration toggle is false | Corresponding management UI absent | Organization and server APIs unchanged | UI toggles never disable API authority. |
-| `ui.mail_reader_enabled=true`, enabled capture delivery, browser sessions enabled | `/mail/` and `/mail/{message_id}` | No reader JSON API | Current server-operator authority is required for full pages and HTMX fragments. |
+| `ui.mail_reader_enabled=true`, enabled capture delivery | `/mail/` and `/mail/{message_id}` | No reader JSON API | The entire mailbox is anonymously accessible through full pages and HTMX fragments. |
 | `ui.mail_reader_enabled=false` | No mail reader routes | Other routes unchanged | Capture delivery alone never publishes the inbox. |
 
 `identity_workflow.registration_enabled=false` removes registration and the ability to
@@ -183,22 +183,22 @@ The shared Content Security Policy permits htmx connections only to the current
 origin with `connect-src 'self'`. Browser-route failures are HTML responses;
 JSON APIs and OAuth2/OIDC protocol routes retain their own error contracts.
 
-## Private Captured Mail Reader
+## Shared Captured Mail Reader
 
 These browser routes are mounted only with `ui.mail_reader_enabled=true`,
-`mail.enabled=true`, `mail.provider="capture"` and browser sessions enabled.
-Every inbox/detail request requires current server-operator authority, including
-HTMX requests. Organization-admin and ordinary member roles do not grant access.
+`mail.enabled=true` and `mail.provider="capture"`. Anyone who can reach the reader
+can inspect the entire mailbox, including HTMX fragments, without authentication.
+Browser sessions are not required. Use only disposable development identities;
+no emails are delivered externally.
 
 | Method | Path | Purpose |
 | --- | --- | --- |
 | `GET` | `/mail/` | List 25 unexpired captures, newest first; optional exclusive `before_id` cursor. HTMX requests return the inbox results fragment. |
 | `GET` | `/mail/{message_id}` | Inspect envelope, timestamps, escaped text/HTML source, and validated workflow links. |
-| `GET` | `/mail/{unmatched_path:path}` | Apply reader authorization and return an HTML `404` for unmatched mail URLs. |
+| `GET` | `/mail/{unmatched_path:path}` | Return an HTML `404` for unmatched mail URLs. |
 
 Missing and expired message IDs return the same `404`. Invalid identifiers return
-`422` through the browser error boundary. Anonymous visitors use the configured
-management login; authenticated non-operators receive `403`. Responses, redirects
+`422` through the browser error boundary. Responses, redirects
 and errors use no-store/noindex and the existing browser security policy. Mail
 reading does not consume workflow tokens. These HTML routes do not add a JSON
 API or appear in OpenAPI. See [mail inspection](../operations/outbox-worker.md#inspect-captured-mail-in-a-browser).

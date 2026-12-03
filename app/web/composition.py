@@ -54,5 +54,5 @@ def management_ui_enabled(settings: Settings) -> bool:
 
 
 def mail_reader_enabled(settings: Settings) -> bool:
-    """Return whether the explicitly enabled private capture reader is mounted."""
+    """Return whether the explicitly enabled shared capture reader is mounted."""
     return settings.ui.mail_reader_enabled

@@ -516,7 +516,7 @@ async def test_landing_and_standalone_login_use_root(
     assert "Admin User" in dashboard.text
     assert "Test Organization" in dashboard.text
     assert 'class="app-identity"' in dashboard.text
-    assert '<div class="brand brand--compact">' in dashboard.text
+    assert 'class="brand brand--compact" href="/management"' in dashboard.text
     assert 'class="dashboard-grid"' in dashboard.text
     assert 'href="/management" aria-current="page"' in dashboard.text
     assert authenticated_login.status_code == status.HTTP_303_SEE_OTHER

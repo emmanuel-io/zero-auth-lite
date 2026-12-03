@@ -1,10 +1,9 @@
-"""Explicit private-reader composition and existing presentation compatibility."""
+"""Explicit shared-reader composition and existing presentation compatibility."""
 
 import httpx
 import pytest
 from fastapi import FastAPI
 
-from tests.fixtures.auth import login_browser, UserCredentials
 from tests.fixtures.settings import app_settings
 
 
@@ -23,14 +22,13 @@ pytestmark = [pytest.mark.api, pytest.mark.asyncio]
 )
 async def test_capture_or_smtp_alone_never_exposes_reader(
     client: httpx.AsyncClient,
-    verified_user_credentials: UserCredentials,
 ) -> None:
     """Keep URLs unmounted and navigation unchanged without explicit enablement."""
-    await login_browser(client, verified_user_credentials)
     for path in ("/mail/", "/mail/1"):
         for headers in ({}, {"HX-Request": "true"}):
             assert (await client.get(path, headers=headers)).status_code == 404  # noqa: PLR2004
-    assert 'href="/mail/"' not in (await client.get("/management")).text
+    for path in ("/login", "/register", "/forgot-password"):
+        assert 'href="/mail/"' not in (await client.get(path)).text
 
 
 @app_settings(
@@ -54,21 +52,89 @@ async def test_capture_or_smtp_alone_never_exposes_reader(
         "refresh_token_enabled": False,
     },
 )
-async def test_private_reader_reuses_assets_with_external_authentication(
+async def test_shared_reader_reuses_assets_with_external_authentication(
     app: FastAPI,
     client: httpx.AsyncClient,
-    verified_user_credentials: UserCredentials,
 ) -> None:
     """Keep mail independent of the operator console and built-in login presentation."""
     assert app.state.settings.ui.mail_reader_enabled is True
-    anonymous = await client.get("/mail/")
-    assert anonymous.headers["location"].startswith("https://frontend.test/login?")
-    await login_browser(client, verified_user_credentials)
     page = await client.get("/mail/")
     assert page.status_code == 200  # noqa: PLR2004
     assert 'href="/mail/"' in page.text
-    assert 'href="/management/operator"' not in page.text
-    assert 'href="https://frontend.test/logout"' in page.text
+    assert not client.cookies
     for path in ("/", "/login", "/management/operator"):
         assert (await client.get(path)).status_code == 404  # noqa: PLR2004
     assert (await client.get("/static/zero-auth-lite.css")).status_code == 200  # noqa: PLR2004
+
+
+@app_settings(
+    mail={"enabled": True, "provider": "capture"},
+    ui={
+        "mail_reader_enabled": True,
+        "identity_workflow_mode": "disabled",
+        "oauth2_interaction": "disabled",
+    },
+    browser_session={"enabled": False},
+    identity_workflow={"registration_enabled": False},
+    oauth2={
+        "authorization_code_enabled": False,
+        "device_code_enabled": False,
+        "oidc_enabled": False,
+        "refresh_token_enabled": False,
+    },
+)
+async def test_shared_reader_works_without_browser_sessions(
+    client: httpx.AsyncClient,
+) -> None:
+    """Keep the reader available alongside a machine-only authentication surface."""
+    for headers in ({}, {"HX-Request": "true"}):
+        response = await client.get("/mail/", headers=headers)
+        assert response.status_code == 200  # noqa: PLR2004
+        assert "No unexpired captured messages" in response.text
+    assert not client.cookies
+
+
+@app_settings(
+    mail={"enabled": True, "provider": "capture"}, ui={"mail_reader_enabled": True}
+)
+@pytest.mark.parametrize(
+    "path",
+    [
+        "/login",
+        "/register",
+        "/resend-verification",
+        "/forgot-password",
+        "/verify-email",
+        "/reset-password",
+        "/accept-invite",
+    ],
+)
+async def test_authentication_pages_link_to_shared_mail(
+    client: httpx.AsyncClient, path: str
+) -> None:
+    """Make captured mail discoverable before a developer has a verified session."""
+    page = await client.get(path)
+    assert 'href="/mail/"' in page.text
+    assert "anyone who can reach this reader" in page.text
+    assert "No emails are delivered externally" in page.text
+
+
+@app_settings(
+    mail={"enabled": True, "provider": "capture"}, ui={"mail_reader_enabled": True}
+)
+async def test_anonymous_reader_navigation_and_workflow_actions(
+    client: httpx.AsyncClient,
+) -> None:
+    """Keep the shared reader connected to authentication on desktop and mobile."""
+    page = await client.get("/mail/")
+    assert 'class="brand-mark"' in page.text
+    assert page.text.count('href="/login"') == 2  # noqa: PLR2004
+    assert page.text.count('href="/register"') == 3  # noqa: PLR2004
+    assert 'href="/forgot-password"' in page.text
+    assert 'href="/management/account"' not in page.text
+    assert "Sign out" not in page.text
+    assert 'href="/mail/" aria-current="page"' in page.text
+    fragment = await client.get("/mail/", headers={"HX-Request": "true"})
+    assert 'href="/register"' in fragment.text
+    assert 'href="/forgot-password"' in fragment.text
+    assert "app-header" not in fragment.text

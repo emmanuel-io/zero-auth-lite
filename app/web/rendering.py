@@ -12,6 +12,7 @@ from app.identity.organizations.specs import OrganizationSpecs
 from app.identity.users.specs import UserSpecs
 from app.oauth2.specs import OAuth2Specs
 from app.password.validation import MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH
+from app.settings.state import get_settings_snapshot
 
 
 TEMPLATE_DIR = Path(__file__).resolve().parent / "templates"
@@ -60,6 +61,9 @@ def render_page(
     **context: object,
 ) -> HTMLResponse:
     """Render an autoescaped browser page without caching sensitive state."""
+    context["show_mail_reader_ui"] = get_settings_snapshot(
+        request.app
+    ).ui.mail_reader_enabled
     response = templates.TemplateResponse(
         request=request,
         name=template_name,

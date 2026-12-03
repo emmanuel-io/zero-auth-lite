@@ -1,4 +1,4 @@
-"""Private full-page and HTMX mailbox inspection through the canonical app."""
+"""Anonymous full-page and HTMX mailbox inspection through the canonical app."""
 
 import logging
 import re
@@ -8,9 +8,7 @@ from unittest.mock import patch
 import httpx
 import pytest
 from app.db.models.captured_email import CapturedEmailDB
-from app.db.models.organization_membership import OrganizationMembershipDB
 from app.db.models.user import UserDB
-from app.identity.users.enums import OrganizationMembershipRole
 from app.mail.capture.mailbox import CaptureMailbox
 from app.mail.capture.provider import CaptureMailProvider
 from app.mail.schemas import EmailAddress, EmailMessage
@@ -32,7 +30,7 @@ pytestmark = [
 
 
 def _security(response: httpx.Response) -> None:
-    """Check every private-reader response, including redirects and errors."""
+    """Check every reader response, including redirects and errors."""
     assert response.headers["Cache-Control"] == "no-store"
     assert response.headers["Pragma"] == "no-cache"
     assert response.headers["X-Robots-Tag"] == "noindex, nofollow, noarchive"
@@ -73,60 +71,40 @@ async def _capture(
 
 
 @pytest.mark.parametrize("htmx", [False, True])
-@pytest.mark.parametrize(
-    "identity", ["anonymous", "member", "admin", "inactive", "operator"]
-)
-async def test_all_reader_views_require_current_operator_authority(
+async def test_anonymous_inbox_and_message_inspection(
     app: FastAPI,
     client: httpx.AsyncClient,
-    verified_user_credentials: UserCredentials,
-    identity: str,
     *,
     htmx: bool,
 ) -> None:
-    """Authorize full/fragment list and detail before revealing mailbox contents."""
-    message_id = await _capture(app, subject="Private subject")
-    if identity in {"member", "admin"}:
-        async with app.state.core_session_factory() as session:
-            await session.execute(update(UserDB).values(is_operator=False))
-            await session.execute(
-                update(OrganizationMembershipDB).values(
-                    role=OrganizationMembershipRole.MEMBER
-                    if identity == "member"
-                    else OrganizationMembershipRole.ADMIN
-                )
-            )
-            await session.commit()
-    if identity != "anonymous":
-        await login_browser(client, verified_user_credentials)
-    if identity == "inactive":
-        async with app.state.core_session_factory() as session:
-            await session.execute(update(UserDB).values(is_active=False))
-            await session.commit()
+    """Share the whole capture mailbox through full pages and HTMX fragments."""
+    message_ids = [
+        await _capture(app, subject=f"Shared subject {index}") for index in range(2)
+    ]
     headers = {"HX-Request": "true"} if htmx else {}
-    for path in ("/mail/", f"/mail/{message_id}", "/mail/999999", "/mail/unknown/path"):
+    inbox = await client.get("/mail/", headers=headers)
+    assert inbox.status_code == 200  # noqa: PLR2004
+    _security(inbox)
+    for index, message_id in enumerate(message_ids):
+        assert f"Shared subject {index}" in inbox.text
+        detail = await client.get(f"/mail/{message_id}", headers=headers)
+        assert detail.status_code == 200  # noqa: PLR2004
+        assert f"Shared subject {index}" in detail.text
+        assert ("<html" in detail.text) is not htmx
+        assert "anyone who can reach this reader" in detail.text
+        _security(detail)
+    for path in ("/mail/999999", "/mail/unknown/path"):
         response = await client.get(path, headers=headers)
+        assert response.status_code == 404  # noqa: PLR2004
+        assert ("<html" in response.text) is not htmx
         _security(response)
-        if identity in {"anonymous", "inactive"}:
-            assert response.status_code == (204 if htmx else 303)
-            target = response.headers["HX-Redirect" if htmx else "location"]
-            assert target.startswith("/login?")
-            assert "Private subject" not in response.text
-        elif identity != "operator":
-            assert response.status_code == 403  # noqa: PLR2004
-            assert "Private subject" not in response.text
-        else:
-            assert response.status_code == (
-                404 if "999999" in path or "unknown" in path else 200
-            )
+    assert not client.cookies
 
 
 async def test_inbox_empty_state_navigation_assets_and_fragment(
     client: httpx.AsyncClient,
-    verified_user_credentials: UserCredentials,
 ) -> None:
-    """Reuse the management shell and assets, returning only results to HTMX."""
-    await login_browser(client, verified_user_credentials)
+    """Reuse browser assets, returning only inbox results to HTMX."""
     full = await client.get("/mail/")
     fragment = await client.get("/mail/", headers={"HX-Request": "true"})
     for response in (full, fragment):
@@ -134,11 +112,11 @@ async def test_inbox_empty_state_navigation_assets_and_fragment(
         assert "No unexpired captured messages" in response.text
         assert response.headers["Vary"] == "HX-Request"
         _security(response)
-    assert "not delivered externally" in full.text
+    assert "No emails are delivered externally" in full.text
+    assert "anyone who can reach this reader" in full.text
     assert 'hx-target="#mail-results"' in full.text
     assert "<html" in full.text
     assert "<html" not in fragment.text
-    assert 'href="/mail/"' in (await client.get("/management")).text
     assert (await client.get("/static/zero-auth-lite.css")).status_code == 200  # noqa: PLR2004
     assert (
         await client.get("/static/vendor/htmx-4.0.0-beta6.min.js")
@@ -149,11 +127,9 @@ async def test_inbox_empty_state_navigation_assets_and_fragment(
 async def test_inbox_cursor_pagination_and_detail_metadata(
     app: FastAPI,
     client: httpx.AsyncClient,
-    verified_user_credentials: UserCredentials,
 ) -> None:
     """Bound the list to 25, order newest first and preserve inspection metadata."""
     ids = [await _capture(app, subject=f"Subject {index:02}") for index in range(27)]
-    await login_browser(client, verified_user_credentials)
     first = await client.get("/mail/")
     assert len(re.findall(r'href="/mail/\d+"', first.text)) == 25  # noqa: PLR2004
     assert first.text.index("Subject 26") < first.text.index("Subject 25")
@@ -183,7 +159,6 @@ async def test_inbox_cursor_pagination_and_detail_metadata(
 async def test_expired_and_missing_messages_share_the_same_not_found_behavior(
     app: FastAPI,
     client: httpx.AsyncClient,
-    verified_user_credentials: UserCredentials,
 ) -> None:
     """Hide expiration immediately without requiring physical cleanup."""
     message_id = await _capture(app)
@@ -195,7 +170,6 @@ async def test_expired_and_missing_messages_share_the_same_not_found_behavior(
             )
         )
         await session.commit()
-    await login_browser(client, verified_user_credentials)
     assert "Test message" not in (await client.get("/mail/")).text
     for path in (f"/mail/{message_id}", "/mail/999999"):
         response = await client.get(path)
@@ -216,11 +190,9 @@ async def test_expired_and_missing_messages_share_the_same_not_found_behavior(
 )
 async def test_invalid_identifiers_are_bounded_and_do_not_echo_raw_values(
     client: httpx.AsyncClient,
-    verified_user_credentials: UserCredentials,
     path: str,
 ) -> None:
     """Reject invalid SQLite identifiers through typed browser validation."""
-    await login_browser(client, verified_user_credentials)
     response = await client.get(path)
     assert response.status_code == 422  # noqa: PLR2004
     _security(response)
@@ -229,7 +201,6 @@ async def test_invalid_identifiers_are_bounded_and_do_not_echo_raw_values(
 async def test_untrusted_content_is_escaped_without_external_resources(
     app: FastAPI,
     client: httpx.AsyncClient,
-    verified_user_credentials: UserCredentials,
 ) -> None:
     """Keep active markup out of subjects, text, HTML source and workflow navigation."""
     message_id = await _capture(
@@ -243,7 +214,6 @@ async def test_untrusted_content_is_escaped_without_external_resources(
             '<a href="javascript:alert(1)">bad</a>'
         ),
     )
-    await login_browser(client, verified_user_credentials)
     for path in ("/mail/", f"/mail/{message_id}"):
         response = await client.get(path)
         assert "<img src=x" not in response.text
@@ -261,12 +231,10 @@ async def test_untrusted_content_is_escaped_without_external_resources(
 async def test_unexpected_error_is_safe_and_does_not_log_message_or_token(
     app: FastAPI,
     client: httpx.AsyncClient,
-    verified_user_credentials: UserCredentials,
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     """Prevent a mailbox query/render failure from exposing captured content in logs."""
     message_id = await _capture(app)
-    await login_browser(client, verified_user_credentials)
     sensitive = "sensitive-body https://auth.example/verify-email?token=sensitive-token"
     with (
         patch.object(
@@ -283,7 +251,7 @@ async def test_unexpected_error_is_safe_and_does_not_log_message_or_token(
 
 
 @pytest.mark.parametrize("path", ["/mail", "/mail/extra/path", "/mail/1"])
-async def test_routing_errors_and_slash_redirects_have_private_headers(
+async def test_routing_errors_and_slash_redirects_have_security_headers(
     client: httpx.AsyncClient, path: str
 ) -> None:
     """Keep security headers even when routing fails before a page handler runs."""
@@ -292,20 +260,43 @@ async def test_routing_errors_and_slash_redirects_have_private_headers(
     assert response.status_code in {307, 405}
 
 
-async def test_operator_authority_is_rechecked_after_login(
+@pytest.mark.parametrize("operator", [False, True])
+async def test_signed_in_reader_preserves_role_navigation_and_home_card(
     app: FastAPI,
     client: httpx.AsyncClient,
     verified_user_credentials: UserCredentials,
+    *,
+    operator: bool,
 ) -> None:
-    """Deny a formerly privileged session after its operator authority is removed."""
-    message_id = await _capture(app)
-    await login_browser(client, verified_user_credentials)
-    assert (await client.get("/mail/")).status_code == 200  # noqa: PLR2004
+    """Personalize the shared shell without granting or requiring operator access."""
     async with app.state.core_session_factory() as session:
-        await session.execute(update(UserDB).values(is_operator=False))
+        await session.execute(update(UserDB).values(is_operator=operator))
         await session.commit()
-    for path in ("/mail/", f"/mail/{message_id}"):
-        response = await client.get(path, headers={"HX-Request": "true"})
-        assert response.status_code == 403  # noqa: PLR2004
-        _security(response)
-        assert "Plain text" not in response.text
+    await login_browser(client, verified_user_credentials)
+    message_id = await _capture(app)
+    for path in ("/mail/", f"/mail/{message_id}", "/mail/999999"):
+        page = await client.get(path)
+        assert page.status_code == (404 if path.endswith("999999") else 200)
+        assert 'href="/management"' in page.text
+        assert 'href="/management/account"' in page.text
+        assert 'href="/management/organization"' in page.text
+        assert ('href="/management/operator"' in page.text) is operator
+        assert "Admin User" in page.text
+        assert "Sign out" in page.text
+        assert ">Sign in</a>" not in page.text
+        _security(page)
+    home = await client.get("/management")
+    assert "<h2>Captured mail</h2>" in home.text
+    assert "Open captured mail" in home.text
+
+
+async def test_stale_session_does_not_block_shared_mail(
+    client: httpx.AsyncClient,
+) -> None:
+    """Offer anonymous navigation when a visitor carries an invalid old session."""
+    client.cookies.set("sessionid", "expired-session")
+    page = await client.get("/mail/")
+    assert page.status_code == 200  # noqa: PLR2004
+    assert ">Sign in</a>" in page.text
+    assert "Sign out" not in page.text
+    _security(page)

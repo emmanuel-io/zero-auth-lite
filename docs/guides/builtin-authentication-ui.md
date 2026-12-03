@@ -168,9 +168,19 @@ are rendered as HTML, including fragment responses for htmx requests.
 
 ## Inspect Local Authentication Email
 
-The optional `/mail/` reader lets an active server operator inspect SQLite
-captures and follow normal verification, recovery, email-change and invitation
-links. Enable `mail.provider="capture"`, keep mail enabled, and opt into
-`ui.mail_reader_enabled=true`. Capture alone never publishes the mailbox.
-See the [outbox runbook](../operations/outbox-worker.md#inspect-captured-mail-in-a-browser)
-for first-operator setup, retention and the complete workflow.
+The optional `/mail/` reader lets anyone who can reach it inspect the entire
+SQLite capture mailbox and follow normal verification, recovery, email-change
+and invitation links. Enable `mail.provider="capture"`, keep mail enabled, and opt
+into `ui.mail_reader_enabled=true`. Capture alone never publishes the mailbox.
+Authentication pages link to the enabled reader and explain that captured
+messages are shared and no emails are delivered externally. The management home
+page includes a Captured mail card. Mail pages retain the shared navigation for
+signed-in users and offer sign-in and registration links to anonymous visitors.
+
+Register a disposable account, open captured mail, follow its verification link,
+submit the confirmation form and log in. No existing session or operator account
+is needed. Forgot-password requests and invitation acceptance work in the same
+way; sending an invitation still requires an authorized organization administrator.
+Use this reader only for development, prototyping, testing and debugging with
+nonconfidential identities. See the [outbox runbook](../operations/outbox-worker.md#inspect-captured-mail-in-a-browser)
+for retention and the complete workflow.

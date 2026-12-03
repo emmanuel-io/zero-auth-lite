@@ -15,7 +15,16 @@
       </table>
     </div>
   {% else %}
-    <div class="empty-state"><p>No unexpired captured messages.</p><p class="muted">Application email will appear here after the outbox worker processes it.</p></div>
+    <div class="empty-state">
+      <h2>No unexpired captured messages.</h2>
+      <p class="muted">Verification emails, password resets and invitations appear here. Start a workflow, then refresh the inbox.</p>
+      {% if register_url or recovery_url %}
+        <nav class="inline-actions mail-empty-actions" aria-label="Try an email workflow">
+          {% if register_url %}<a class="button button--primary" href="{{ register_url }}">Create an account</a>{% endif %}
+          {% if recovery_url %}<a class="button button--secondary" href="{{ recovery_url }}">Reset a password</a>{% endif %}
+        </nav>
+      {% endif %}
+    </div>
   {% endif %}
   <nav class="pagination" aria-label="Mail pagination">
     {% if before_id %}<a href="/mail/" hx-get="/mail/" hx-target="#mail-results" hx-swap="outerHTML" hx-push-url="true">Back to newest</a>{% else %}<span></span>{% endif %}

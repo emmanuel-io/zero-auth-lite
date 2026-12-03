@@ -165,9 +165,10 @@ and delivery infrastructure as explicit boundaries.
 `MailService` accepts a narrow provider protocol with SMTP (the default) and
 SQLite capture implementations. `app/mail/capture/` owns capture delivery,
 bounded mailbox queries and expiration maintenance; the outbox dispatcher owns
-its cleanup cadence. `app/web/mail/` owns the opt-in operator-only reader,
-configured-workflow link policy and private response headers; mail templates
-reuse the existing management shell and stylesheet. An embedding application can supply another asynchronous
+its cleanup cadence. `app/web/mail/` owns the opt-in shared anonymous reader,
+configured-workflow link policy and no-store browser security headers. Mail
+templates share the app shell, navigation, stylesheet and HTMX. Optional session
+context personalizes navigation without restricting mailbox access. An embedding application can supply another asynchronous
 provider without adding vendor-specific integrations to the server itself.
 
 Feature-local `dtos.py` modules contain reusable service-boundary and

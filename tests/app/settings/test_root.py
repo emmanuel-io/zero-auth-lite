@@ -1710,26 +1710,37 @@ def test_mail_provider_and_capture_limits_load_from_environment(
         {"enabled": False, "provider": "capture"},
     ],
 )
-def test_private_mail_reader_requires_active_capture(mail: dict[str, object]) -> None:
+def test_mail_reader_requires_active_capture(mail: dict[str, object]) -> None:
     """Reject reader configurations that cannot provide locally captured delivery."""
     with pytest.raises(ValidationError, match="requires enabled capture"):
         Settings(mail=mail, ui={"mail_reader_enabled": True})
 
 
-def test_private_mail_reader_requires_browser_sessions() -> None:
-    """Keep private operator authorization available whenever the reader is mounted."""
-    with pytest.raises(ValidationError, match="browser sessions"):
-        Settings(
-            mail={"provider": "capture"},
-            ui={"mail_reader_enabled": True},
-            browser_session={"enabled": False},
-        )
+def test_mail_reader_supports_disabled_browser_sessions() -> None:
+    """Allow shared capture inspection alongside machine-only authentication."""
+    settings = Settings(
+        mail={"enabled": True, "provider": "capture"},
+        ui={
+            "mail_reader_enabled": True,
+            "identity_workflow_mode": "disabled",
+            "oauth2_interaction": "disabled",
+        },
+        browser_session={"enabled": False},
+        identity_workflow={"registration_enabled": False},
+        oauth2={
+            "authorization_code_enabled": False,
+            "device_code_enabled": False,
+            "oidc_enabled": False,
+            "refresh_token_enabled": False,
+        },
+    )
+    assert settings.ui.mail_reader_enabled is True
 
 
 def test_mail_reader_is_opt_in_and_loads_from_environment(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Keep capture private by default with the canonical settings source."""
+    """Keep the reader disabled by default with the canonical settings source."""
     assert Settings(mail={"provider": "capture"}).ui.mail_reader_enabled is False
     monkeypatch.setenv("ZA_UI__MAIL_READER_ENABLED", "true")
     monkeypatch.setenv("ZA_MAIL__PROVIDER", "capture")

@@ -1,10 +1,10 @@
-{% extends "management/fragment_base.html" if fragment else "management/base.html" %}
+{% extends "mail/fragment_base.html" if fragment else "mail/base.html" %}
 {% block title %}{{ message.subject }} · Captured mail{% endblock %}
 {% block content %}
   <header class="page-header">
     <p class="eyebrow">Local capture · Message {{ message.id }}</p>
     <h1>{{ message.subject }}</h1>
-    <p class="muted">Captured locally, not delivered externally.</p>
+    {% include "mail/notice.html" %}
   </header>
   <section class="panel mail-message" aria-label="Message details">
     <dl class="mail-envelope">

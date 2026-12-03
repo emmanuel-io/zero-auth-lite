@@ -1,4 +1,4 @@
-"""Real worker delivery, private reader navigation and ordinary browser workflows."""
+"""Real worker delivery, anonymous reader navigation and ordinary browser workflows."""
 
 import asyncio
 import re
@@ -46,41 +46,64 @@ def _hidden(page: httpx.Response, name: str) -> str:
     return unescape(match.group(1))
 
 
-@pytest.mark.parametrize("flow", ["verification", "password_reset", "invitation"])
-async def test_worker_reader_and_browser_complete_real_workflows(  # noqa: PLR0915
+@pytest.mark.parametrize("flow", ["verification", "password_reset"])
+async def test_register_recover_and_login_without_an_existing_session(
+    app: FastAPI,
+    client: httpx.AsyncClient,
+    browser_client_factory: BrowserClientFactory,
+    flow: str,
+) -> None:
+    """Start with an empty database and complete workflows through shared captures."""
+    email = f"reader-{flow}@example.com"
+    register_page = await client.get("/register")
+    response = await client.post(
+        "/register",
+        data={
+            "email": email,
+            "password": PASSWORD,
+            "organization_name": "Reader Workflow",
+            "csrf_token": _hidden(register_page, "csrf_token"),
+        },
+        headers={"Origin": "http://testserver"},
+    )
+    assert response.status_code == 303  # noqa: PLR2004
+    if flow == "password_reset":
+        page = await client.get("/forgot-password")
+        response = await client.post(
+            "/forgot-password",
+            data={"email": email, "csrf_token": _hidden(page, "csrf_token")},
+            headers={"Origin": "http://testserver"},
+        )
+        assert response.status_code == 303  # noqa: PLR2004
+    await _read_and_confirm_workflow(app, client, browser_client_factory, flow)
+
+
+async def test_invitation_can_be_read_and_accepted_without_a_session(
     app: FastAPI,
     client: httpx.AsyncClient,
     browser_client_factory: BrowserClientFactory,
     verified_user_credentials: UserCredentials,
+) -> None:
+    """An authorized inviter sends mail; the recipient needs no session to read it."""
+    async with browser_client_factory() as inviter:
+        headers = await login_headers(inviter, verified_user_credentials)
+        response = await inviter.post(
+            "/api/v1/organization/users",
+            json={"email": "reader-invitation@example.com"},
+            headers=headers,
+        )
+        assert response.status_code == 201  # noqa: PLR2004
+    await _read_and_confirm_workflow(app, client, browser_client_factory, "invitation")
+
+
+async def _read_and_confirm_workflow(
+    app: FastAPI,
+    client: httpx.AsyncClient,
+    browser_client_factory: BrowserClientFactory,
     flow: str,
 ) -> None:
-    """Follow actual captured links through normal top-level CSRF-protected forms."""
-    headers = await login_headers(client, verified_user_credentials)
+    """Read real worker delivery and submit the normal CSRF-protected confirmation."""
     email = f"reader-{flow}@example.com"
-    if flow == "invitation":
-        response = await client.post(
-            "/api/v1/organization/users", json={"email": email}, headers=headers
-        )
-    else:
-        async with browser_client_factory() as registrant:
-            register_page = await registrant.get("/register")
-            response = await registrant.post(
-                "/register",
-                data={
-                    "email": email,
-                    "password": PASSWORD,
-                    "organization_name": "Reader Workflow",
-                    "csrf_token": _hidden(register_page, "csrf_token"),
-                },
-                headers={"Origin": "http://testserver"},
-            )
-    assert response.status_code in {201, 303}
-    if flow == "password_reset":
-        response = await client.post(
-            "/api/v1/auth/password/forgot", json={"email": email}
-        )
-        assert response.status_code == 204  # noqa: PLR2004
-
     stop = asyncio.Event()
     worker = asyncio.create_task(
         run_outbox_process(app.state.settings, stop_event=stop)
@@ -95,6 +118,7 @@ async def test_worker_reader_and_browser_complete_real_workflows(  # noqa: PLR09
             url = None
             while url is None:
                 inbox = await client.get("/mail/", headers={"HX-Request": "true"})
+                assert inbox.status_code == 200  # noqa: PLR2004
                 for message_id in re.findall(r'href="/mail/(\d+)"', inbox.text):
                     message_page = await client.get(f"/mail/{message_id}")
                     links = re.findall(
@@ -116,6 +140,7 @@ async def test_worker_reader_and_browser_complete_real_workflows(  # noqa: PLR09
                     pytest.fail("Outbox worker stopped before capture delivery")
                 if url is None:
                     await asyncio.sleep(0.02)
+        assert app.state.settings.browser_session.cookie_name not in client.cookies
         # Reading the inbox and detail must leave every issued token unused.
         async with app.state.core_session_factory() as session:
             tokens = (await session.scalars(select(UserWorkflowTokenDB))).all()

@@ -110,13 +110,12 @@ plain-HTTP localhost process. It is deliberately unsuitable for deployment.
 The existing image can run the complete application in one container for
 learning, prototyping, integration tests, and disposable demonstrations. It
 contains SQLite, one Uvicorn process, and one combined asynchronous worker.
-Capture delivery stores email in SQLite; the embedded `/mail/` reader requires
-an active, verified operator. No additional infrastructure service or frontend
-build is required.
+Capture delivery stores email in SQLite; the optional embedded `/mail/` reader
+shares all captures anonymously with anyone who can reach it. No additional
+infrastructure service or frontend build is required.
 
 Prepare an existing valid `zero-auth-lite.toml` before starting. For local HTTP
-learning, copy `config/development.example.toml`, configure both first-operator
-credentials in its `[bootstrap]` table, and follow the
+learning, copy `config/development.example.toml` and follow the
 [initial configuration guide](../getting-started/configuration.md).
 The development profile contains local-only settings and keys. Standalone does
 not generate configuration, secrets, signing keys, or credentials.
@@ -136,11 +135,17 @@ docker run -d --name zero-auth-lite \
   zero-auth-lite:local python -m app.standalone
 ```
 
-Sign in at `http://localhost:8000/login`, then open `http://localhost:8000/mail/`.
-Register another account at `/register` and inspect its captured verification
-link as the operator. Opening a message does not consume its token; submit the
-ordinary verification form to verify the account. The reader remains private
-under the existing operator policy, including when accessed through HTMX.
+Register a disposable account at `http://localhost:8000/register`, then use
+**Open captured mail** or open `http://localhost:8000/mail/` to inspect its
+verification email. Follow its workflow link and submit the ordinary verification
+form, then log in. Reading a message does not consume its token. Registration,
+verification and password recovery require no existing operator or authenticated
+session. Configure the existing bootstrap credentials separately if operator
+administration is needed.
+
+Captured messages are accessible to anyone who can reach the reader, and no
+emails are delivered externally. Use it for development, prototyping, testing and
+debugging with disposable identities, never real or confidential identities.
 See [capture delivery and retention](outbox-worker.md) for mailbox limits and
 the security implications of storing authentication links.
 

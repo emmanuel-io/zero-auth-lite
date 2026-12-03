@@ -1,4 +1,4 @@
-"""Private mail response headers, including redirects and routing errors."""
+"""Shared mail response headers, including redirects and routing errors."""
 
 from typing import TYPE_CHECKING
 
@@ -16,7 +16,7 @@ class MailReaderSecurityMiddleware:
     """Apply the browser security policy to every response under the mail surface."""
 
     def __init__(self, app: "ASGIApp") -> None:
-        """Wrap the application only when the private reader is enabled."""
+        """Wrap the application only when the shared reader is enabled."""
         self.app = app
 
     async def __call__(self, scope: "Scope", receive: "Receive", send: "Send") -> None:

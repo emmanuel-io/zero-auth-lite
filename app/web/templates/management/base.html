@@ -12,55 +12,17 @@
     <a class="skip-link" href="#main-content">Skip to content</a>
     <header class="app-header">
       <div class="app-header__inner">
-        <div class="brand brand--compact">
+        <a class="brand brand--compact" href="{{ management_home_url or '/mail/' }}">
           <span class="brand-mark" aria-hidden="true">0</span>
           <span>Zero Auth Lite</span>
-        </div>
+        </a>
         <nav class="app-nav app-nav--desktop" aria-label="Primary">
-          <a class="app-nav__link" href="{{ management_home_url }}" {% if request.url.path == management_home_url %}aria-current="page"{% endif %}>Home</a>
-          <a class="app-nav__link" href="/management/account" {% if request.url.path.startswith('/management/account') %}aria-current="page"{% endif %}>Account</a>
-          {% if show_organization_ui %}
-            <a class="app-nav__link" href="/management/organization" {% if request.url.path.startswith('/management/organization') %}aria-current="page"{% endif %}>Organization</a>
-          {% endif %}
-          {% if show_operator_ui %}
-            <a class="app-nav__link" href="/management/operator" {% if request.url.path.startswith('/management/operator') %}aria-current="page"{% endif %}>Operator</a>
-          {% endif %}
-          {% if show_mail_reader_ui | default(false) %}
-            <a class="app-nav__link" href="/mail/" {% if request.url.path.startswith('/mail/') %}aria-current="page"{% endif %}>Mail</a>
-          {% endif %}
-          {% if current_user_name or current_organization_name %}
-            <span class="app-identity">
-              <span class="app-identity__name">{{ current_user_name }}</span>
-              {% if current_organization_name %}
-                <span class="app-identity__organization">{{ current_organization_name }}</span>
-              {% endif %}
-            </span>
-          {% endif %}
-          <a class="app-nav__link app-nav__link--signout" href="{{ logout_url }}">Sign out</a>
+          {% include "management/navigation.html" %}
         </nav>
         <details class="app-menu app-menu--mobile">
           <summary>Menu</summary>
           <nav class="app-nav app-nav--mobile" aria-label="Mobile primary">
-            <a class="app-nav__link" href="{{ management_home_url }}" {% if request.url.path == management_home_url %}aria-current="page"{% endif %}>Home</a>
-            <a class="app-nav__link" href="/management/account" {% if request.url.path.startswith('/management/account') %}aria-current="page"{% endif %}>Account</a>
-            {% if show_organization_ui %}
-              <a class="app-nav__link" href="/management/organization" {% if request.url.path.startswith('/management/organization') %}aria-current="page"{% endif %}>Organization</a>
-            {% endif %}
-            {% if show_operator_ui %}
-              <a class="app-nav__link" href="/management/operator" {% if request.url.path.startswith('/management/operator') %}aria-current="page"{% endif %}>Operator</a>
-            {% endif %}
-            {% if show_mail_reader_ui | default(false) %}
-              <a class="app-nav__link" href="/mail/" {% if request.url.path.startswith('/mail/') %}aria-current="page"{% endif %}>Mail</a>
-            {% endif %}
-            {% if current_user_name or current_organization_name %}
-              <span class="app-identity">
-                <span class="app-identity__name">{{ current_user_name }}</span>
-                {% if current_organization_name %}
-                  <span class="app-identity__organization">{{ current_organization_name }}</span>
-                {% endif %}
-              </span>
-            {% endif %}
-            <a class="app-nav__link app-nav__link--signout" href="{{ logout_url }}">Sign out</a>
+            {% include "management/navigation.html" %}
           </nav>
         </details>
       </div>

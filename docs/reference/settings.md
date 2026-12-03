@@ -124,7 +124,7 @@ OAuth2-interaction presentation requires these adapters. The authenticated
 | `ZA_UI__URLS__DEVICE_INTERACTION` | local built-in device URL | Verification URI returned to Device Code clients. |
 | `ZA_UI__ORGANIZATION_ADMIN_ENABLED` | `true` | Mount organization administration under `/management/organization`. |
 | `ZA_UI__OPERATOR_ENABLED` | `true` | Mount server-operator administration under `/management/operator`. |
-| `ZA_UI__MAIL_READER_ENABLED` | `false` | Mount the private operator-only captured-mail reader; requires enabled capture delivery and browser sessions. |
+| `ZA_UI__MAIL_READER_ENABLED` | `false` | Mount the shared anonymous captured-mail reader; requires enabled capture delivery. |
 
 The three presentation modes are independent from each other and from the JSON
 identity-workflow transport.
@@ -406,8 +406,9 @@ rendered application mail in the canonical SQLite database without SMTP or an
 external mail service. Keep `ZA_MAIL__ENABLED=true` for either provider.
 Capture is a shared development mailbox containing plaintext bearer workflow
 links; restrict access to the database. Capture selection alone leaves the reader unmounted. Set
-`ZA_UI__MAIL_READER_ENABLED=true` to enable the private operator-only `/mail/`
-reader; browser sessions are required. See the [outbox runbook](../operations/outbox-worker.md#inspect-captured-mail-in-a-browser).
+`ZA_UI__MAIL_READER_ENABLED=true` to make the entire `/mail/` mailbox anonymously
+accessible to anyone who can reach the reader. Browser sessions are not required.
+Use only disposable development identities; no emails are delivered externally. See the [outbox runbook](../operations/outbox-worker.md#inspect-captured-mail-in-a-browser).
 
 For SMTP, choose the TLS mode expected by the server. With
 `ZA_MAIL__SMTP_SSL=true`, ZeroAuthLite uses implicit TLS and does not call

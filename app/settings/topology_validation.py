@@ -12,14 +12,9 @@ if TYPE_CHECKING:
 def validate_feature_topology(settings: Settings) -> None:
     """Reject incompatible authentication and presentation capabilities."""
     if settings.ui.mail_reader_enabled and not (
-        settings.mail.enabled
-        and settings.mail.provider == "capture"
-        and settings.browser_session.enabled
+        settings.mail.enabled and settings.mail.provider == "capture"
     ):
-        msg = (
-            "The private mail reader requires enabled capture delivery "
-            "and browser sessions."
-        )
+        msg = "The mail reader requires enabled capture delivery."
         raise ValueError(msg)
     if not settings.browser_session.enabled:
         if settings.oauth2.oidc_enabled:

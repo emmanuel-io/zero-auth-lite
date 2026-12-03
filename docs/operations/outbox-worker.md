@@ -105,7 +105,7 @@ eviction and insertion share one transaction to preserve the bound across
 concurrent deliveries. Mailbox queries
 list newest first, default to 25 rows, accept an exclusive `before_id` cursor and
 reject limits outside 1–100. List summaries omit bodies; detail retrieves one
-message. Both reads hide expired messages immediately. The optional private reader
+message. Both reads hide expired messages immediately. The optional shared reader
 uses these same queries.
 
 The outbox dispatcher's existing maintenance cadence deletes expired captures
@@ -136,16 +136,15 @@ mail_reader_enabled = true
 
 The equivalent environment settings are `ZA_MAIL__ENABLED=true`,
 `ZA_MAIL__PROVIDER=capture` and `ZA_UI__MAIL_READER_ENABLED=true`. Reader startup
-requires capture delivery and browser sessions. SMTP and disabled-mail
+requires enabled capture delivery. SMTP and disabled-mail
 configurations cannot enable it. Capture alone leaves the reader unmounted.
 
-Sign in as an active, verified **server operator**, then choose **Mail** in the
-management navigation or open `/mail/`. An organization administrator or ordinary
-member cannot read the shared inbox, even when a message names their address.
-For an empty development database, configure the existing
-[operator bootstrap](../reference/settings.md#identity-workflows) before
-first startup; self-registration does not grant operator authority. The reader
-uses the configured built-in or external management login. The operator console
+Open `/mail/` directly or choose **Open captured mail** on the authentication
+pages. No login, verified account, operator role or browser session is required.
+The entire mailbox is shared with anyone who can reach the reader, including
+inbox, message details and HTMX fragments. It is intended for development,
+prototyping, testing and debugging with disposable identities, and is unsuitable
+for real or confidential identities. Browser sessions and the operator console
 can be disabled independently of the reader.
 
 The inbox shows recipients, subjects and UTC creation times, newest first.
@@ -156,14 +155,15 @@ automatic polling. Detail shows sender, recipients, optional reply-to, creation
 and expiry times, plain text, and escaped HTML source in a disclosure element.
 No email HTML, scripts or external image/style resources are executed or loaded.
 
-To exercise registration, register a disposable account in another browser
-profile, keep one existing outbox delivery command running, and refresh the
-operator's inbox. Open the verification message and select its **Workflow link**.
-This opens the ordinary top-level verification page; submit its confirmation form
-and sign in as the disposable user. Recovery, pending email changes and
-organization invitations use the same rendered links and existing identity
-services. Use a separate browser profile when changing between operator and
-disposable-user sessions.
+To exercise registration, keep one existing outbox delivery command running,
+register a disposable account, and use **Open captured mail** to find its
+verification message. Select its **Workflow link**, submit the ordinary top-level
+verification form, and sign in. No existing authenticated session or operator
+bootstrap is needed. To test recovery, use **Forgot password**, request a reset,
+and open its captured link. Invitation recipients likewise inspect and accept
+captured invitations without a session; sending an invitation still requires an
+authorized organization administrator. Pending email changes use the same rendered
+links and existing identity services.
 
 Only the exact configured `ui.urls.verification`, `ui.urls.password_reset` and
 `ui.urls.invitation` origins and paths become clickable workflow links. This
@@ -173,9 +173,8 @@ foreign-origin, different-path and ambiguous links are not promoted to actions.
 Viewing a message or its source never follows a link or consumes a token.
 
 Messages are **captured locally, not delivered externally**. They contain bearer
-workflow links and are visible to all authorized operators. Reader pages, HTMX
+workflow links and are accessible to anyone who can reach the reader. Reader pages, HTMX
 fragments, redirects and errors send no-store and noindex headers, and retain
 the standard CSP, nosniff and referrer policy. Existing capture retention/count
 limits and outbox-owned cleanup apply; expired messages immediately disappear
 from both inbox and detail. Mailbox expiry/deletion does not revoke a token.
-The reader has no public/shared-demo mode.
