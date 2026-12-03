@@ -136,11 +136,11 @@ docker run -d --name zero-auth-lite \
 ```
 
 Register a disposable account at `http://localhost:8000/register`, then use
-**Open captured mail** or open `http://localhost:8000/mail/` to inspect its
-verification email. Follow its workflow link and submit the ordinary verification
-form, then log in. Reading a message does not consume its token. Registration,
-verification and password recovery require no existing operator or authenticated
-session. Configure the existing bootstrap credentials separately if operator
+the **DEV · Captured mail** link or open `http://localhost:8000/mail/`
+to inspect its verification email. Follow its workflow link and submit the
+ordinary verification form, then log in. Reading a message does not consume its
+token. Registration, verification and password recovery require no existing
+operator or authenticated session. Configure the existing bootstrap credentials separately if operator
 administration is needed.
 
 Captured messages are accessible to anyone who can reach the reader, and no

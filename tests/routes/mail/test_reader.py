@@ -91,12 +91,17 @@ async def test_anonymous_inbox_and_message_inspection(
         assert detail.status_code == 200  # noqa: PLR2004
         assert f"Shared subject {index}" in detail.text
         assert ("<html" in detail.text) is not htmx
-        assert "anyone who can reach this reader" in detail.text
+        assert detail.text.count('aria-label="Development email capture"') == (
+            0 if htmx else 1
+        )
         _security(detail)
     for path in ("/mail/999999", "/mail/unknown/path"):
         response = await client.get(path, headers=headers)
         assert response.status_code == 404  # noqa: PLR2004
         assert ("<html" in response.text) is not htmx
+        assert response.text.count('aria-label="Development email capture"') == (
+            0 if htmx else 1
+        )
         _security(response)
     assert not client.cookies
 
@@ -113,7 +118,7 @@ async def test_inbox_empty_state_navigation_assets_and_fragment(
         assert response.headers["Vary"] == "HX-Request"
         _security(response)
     assert "No emails are delivered externally" in full.text
-    assert "anyone who can reach this reader" in full.text
+    assert "Anyone who can reach this reader can read every message" in full.text
     assert 'hx-target="#mail-results"' in full.text
     assert "<html" in full.text
     assert "<html" not in fragment.text
@@ -261,7 +266,7 @@ async def test_routing_errors_and_slash_redirects_have_security_headers(
 
 
 @pytest.mark.parametrize("operator", [False, True])
-async def test_signed_in_reader_preserves_role_navigation_and_home_card(
+async def test_signed_in_pages_keep_capture_separate_from_role_navigation(
     app: FastAPI,
     client: httpx.AsyncClient,
     verified_user_credentials: UserCredentials,
@@ -284,10 +289,28 @@ async def test_signed_in_reader_preserves_role_navigation_and_home_card(
         assert "Admin User" in page.text
         assert "Sign out" in page.text
         assert ">Sign in</a>" not in page.text
+        assert page.text.count('aria-label="Development email capture"') == 1
+        primary_navigation = re.search(
+            r'aria-label="Primary">(.*?)</nav>', page.text, re.DOTALL
+        )
+        assert primary_navigation is not None
+        assert 'href="/mail/"' not in primary_navigation.group(1)
         _security(page)
-    home = await client.get("/management")
-    assert "<h2>Captured mail</h2>" in home.text
-    assert "Open captured mail" in home.text
+    for path in ("/management", "/management/account", "/management/not-found"):
+        page = await client.get(path)
+        assert page.text.count('aria-label="Development email capture"') == 1
+        assert (
+            page.text.index('<header class="app-header">')
+            < page.text.index('aria-label="Development email capture"')
+            < page.text.index("</header>")
+        )
+        assert "No emails are delivered externally" not in page.text
+        assert "capture-banner" not in page.text
+        assert ">DEV</span> Captured mail" in page.text
+        assert "<h2>Captured mail</h2>" not in page.text
+    for path in ("/management/organization/users", "/management/not-found"):
+        fragment = await client.get(path, headers={"HX-Request": "true"})
+        assert 'aria-label="Development email capture"' not in fragment.text
 
 
 async def test_stale_session_does_not_block_shared_mail(

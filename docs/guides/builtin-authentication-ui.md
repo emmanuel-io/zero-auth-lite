@@ -172,15 +172,20 @@ The optional `/mail/` reader lets anyone who can reach it inspect the entire
 SQLite capture mailbox and follow normal verification, recovery, email-change
 and invitation links. Enable `mail.provider="capture"`, keep mail enabled, and opt
 into `ui.mail_reader_enabled=true`. Capture alone never publishes the mailbox.
-Authentication pages link to the enabled reader and explain that captured
-messages are shared and no emails are delivered externally. The management home
-page includes a Captured mail card. Mail pages retain the shared navigation for
-signed-in users and offer sign-in and registration links to anonymous visitors.
+When the reader is enabled, management and mail pages show a small
+**DEV · Captured mail** link beneath the brand name in the existing header. The
+header stays visible while scrolling. Authentication pages use a compact link
+in the upper-left corner, outside the form. The mailbox is kept out of the
+account navigation and dashboard cards. Mail pages explain that messages are
+shared, no emails are delivered externally, and only test identities should be
+used. Mail pages retain the shared navigation for signed-in users and offer
+sign-in and registration links to anonymous visitors.
 
-Register a disposable account, open captured mail, follow its verification link,
-submit the confirmation form and log in. No existing session or operator account
-is needed. Forgot-password requests and invitation acceptance work in the same
-way; sending an invitation still requires an authorized organization administrator.
+Register a disposable account, choose **Captured mail**, follow its
+verification link, submit the confirmation form and log in. No existing session
+or operator account is needed. Forgot-password requests and invitation acceptance
+work in the same way; sending an invitation still requires an authorized
+organization administrator.
 Use this reader only for development, prototyping, testing and debugging with
 nonconfidential identities. See the [outbox runbook](../operations/outbox-worker.md#inspect-captured-mail-in-a-browser)
 for retention and the complete workflow.

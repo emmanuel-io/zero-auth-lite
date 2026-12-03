@@ -139,15 +139,20 @@ The equivalent environment settings are `ZA_MAIL__ENABLED=true`,
 requires enabled capture delivery. SMTP and disabled-mail
 configurations cannot enable it. Capture alone leaves the reader unmounted.
 
-Open `/mail/` directly or choose **Open captured mail** on the authentication
-pages. No login, verified account, operator role or browser session is required.
+Open `/mail/` directly or choose **DEV · Captured mail** beneath the brand name
+in the management header. Authentication pages place the same compact link in
+the upper-left corner. No login, verified account, operator role or browser
+session is required.
 The entire mailbox is shared with anyone who can reach the reader, including
 inbox, message details and HTMX fragments. It is intended for development,
 prototyping, testing and debugging with disposable identities, and is unsuitable
 for real or confidential identities. Browser sessions and the operator console
 can be disabled independently of the reader.
 
-The inbox shows recipients, subjects and UTC creation times, newest first.
+The inbox shows subjects, recipients and UTC creation times, newest first.
+Message summaries stack on narrow screens so opening a subject never requires
+horizontal scrolling.
+
 **Older messages** uses bounded cursor pagination, 25 messages per page;
 **Back to newest** returns to the first page. **Refresh inbox** returns to the newest messages
 through HTMX, with ordinary navigation available without JavaScript. There is no
@@ -156,7 +161,7 @@ and expiry times, plain text, and escaped HTML source in a disclosure element.
 No email HTML, scripts or external image/style resources are executed or loaded.
 
 To exercise registration, keep one existing outbox delivery command running,
-register a disposable account, and use **Open captured mail** to find its
+register a disposable account, and use **Captured mail** to find its
 verification message. Select its **Workflow link**, submit the ordinary top-level
 verification form, and sign in. No existing authenticated session or operator
 bootstrap is needed. To test recovery, use **Forgot password**, request a reset,

@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en"{% if show_mail_reader_ui %} class="has-capture-link"{% endif %}>
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -12,10 +12,13 @@
     <a class="skip-link" href="#main-content">Skip to content</a>
     <header class="app-header">
       <div class="app-header__inner">
-        <a class="brand brand--compact" href="{{ management_home_url or '/mail/' }}">
-          <span class="brand-mark" aria-hidden="true">0</span>
-          <span>Zero Auth Lite</span>
-        </a>
+        <div class="app-brand{% if show_mail_reader_ui %} app-brand--with-mail{% endif %}">
+          <a class="brand brand--compact" href="{{ management_home_url or '/mail/' }}">
+            <span class="brand-mark" aria-hidden="true">0</span>
+            <span>Zero Auth Lite</span>
+          </a>
+          {% include "mail/link.html" %}
+        </div>
         <nav class="app-nav app-nav--desktop" aria-label="Primary">
           {% include "management/navigation.html" %}
         </nav>

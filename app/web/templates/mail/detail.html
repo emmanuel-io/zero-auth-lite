@@ -2,8 +2,8 @@
 {% block title %}{{ message.subject }} · Captured mail{% endblock %}
 {% block content %}
   <header class="page-header">
-    <p class="eyebrow">Local capture · Message {{ message.id }}</p>
-    <h1>{{ message.subject }}</h1>
+    <p class="eyebrow">Development mailbox · Message {{ message.id }}</p>
+    <h1 class="mail-subject">{{ message.subject }}</h1>
     {% include "mail/notice.html" %}
   </header>
   <section class="panel mail-message" aria-label="Message details">

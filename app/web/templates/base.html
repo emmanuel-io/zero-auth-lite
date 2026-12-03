@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en"{% if show_mail_reader_ui %} class="has-capture-link"{% endif %}>
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -8,19 +8,17 @@
     <link rel="stylesheet" href="/static/zero-auth-lite.css">
   </head>
   <body class="auth-body">
-    <main class="auth-shell">
+    <a class="skip-link" href="#main-content">Skip to content</a>
+    {% if show_mail_reader_ui %}
+      <aside class="auth-capture" aria-label="Development tools">{% include "mail/link.html" %}</aside>
+    {% endif %}
+    <main class="auth-shell" id="main-content">
       <section class="auth-card" aria-labelledby="page-title">
         <a class="brand brand--auth" href="/" aria-label="Zero Auth Lite home">
           <span class="brand-mark" aria-hidden="true">0</span>
           <span>Zero Auth Lite</span>
         </a>
         {% block content %}{% endblock %}
-        {% if show_mail_reader_ui %}
-          <aside aria-label="Captured mail">
-            <p><a class="text-link" href="/mail/">Open captured mail</a></p>
-            {% include "mail/notice.html" %}
-          </aside>
-        {% endif %}
       </section>
     </main>
   </body>

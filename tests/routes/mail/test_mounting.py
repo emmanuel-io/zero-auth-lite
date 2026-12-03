@@ -28,7 +28,9 @@ async def test_capture_or_smtp_alone_never_exposes_reader(
         for headers in ({}, {"HX-Request": "true"}):
             assert (await client.get(path, headers=headers)).status_code == 404  # noqa: PLR2004
     for path in ("/login", "/register", "/forgot-password"):
-        assert 'href="/mail/"' not in (await client.get(path)).text
+        page = await client.get(path)
+        assert 'href="/mail/"' not in page.text
+        assert 'aria-label="Development email capture"' not in page.text
 
 
 @app_settings(
@@ -100,6 +102,7 @@ async def test_shared_reader_works_without_browser_sessions(
 @pytest.mark.parametrize(
     "path",
     [
+        "/",
         "/login",
         "/register",
         "/resend-verification",
@@ -107,16 +110,23 @@ async def test_shared_reader_works_without_browser_sessions(
         "/verify-email",
         "/reset-password",
         "/accept-invite",
+        "/auth-link-unavailable",
     ],
 )
-async def test_authentication_pages_link_to_shared_mail(
+async def test_authentication_pages_show_compact_capture_link_outside_the_form(
     client: httpx.AsyncClient, path: str
 ) -> None:
-    """Make captured mail discoverable before a developer has a verified session."""
+    """Identify the development mailbox outside authentication and error content."""
     page = await client.get(path)
     assert 'href="/mail/"' in page.text
-    assert "anyone who can reach this reader" in page.text
-    assert "No emails are delivered externally" in page.text
+    assert page.text.count('aria-label="Development email capture"') == 1
+    assert page.text.index('aria-label="Development email capture"') < page.text.index(
+        '<main class="auth-shell"'
+    )
+    assert ">DEV</span> Captured mail" in page.text
+    assert "No emails are delivered externally" not in page.text
+    assert "capture-banner" not in page.text
+    assert 'href="/mail/"' not in page.text.split('<main class="auth-shell"')[1]
 
 
 @app_settings(
@@ -133,8 +143,10 @@ async def test_anonymous_reader_navigation_and_workflow_actions(
     assert 'href="/forgot-password"' in page.text
     assert 'href="/management/account"' not in page.text
     assert "Sign out" not in page.text
-    assert 'href="/mail/" aria-current="page"' in page.text
+    assert 'aria-label="Development email capture" aria-current="page"' in page.text
+    assert page.text.count('aria-label="Development email capture"') == 1
     fragment = await client.get("/mail/", headers={"HX-Request": "true"})
     assert 'href="/register"' in fragment.text
     assert 'href="/forgot-password"' in fragment.text
     assert "app-header" not in fragment.text
+    assert 'aria-label="Development email capture"' not in fragment.text
