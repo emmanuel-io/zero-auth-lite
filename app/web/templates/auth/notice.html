@@ -1,0 +1,19 @@
+{% set notices = {
+  'registered': ('Account created', 'Check your email for a verification link before signing in.'),
+  'verification-sent': ('Check your email', 'If an account needs verification, a new link will be sent.'),
+  'reset-sent': ('Check your email', 'If an eligible account exists, a password-reset link will be sent.'),
+  'email-verified': ('Email verified', 'Your email address is confirmed. You can now sign in.'),
+  'password-reset': ('Password updated', 'Sign in with your new password. Previous sessions have ended.'),
+  'invite-accepted': ('Invitation accepted', 'Your account is ready. Sign in with the password you just chose.'),
+  'signed-out': ('Signed out', 'This browser session has ended.')
+} %}
+{% if notice in notices %}
+  <section class="notice notice--inline" role="status" aria-label="{{ notices[notice][0] }}">
+    <strong>{{ notices[notice][0] }}</strong>
+    <p>{% if show_mail_reader_ui and notice == 'registered' %}Open Captured mail and follow the verification link for your test email address. Then return here to sign in.{% else %}{{ notices[notice][1] }}{% endif %}</p>
+    {% if show_mail_reader_ui and notice in ['registered', 'verification-sent', 'reset-sent'] %}
+      <a class="button button--secondary" href="/mail/">Open captured mail</a>
+      <p class="field-hint">This inbox is shared; no emails are delivered externally. Messages may take a moment to appear. Refresh the inbox and look for your test email address.</p>
+    {% endif %}
+  </section>
+{% endif %}

@@ -2,8 +2,8 @@
 {% block title %}{{ message.subject }} · Captured mail{% endblock %}
 {% block content %}
   <header class="page-header">
-    <p class="eyebrow">Development mailbox · Message {{ message.id }}</p>
-    <h1 class="mail-subject">{{ message.subject }}</h1>
+    <p class="eyebrow">Captured mail · Message {{ message.id }}</p>
+    <h1 id="page-title" class="mail-subject">{{ message.subject }}</h1>
     {% include "mail/notice.html" %}
   </header>
   <section class="panel mail-message" aria-label="Message details">
@@ -15,10 +15,10 @@
       <dt>Expires (UTC)</dt><dd><time datetime="{{ message.expires_at.isoformat() }}">{{ message.expires_at.strftime('%Y-%m-%d %H:%M:%S') }}</time></dd>
     </dl>
     {% if workflow_links %}
-      <section aria-label="Authentication workflow links">
-        <h2>Workflow links</h2>
+      <section class="workflow-links" aria-label="Authentication workflow links">
+        <h2>Continue authentication</h2>
         <p class="muted">Open a normal confirmation page. Viewing this message does not use a link.</p>
-        <ul>{% for link in workflow_links %}<li><a href="{{ link.url }}" rel="noreferrer" data-workflow-link>{{ link.label }}</a></li>{% endfor %}</ul>
+        <div class="inline-actions">{% for link in workflow_links %}<a href="{{ link.url }}" rel="noreferrer" data-workflow-link class="button button--primary">{{ link.label }}</a>{% endfor %}</div>
       </section>
     {% endif %}
     <h2>Plain text</h2>

@@ -49,10 +49,14 @@ if TYPE_CHECKING:
 
 
 description = """
-## Zero Auth Lite
+## ZeroAuthLite
 
-Zero Auth Lite is a readable FastAPI authentication server with sessions, OAuth2,
-OIDC, CSRF protection, authentication email flows, and explicit configuration.
+ZeroAuthLite is a self-hosted identity provider in early development.
+
+Authentication without the enterprise complexity.
+
+A lightweight, open-source identity server for managing users, browser sessions,
+OAuth2 and OpenID Connect.
 """
 
 logger = logging.getLogger(__name__)
@@ -74,10 +78,8 @@ def create_app(
     openapi_tags = create_openapi_tags(settings)
 
     app = FastAPI(
-        title="Zero Auth Lite",
-        summary=(
-            "Canonical FastAPI server for Zero Auth Lite sessions, OAuth2, and OIDC."
-        ),
+        title="ZeroAuthLite",
+        summary="Self-hosted identity provider.",
         description=description,
         openapi_url="/api/docs/openapi.json",
         docs_url="/api/docs",

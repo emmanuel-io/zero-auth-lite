@@ -1,5 +1,5 @@
 {% extends "management/base.html" %}
-{% block title %}{{ heading }} · Zero Auth Lite{% endblock %}
+{% block title %}{{ heading }} · ZeroAuthLite{% endblock %}
 {% block content %}
   <header class="page-header">
     <p class="eyebrow">OAuth2 clients</p>
@@ -9,7 +9,7 @@
     {% endif %}
   </header>
   <section class="panel form-panel">
-    <form class="form-stack" method="post" action="{{ action }}" hx-post="{{ action }}" hx-target="main">
+    <form class="form-stack" method="post" action="{{ action }}" hx-status:4xx="target:#form-feedback, swap:innerHTML" hx-indicator="#management-loading" hx-post="{{ action }}" hx-target="main">
       <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
       <div class="field">
         <label for="name">Name</label>

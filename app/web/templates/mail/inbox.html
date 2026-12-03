@@ -1,13 +1,14 @@
 {% extends "mail/base.html" %}
-{% block title %}Captured mail · Zero Auth Lite{% endblock %}
+{% block title %}Captured mail · ZeroAuthLite{% endblock %}
 {% block content %}
   <header class="page-header page-header--actions">
     <div>
-      <p class="eyebrow">Development mailbox</p>
+      <p class="eyebrow">Shared inbox</p>
       <h1>Captured mail</h1>
       {% include "mail/notice.html" %}
     </div>
-    <a class="button button--secondary" href="/mail/" hx-get="/mail/" hx-target="#mail-results" hx-swap="outerHTML" hx-push-url="true">Refresh inbox</a>
+    <a class="button button--secondary" href="/mail/" hx-get="/mail/" hx-target="#mail-results" hx-swap="outerHTML" hx-push-url="true" hx-sync="this:drop" hx-indicator="#mail-loading">Refresh inbox</a>
   </header>
+  <p id="mail-loading" class="htmx-indicator field-hint" role="status">Loading messages…</p>
   {% include "mail/messages.html" %}
 {% endblock %}

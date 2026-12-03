@@ -6,11 +6,12 @@ from urllib.parse import urlencode
 from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request, Response
 
 from app.settings.dependencies import SettingsDep
-from app.web.mail.dependencies import CaptureMailboxDep, prepare_mail_navigation
+from app.web.mail.dependencies import CaptureMailboxDep
 from app.web.mail.links import workflow_links
-from app.web.mail.responses import render_mail_page
 from app.web.mail.route import MailPageRoute
 from app.web.management.responses import is_htmx
+from app.web.navigation import prepare_browser_navigation
+from app.web.rendering import render_page
 
 
 PAGE_SIZE = 25
@@ -19,7 +20,7 @@ router = APIRouter(
     prefix="/mail",
     route_class=MailPageRoute,
     include_in_schema=False,
-    dependencies=[Depends(prepare_mail_navigation)],
+    dependencies=[Depends(prepare_browser_navigation)],
 )
 
 
@@ -37,7 +38,7 @@ async def inbox(
         if len(messages) > PAGE_SIZE
         else None
     )
-    response = render_mail_page(
+    response = render_page(
         request,
         "mail/messages.html" if is_htmx(request) else "mail/inbox.html",
         messages=page,
@@ -59,7 +60,7 @@ async def message_detail(
     message = await mailbox.get_message(message_id)
     if message is None:
         raise HTTPException(status_code=404, detail="Message not found or expired.")
-    return render_mail_page(
+    return render_page(
         request,
         "mail/detail.html",
         fragment=is_htmx(request),

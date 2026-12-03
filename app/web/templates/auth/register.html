@@ -1,25 +1,26 @@
 {% extends "base.html" %}
-{% block title %}Register · Zero Auth Lite{% endblock %}
+{% block title %}Register · ZeroAuthLite{% endblock %}
 {% block content %}
   <header class="auth-header">
     <p class="eyebrow">Create an account</p>
     <h1 id="page-title">Register</h1>
-    <p class="muted">Create an organization and its first identity.</p>
+    <p class="muted">Create an organization and become its first administrator. Verify your email before signing in.</p>
   </header>
+  {% if show_mail_reader_ui %}<p class="field-hint workflow-hint">After registering, open <a href="/mail/">Captured mail</a> to verify your test email address. This inbox is shared with everyone who can access it; no emails are delivered externally.</p>{% endif %}
   {% if error %}<div class="alert" role="alert">{{ error }}</div>{% endif %}
   <form class="form-stack" method="post" action="/register">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
     <div class="field">
       <label for="organization_name">Organization name</label>
-      <input id="organization_name" name="organization_name" value="{{ organization_name }}" maxlength="{{ form_constraints.organization_name_max }}" required>
+      <input id="organization_name" name="organization_name" autocomplete="organization" value="{{ organization_name }}" maxlength="{{ form_constraints.organization_name_max }}" required>
     </div>
     <div class="field">
       <label for="first_name">First name</label>
-      <input id="first_name" name="first_name" value="{{ first_name }}" maxlength="{{ form_constraints.first_name_max }}">
+      <input id="first_name" name="first_name" value="{{ first_name }}" autocomplete="given-name" maxlength="{{ form_constraints.first_name_max }}">
     </div>
     <div class="field">
       <label for="last_name">Last name</label>
-      <input id="last_name" name="last_name" value="{{ last_name }}" maxlength="{{ form_constraints.last_name_max }}">
+      <input id="last_name" name="last_name" value="{{ last_name }}" autocomplete="family-name" maxlength="{{ form_constraints.last_name_max }}">
     </div>
     <div class="field">
       <label for="email">Email</label>
@@ -27,8 +28,10 @@
     </div>
     <div class="field">
       <label for="password">Password</label>
-      <input id="password" name="password" type="password" autocomplete="new-password" minlength="{{ form_constraints.password_min }}" maxlength="{{ form_constraints.password_max }}" required>
+      <input id="password" name="password" type="password" autocomplete="new-password" minlength="{{ form_constraints.password_min }}" maxlength="{{ form_constraints.password_max }}" required aria-describedby="password-help">
+      <p id="password-help" class="field-hint">Use at least 8 characters with upper and lowercase letters, a number, and a symbol. Choose a password you do not use elsewhere.</p>
     </div>
     <button class="button--primary" type="submit">Register</button>
   </form>
+  {% if sign_in_url %}<a class="text-link" href="{{ sign_in_url }}">Already have an account? Sign in</a>{% endif %}
 {% endblock %}

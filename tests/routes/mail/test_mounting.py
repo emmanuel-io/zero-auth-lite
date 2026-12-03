@@ -4,6 +4,7 @@ import httpx
 import pytest
 from fastapi import FastAPI
 
+from tests.fixtures.auth import login_browser, UserCredentials
 from tests.fixtures.settings import app_settings
 
 
@@ -27,10 +28,78 @@ async def test_capture_or_smtp_alone_never_exposes_reader(
     for path in ("/mail/", "/mail/1"):
         for headers in ({}, {"HX-Request": "true"}):
             assert (await client.get(path, headers=headers)).status_code == 404  # noqa: PLR2004
-    for path in ("/login", "/register", "/forgot-password"):
+    for path in (
+        "/",
+        "/login",
+        "/register",
+        "/forgot-password",
+        "/resend-verification",
+        "/verify-email?token=workflow-token-value",
+        "/reset-password?token=workflow-token-value",
+        "/accept-invite?token=workflow-token-value",
+        "/login?notice=registered",
+        "/login?notice=verification-sent",
+        "/login?notice=reset-sent",
+        "/login?notice=invite-accepted",
+    ):
         page = await client.get(path)
+        assert page.status_code == 200  # noqa: PLR2004
         assert 'href="/mail/"' not in page.text
-        assert 'aria-label="Development email capture"' not in page.text
+        for wording in (
+            "captured mail",
+            "captured messages",
+            "inbox is shared",
+            "emails are delivered externally",
+            "test identities",
+            "test email address",
+        ):
+            assert wording not in page.text.lower()
+
+
+@pytest.mark.parametrize(
+    ("settings_overrides", "reader_available"),
+    [
+        ({"mail": {"enabled": True, "provider": "smtp"}}, False),
+        ({"mail": {"enabled": True, "provider": "capture"}}, False),
+        (
+            {
+                "mail": {"enabled": True, "provider": "capture"},
+                "ui": {"mail_reader_enabled": True},
+            },
+            True,
+        ),
+    ],
+    indirect=["settings_overrides"],
+)
+async def test_management_mailbox_entries_follow_reader_availability(
+    client: httpx.AsyncClient,
+    verified_user_credentials: UserCredentials,
+    *,
+    reader_available: bool,
+) -> None:
+    """Keep the dashboard, account and invitation surfaces aligned with delivery."""
+    await login_browser(client, verified_user_credentials)
+    for path in (
+        "/management",
+        "/management/account?notice=profile-updated",
+        "/management/organization/users/new",
+        "/management/organization/users?notice=user-invited",
+        "/management/organization/users?notice=invitation-processed",
+    ):
+        page = await client.get(path)
+        assert page.status_code == 200  # noqa: PLR2004
+        assert ('href="/mail/"' in page.text) is reader_available
+        assert ("Open captured mail" in page.text) is (
+            reader_available and not path.endswith("/new")
+        )
+        for label in ("Primary", "Mobile primary"):
+            navigation = page.text.split(f'aria-label="{label}">', 1)[1].split(
+                "</nav>", 1
+            )[0]
+            assert ("Captured mail" in navigation) is reader_available
+        if not reader_available:
+            assert "captured mail" not in page.text.lower()
+            assert "shared test inbox" not in page.text.lower()
 
 
 @app_settings(
@@ -93,6 +162,8 @@ async def test_shared_reader_works_without_browser_sessions(
         response = await client.get("/mail/", headers=headers)
         assert response.status_code == 200  # noqa: PLR2004
         assert "No unexpired captured messages" in response.text
+        assert ("<summary>Menu</summary>" in response.text) is (not headers)
+        assert ('class="app-nav__link" href="/mail/"' in response.text) is (not headers)
     assert not client.cookies
 
 
@@ -107,26 +178,40 @@ async def test_shared_reader_works_without_browser_sessions(
         "/register",
         "/resend-verification",
         "/forgot-password",
-        "/verify-email",
-        "/reset-password",
-        "/accept-invite",
+        "/verify-email?token=workflow-token-value",
+        "/reset-password?token=workflow-token-value",
+        "/accept-invite?token=workflow-token-value",
+        "/login?notice=registered",
+        "/login?notice=verification-sent",
+        "/login?notice=reset-sent",
         "/auth-link-unavailable",
     ],
 )
-async def test_authentication_pages_show_compact_capture_link_outside_the_form(
+async def test_authentication_pages_share_header_and_capture_link(
     client: httpx.AsyncClient, path: str
 ) -> None:
-    """Identify the development mailbox outside authentication and error content."""
+    """Offer enabled Captured mail in both primary navigation presentations."""
     page = await client.get(path)
+    assert page.status_code == (400 if path == "/auth-link-unavailable" else 200)
     assert 'href="/mail/"' in page.text
-    assert page.text.count('aria-label="Development email capture"') == 1
-    assert page.text.index('aria-label="Development email capture"') < page.text.index(
+    assert page.text.count('class="app-nav__link" href="/mail/"') == 2  # noqa: PLR2004
+    assert page.text.index('class="app-nav__link" href="/mail/"') < page.text.index(
         '<main class="auth-shell"'
     )
-    assert ">DEV</span> Captured mail" in page.text
-    assert "No emails are delivered externally" not in page.text
+    assert ("no emails are delivered externally" in page.text.lower()) is (
+        path
+        in {
+            "/",
+            "/register",
+            "/resend-verification",
+            "/forgot-password",
+            "/login?notice=registered",
+            "/login?notice=verification-sent",
+            "/login?notice=reset-sent",
+        }
+    )
     assert "capture-banner" not in page.text
-    assert 'href="/mail/"' not in page.text.split('<main class="auth-shell"')[1]
+    assert 'class="app-header"' in page.text
 
 
 @app_settings(
@@ -143,10 +228,10 @@ async def test_anonymous_reader_navigation_and_workflow_actions(
     assert 'href="/forgot-password"' in page.text
     assert 'href="/management/account"' not in page.text
     assert "Sign out" not in page.text
-    assert 'aria-label="Development email capture" aria-current="page"' in page.text
-    assert page.text.count('aria-label="Development email capture"') == 1
+    assert 'class="app-nav__link" href="/mail/" aria-current="page"' in page.text
+    assert page.text.count('class="app-nav__link" href="/mail/"') == 2  # noqa: PLR2004
     fragment = await client.get("/mail/", headers={"HX-Request": "true"})
     assert 'href="/register"' in fragment.text
     assert 'href="/forgot-password"' in fragment.text
     assert "app-header" not in fragment.text
-    assert 'aria-label="Development email capture"' not in fragment.text
+    assert 'class="app-nav__link" href="/mail/"' not in fragment.text

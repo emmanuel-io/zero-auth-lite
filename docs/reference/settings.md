@@ -335,7 +335,7 @@ an old private key in that collection.
 | `ZA_IDENTITY_WORKFLOW__WORKFLOW_TOKENS__RESET_TOKEN_TTL_SECONDS` | `3600` | Password-reset token lifetime. |
 | `ZA_BOOTSTRAP__OPERATOR_EMAIL` | unset | Email for the first operator on an empty database. |
 | `ZA_BOOTSTRAP__OPERATOR_PASSWORD` | unset | Initial operator password. |
-| `ZA_BOOTSTRAP__ORGANIZATION_NAME` | `Zero Auth Lite` | Organization name created for the first operator. |
+| `ZA_BOOTSTRAP__ORGANIZATION_NAME` | `ZeroAuthLite` | Organization name created for the first operator. |
 | `ZA_BOOTSTRAP__FIRST_NAME` | `Bootstrap` | First name assigned to the first operator. |
 | `ZA_BOOTSTRAP__LAST_NAME` | `Operator` | Last name assigned to the first operator. |
 
@@ -390,7 +390,7 @@ the delivery intention; it never includes template rendering or SMTP network I/O
 | `ZA_MAIL__CAPTURE__MAX_MESSAGES` | `200` | Maximum retained captures, enforced on each insertion; positive count. |
 | `ZA_MAIL__CAPTURE__MAX_MESSAGE_BYTES` | `262144` | Maximum UTF-8 JSON bytes of the complete resolved message, including addresses, subject, and bodies; positive count. |
 | `ZA_MAIL__DEFAULT_FROM_EMAIL` | `zero-auth-lite@example.com` | Default envelope and message-header sender address. |
-| `ZA_MAIL__DEFAULT_FROM_NAME` | `Zero Auth Lite` | Display name paired with the default sender address. |
+| `ZA_MAIL__DEFAULT_FROM_NAME` | `ZeroAuthLite` | Display name paired with the default sender address. |
 | `ZA_MAIL__REPLY_TO_EMAIL` | unset | Default reply-to address when a message does not provide one. |
 | `ZA_MAIL__TEMPLATE_DIR` | packaged templates | Filesystem directory used instead of the packaged email template root. |
 | `ZA_MAIL__SMTP_HOST` | `localhost` | SMTP server hostname or address. |

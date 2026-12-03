@@ -1,11 +1,12 @@
 {% extends "management/base.html" %}
-{% block title %}Account · Zero Auth Lite{% endblock %}
+{% block title %}Account · ZeroAuthLite{% endblock %}
 {% block content %}
   <header class="page-header">
     <p class="eyebrow">Self-service</p>
+    <h1>Account</h1>
     <p class="muted">Update your personal profile.</p>
   </header>
-  <section class="panel">
+  <section class="panel form-panel">
     <h2>Profile</h2>
     <form class="form-stack" method="post" action="/management/account">
       <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
@@ -13,7 +14,8 @@
         <label for="email">Email</label>
         <input id="email" name="email" type="email" maxlength="{{ form_constraints.email_max }}" value="{{ profile.email }}" required>
         {% if profile.pending_email %}
-          <p class="hint">Pending verification: {{ profile.pending_email }}</p>
+          <p class="hint">Pending verification: {{ profile.pending_email }}. Follow the link sent to your new address.</p>
+          {% if show_mail_reader_ui %}<a href="/mail/">Open captured mail</a>{% endif %}
         {% endif %}
         <p class="field-hint">If you change your email, verify the new address before it replaces your current sign-in email.</p>
       </div>

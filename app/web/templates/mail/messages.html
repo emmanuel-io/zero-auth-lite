@@ -1,11 +1,12 @@
 <div id="mail-results" aria-live="polite">
+  <p class="field-hint mail-order">Newest first · Times shown in UTC · Refresh to check for new messages</p>
   {% if messages %}
     <ul class="mail-list" aria-label="Captured messages">
       {% for message in messages %}
         <li class="mail-summary">
           <a class="mail-summary__subject" href="/mail/{{ message.id }}">{{ message.subject }}</a>
           <div>
-            <span class="mail-summary__label">To</span>
+            <span class="mail-summary__label">Recipient</span>
             {% for recipient in message.recipients %}{{ recipient.name or '' }} &lt;{{ recipient.email }}&gt;{% if not loop.last %}<br>{% endif %}{% endfor %}
           </div>
           <div>
@@ -28,7 +29,7 @@
     </div>
   {% endif %}
   <nav class="pagination" aria-label="Mail pagination">
-    {% if before_id %}<a href="/mail/" hx-get="/mail/" hx-target="#mail-results" hx-swap="outerHTML" hx-push-url="true">Back to newest</a>{% else %}<span></span>{% endif %}
-    {% if older_url %}<a href="{{ older_url }}" hx-get="{{ older_url }}" hx-target="#mail-results" hx-swap="outerHTML" hx-push-url="true">Older messages</a>{% endif %}
+    {% if before_id %}<a href="/mail/" hx-get="/mail/" hx-target="#mail-results" hx-swap="outerHTML" hx-push-url="true" hx-indicator="#mail-loading">Back to newest</a>{% else %}<span></span>{% endif %}
+    {% if older_url %}<a href="{{ older_url }}" hx-get="{{ older_url }}" hx-target="#mail-results" hx-swap="outerHTML" hx-push-url="true" hx-indicator="#mail-loading">Older messages</a>{% endif %}
   </nav>
 </div>

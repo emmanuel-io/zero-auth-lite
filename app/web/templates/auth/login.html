@@ -1,13 +1,13 @@
 {% extends "base.html" %}
-{% block title %}Sign in · Zero Auth Lite{% endblock %}
+{% block title %}Sign in · ZeroAuthLite{% endblock %}
 {% block content %}
   <header class="auth-header">
     <p class="eyebrow">Welcome back</p>
     <h1 id="page-title">Sign in</h1>
-    <p class="muted">Use your Zero Auth Lite account to continue.</p>
+    <p class="muted">Use your ZeroAuthLite account to continue.</p>
   </header>
   {% if error %}<div class="alert" role="alert">{{ error }}</div>{% endif %}
-  {% if notice %}<div class="notice notice--inline" role="status">Your request was completed.</div>{% endif %}
+  {% include "auth/notice.html" %}
   <form class="form-stack" method="post" action="{{ url_for('submit_login') }}">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
     {% if transaction_id %}
@@ -30,9 +30,10 @@
     <button class="button--primary" type="submit">Sign in</button>
   </form>
   <nav class="auth-links" aria-label="Account help">
-    {% if registration_enabled %}
+    {% if register_url %}
       <a href="/register">Register</a>
     {% endif %}
-    <a href="/forgot-password">Forgot password?</a>
+    {% if recovery_url %}<a href="{{ recovery_url }}">Forgot password?</a>{% endif %}
+    {% if verification_request_url %}<a href="{{ verification_request_url }}">Resend verification email</a>{% endif %}
   </nav>
 {% endblock %}

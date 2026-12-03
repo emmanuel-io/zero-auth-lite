@@ -74,7 +74,7 @@ async def test_user_can_update_profile_from_account_page(
     assert 'src="/static/vendor/htmx-4.0.0-beta6.min.js"' in account.text
     assert "Update your personal profile." in account.text
     assert "verify the new address" in account.text
-    assert "<h1>Account</h1>" not in account.text
+    assert "<h1>Account</h1>" in account.text
     assert "Test Organization" in account.text
     assert "Admin User" in account.text
     assert 'class="app-identity"' in account.text

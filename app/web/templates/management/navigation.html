@@ -1,5 +1,5 @@
 {% if management_home_url %}<a class="app-nav__link" href="{{ management_home_url }}" {% if request.url.path == management_home_url %}aria-current="page"{% endif %}>Home</a>{% endif %}
-{% if is_authenticated | default(true) %}
+{% if is_authenticated %}
 <a class="app-nav__link" href="/management/account" {% if request.url.path.startswith('/management/account') %}aria-current="page"{% endif %}>Account</a>
 {% if show_organization_ui %}
   <a class="app-nav__link" href="/management/organization" {% if request.url.path.startswith('/management/organization') %}aria-current="page"{% endif %}>Organization</a>
@@ -8,7 +8,8 @@
   <a class="app-nav__link" href="/management/operator" {% if request.url.path.startswith('/management/operator') %}aria-current="page"{% endif %}>Operator</a>
 {% endif %}
 {% endif %}
-{% if is_authenticated | default(true) %}
+{% include "mail/link.html" %}
+{% if is_authenticated %}
 {% if current_user_name or current_organization_name %}
   <span class="app-identity">
     <span class="app-identity__name">{{ current_user_name }}</span>
@@ -19,6 +20,6 @@
 {% endif %}
 <a class="app-nav__link app-nav__link--signout" href="{{ logout_url }}">Sign out</a>
 {% else %}
-  {% if register_url %}<a class="app-nav__link" href="{{ register_url }}">Register</a>{% endif %}
+  {% if register_url %}<a class="app-nav__link" href="{{ register_url }}">Create account</a>{% endif %}
   {% if sign_in_url %}<a class="app-nav__link" href="{{ sign_in_url }}">Sign in</a>{% endif %}
 {% endif %}

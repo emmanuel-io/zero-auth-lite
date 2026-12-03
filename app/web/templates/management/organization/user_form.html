@@ -1,9 +1,9 @@
 {% extends "management/base.html" %}
-{% block title %}{{ heading }} · Zero Auth Lite{% endblock %}
+{% block title %}{{ heading }} · ZeroAuthLite{% endblock %}
 {% block content %}
   <header class="page-header"><p class="eyebrow">Organization users</p><h1>{{ heading }}</h1></header>
   <section class="panel form-panel form-panel--full">
-    <form class="form-stack" method="post" action="{{ action }}" hx-post="{{ action }}">
+    <form class="form-stack" method="post" action="{{ action }}" hx-status:4xx="target:#form-feedback, swap:innerHTML" hx-indicator="#management-loading" hx-post="{{ action }}">
       <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
       <div class="field">
         <label for="email">Email</label>

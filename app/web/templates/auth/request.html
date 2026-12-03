@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}{{ title }} · Zero Auth Lite{% endblock %}
+{% block title %}{{ title }} · ZeroAuthLite{% endblock %}
 {% block content %}
   <header class="auth-header">
     <p class="eyebrow">Account security</p>
@@ -15,4 +15,6 @@
     </div>
     <button class="button--primary" type="submit">{{ submit_label }}</button>
   </form>
+  {% if show_mail_reader_ui %}<p class="field-hint workflow-hint">After submitting, open <a href="/mail/">Captured mail</a> to find your link. This inbox is shared; no emails are delivered externally.</p>{% endif %}
+  {% if sign_in_url %}<a class="text-link" href="{{ sign_in_url }}">Back to sign in</a>{% endif %}
 {% endblock %}

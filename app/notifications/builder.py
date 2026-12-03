@@ -152,7 +152,7 @@ class AuthNotificationBuilder:
         if token is None:
             return None
         return TemplateEmail(
-            subject="Reset your Zero Auth Lite password",
+            subject="Reset your ZeroAuthLite password",
             to=[EmailAddress(email=email.email, name=self._display_name(user))],
             template_name="auth/reset_password.html",
             text_template_name="auth/reset_password.txt",
@@ -225,9 +225,9 @@ class AuthNotificationBuilder:
         if token is None:
             return None
         return TemplateEmail(
-            subject="Verify your new Zero Auth Lite email"
+            subject="Verify your new ZeroAuthLite email"
             if purpose == WorkflowTokenPurpose.EMAIL_CHANGE
-            else "Verify your Zero Auth Lite email",
+            else "Verify your ZeroAuthLite email",
             to=[EmailAddress(email=email.email, name=self._display_name(user))],
             template_name="auth/verify_email.html",
             text_template_name="auth/verify_email.txt",

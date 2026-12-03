@@ -1,0 +1,21 @@
+<header class="app-header">
+  <div class="app-header__inner">
+    <div class="app-brand">
+      <a class="brand brand--compact" href="{{ management_home_url or ('/mail/' if show_mail_reader_ui else sign_in_url) }}">
+        <span class="brand-mark" aria-hidden="true">0</span>
+        <span>ZeroAuthLite</span>
+      </a>
+    </div>
+    {% if management_home_url or is_authenticated or register_url or sign_in_url or show_mail_reader_ui %}
+    <nav class="app-nav app-nav--desktop" aria-label="Primary">
+      {% include "management/navigation.html" %}
+    </nav>
+    <details class="app-menu app-menu--mobile">
+      <summary>Menu</summary>
+      <nav class="app-nav app-nav--mobile" aria-label="Mobile primary">
+        {% include "management/navigation.html" %}
+      </nav>
+    </details>
+    {% endif %}
+  </div>
+</header>

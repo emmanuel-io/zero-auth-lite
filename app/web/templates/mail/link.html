@@ -1,3 +1,3 @@
 {% if show_mail_reader_ui %}
-  <a class="capture-link" href="/mail/" aria-label="Development email capture"{% if request.url.path.startswith('/mail/') %} aria-current="page"{% endif %}><span class="capture-link__badge">DEV</span> Captured mail</a>
+  <a class="app-nav__link" href="/mail/"{% if request.url.path.startswith('/mail/') %} aria-current="page"{% endif %}>Captured mail</a>
 {% endif %}

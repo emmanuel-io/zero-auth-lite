@@ -9,8 +9,8 @@ from fastapi.exceptions import RequestValidationError
 from starlette.exceptions import HTTPException
 
 from app.core.errors.base import AppError
-from app.web.mail.responses import render_mail_page
 from app.web.management.responses import is_htmx
+from app.web.rendering import render_page
 from app.web.routes import BrowserPageRoute
 
 
@@ -28,7 +28,7 @@ class MailPageRoute(BrowserPageRoute):
             try:
                 return await handler(request)
             except RequestValidationError as exc:
-                return render_mail_page(
+                return render_page(
                     request,
                     "mail/error.html",
                     status_code=422,
@@ -43,7 +43,7 @@ class MailPageRoute(BrowserPageRoute):
                     exc.status if isinstance(exc, AppError) else exc.status_code
                 )
                 message = exc.message if isinstance(exc, AppError) else exc.detail
-                response = render_mail_page(
+                response = render_page(
                     request,
                     "mail/error.html",
                     status_code=status_code,
@@ -60,7 +60,7 @@ class MailPageRoute(BrowserPageRoute):
                 logger.error(  # noqa: TRY400
                     "mail_reader_error exception_type=%s", type(exc).__name__
                 )
-                return render_mail_page(
+                return render_page(
                     request,
                     "mail/error.html",
                     status_code=500,

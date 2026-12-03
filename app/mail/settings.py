@@ -39,7 +39,7 @@ class MailSettings(BaseModel):
     provider: Literal["smtp", "capture"] = "smtp"
     capture: CaptureSettings = CaptureSettings()
     default_from_email: EmailValue = DEFAULT_MAIL_FROM_EMAIL
-    default_from_name: EmailHeaderValue | None = "Zero Auth Lite"
+    default_from_name: EmailHeaderValue | None = "ZeroAuthLite"
     reply_to_email: EmailValue | None = None
     template_dir: Path | None = None
     smtp_host: SMTPHost = "localhost"

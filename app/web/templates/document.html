@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="light dark">
+    <title>{% block title %}ZeroAuthLite{% endblock %}</title>
+    <link rel="stylesheet" href="/static/zero-auth-lite.css">
+    {% block scripts %}{% endblock %}
+  </head>
+  <body class="{% block body_class %}app-body{% endblock %}">
+    <a class="skip-link" href="#main-content">Skip to content</a>
+    {% include "header.html" %}
+    {% block main %}{% endblock %}
+    <footer class="app-footer">
+      <a href="https://zero-auth-lite.emmanuel-io.com/" rel="noreferrer">Documentation</a>
+      <a href="https://github.com/emmanuel-io/zero-auth-lite" rel="noreferrer">GitHub</a>
+    </footer>
+  </body>
+</html>

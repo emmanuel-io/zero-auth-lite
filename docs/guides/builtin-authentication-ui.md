@@ -164,7 +164,23 @@ The bundled htmx asset is loaded from the server itself. The browser Content
 Security Policy permits scripts and asynchronous connections only to the same
 origin through `script-src 'self'` and `connect-src 'self'`; no deployment host
 is embedded in the policy. Validation and application failures on these pages
-are rendered as HTML, including fragment responses for htmx requests.
+are rendered as HTML, including fragment responses for htmx requests. User
+filters submit explicitly and accept unselected optional controls. htmx form
+errors appear above the form so entered fields remain available for correction.
+Login and registration domain errors retain non-secret fields and clear the
+password. Native browser validation handles required fields before submission.
+
+## Product Identity
+
+The built-in homepage presents **ZeroAuthLite** as a **self-hosted identity
+provider** with the tagline “Authentication without the enterprise complexity.”
+Its current maturity is **early development**. Learning, prototyping, testing
+and debugging are current use cases, rather than a permanent product category.
+“Authentication Lab” refers to educational articles and runnable authentication
+experiments; “demo” refers to an actual demonstration deployment.
+Shared-inbox and local-delivery notices appear only when the captured-mail
+reader is enabled. With registration available, the homepage explains the
+create-account → verify-email → sign-in journey.
 
 ## Inspect Local Authentication Email
 
@@ -172,14 +188,19 @@ The optional `/mail/` reader lets anyone who can reach it inspect the entire
 SQLite capture mailbox and follow normal verification, recovery, email-change
 and invitation links. Enable `mail.provider="capture"`, keep mail enabled, and opt
 into `ui.mail_reader_enabled=true`. Capture alone never publishes the mailbox.
-When the reader is enabled, management and mail pages show a small
-**DEV · Captured mail** link beneath the brand name in the existing header. The
-header stays visible while scrolling. Authentication pages use a compact link
-in the upper-left corner, outside the form. The mailbox is kept out of the
-account navigation and dashboard cards. Mail pages explain that messages are
-shared, no emails are delivered externally, and only test identities should be
-used. Mail pages retain the shared navigation for signed-in users and offer
-sign-in and registration links to anonymous visitors.
+All built-in pages share a header with navigation based on the current session,
+roles, and enabled features. When the reader is enabled, **Captured mail** is
+a primary navigation item on desktop and in the mobile menu. The home dashboard
+also links to the inbox. Registration and
+recovery confirmations offer a direct **Open captured mail** action; profile
+updates and invitations provide contextual inbox links. With SMTP delivery,
+users follow the messages in their external inbox instead.
+
+Mail pages explain that captured messages are shared, no emails are delivered
+externally, and real personal information and reusable credentials should not
+be used. The inbox lists newest messages first, labels timestamps as UTC, and
+refreshes only when requested. Message pages highlight validated workflow links
+and retain escaped plain text and optional HTML source.
 
 Register a disposable account, choose **Captured mail**, follow its
 verification link, submit the confirmation form and log in. No existing session

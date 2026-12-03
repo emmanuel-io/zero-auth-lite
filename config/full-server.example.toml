@@ -40,7 +40,7 @@ trusted_hosts = ["auth.zero-auth-lite.localhost", "api.zero-auth-lite.localhost"
 [bootstrap]
 # operator_email = "operator@example.com"
 # operator_password = "Change-me-1!"
-# organization_name = "Zero Auth Lite"
+# organization_name = "ZeroAuthLite"
 # first_name = "Bootstrap"
 # last_name = "Operator"
 
@@ -121,7 +121,7 @@ derivation_secret = "replace-with-at-least-32-random-characters"
 # provider = "smtp" # Select "capture" for local SQLite delivery without SMTP.
 # enabled = true
 # default_from_email = "zero-auth-lite@example.com"
-# default_from_name = "Zero Auth Lite"
+# default_from_name = "ZeroAuthLite"
 # reply_to_email = "reply@example.com"
 # template_dir = "/absolute/path/to/templates"
 smtp_host = "mailpit"
