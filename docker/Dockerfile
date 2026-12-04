@@ -1,4 +1,4 @@
-FROM python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016
+FROM python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016 AS base
 
 ENV PATH="/opt/venv/bin:$PATH"
 ENV PYTHONDONTWRITEBYTECODE=1
@@ -27,5 +27,15 @@ COPY alembic.ini ./
 USER 10001:10001
 
 EXPOSE 8000
+
+FROM base AS standalone
+
+ENV ZA_DB_PATH=/data/zero-auth-lite.db
+ENV ZA_RUNTIME_DIR=/run/zero-auth-lite
+
+CMD ["python", "-m", "app.standalone"]
+
+# Keep the web server as the default target for Compose and ordinary builds.
+FROM base AS server
 
 CMD ["uvicorn", "app.main:create_app", "--factory", "--host", "0.0.0.0", "--port", "8000", "--no-access-log", "--no-proxy-headers"]

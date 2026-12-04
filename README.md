@@ -85,8 +85,8 @@ state. For direct Python execution, see [installation](docs/getting-started/inst
 and [development setup](docs/development/setup.md).
 
 For a single container with the web server, combined worker, automatic migrations,
-and SQLite persistence, use the explicit `python -m app.standalone` command from
-the same image. It requires an existing valid configuration; see
+and SQLite persistence, build the image with `--target standalone`.
+It requires an existing valid configuration; see
 [standalone Docker runtime](docs/operations/deployment.md#standalone-docker-runtime).
 Capture mail and the shared anonymous reader can run without SMTP or Mailpit.
 

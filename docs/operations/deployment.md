@@ -107,9 +107,10 @@ plain-HTTP localhost process. It is deliberately unsuitable for deployment.
 
 ## Standalone Docker Runtime
 
-The existing image can run the complete application in one container for
-learning, prototyping, integration tests, and disposable demonstrations. It
-contains SQLite, one Uvicorn process, and one combined asynchronous worker.
+The `standalone` Docker build target runs the complete application in one
+container for learning, prototyping, integration tests, and disposable
+demonstrations. It contains SQLite, one Uvicorn process, and one combined
+asynchronous worker.
 Capture delivery stores email in SQLite; the optional embedded `/mail/` reader
 shares all captures anonymously with anyone who can reach it. No additional
 infrastructure service or frontend build is required.
@@ -123,16 +124,14 @@ not generate configuration, secrets, signing keys, or credentials.
 Build and run from the repository root:
 
 ```bash
-docker build -f docker/Dockerfile -t zero-auth-lite:local .
+docker build -f docker/Dockerfile --target standalone -t zero-auth-lite:standalone .
 docker run -d --name zero-auth-lite \
   -p 127.0.0.1:8000:8000 \
   --mount type=bind,src="$(pwd)/zero-auth-lite.toml",dst=/workspace/zero-auth-lite.toml,readonly \
   --mount type=volume,src=zero-auth-lite-data,dst=/data \
-  -e ZA_DB_PATH=/data/zero-auth-lite.db \
-  -e ZA_RUNTIME_DIR=/run/zero-auth-lite \
   -e ZA_MAIL__PROVIDER=capture \
   -e ZA_UI__MAIL_READER_ENABLED=true \
-  zero-auth-lite:local python -m app.standalone
+  zero-auth-lite:standalone
 ```
 
 Register a disposable account at `http://localhost:8000/register`, then use
@@ -156,13 +155,14 @@ select a different mounted path, and the existing environment-only configuration
 is supported. Keep the mounted configuration and signing material stable while
 the container runs; restart to apply changes to both application processes.
 
-Set `db_path` to `/data/zero-auth-lite.db` and `runtime_dir` to
-`/run/zero-auth-lite` in TOML, or pass the explicit environment overrides shown
-above. The image creates both directories without overriding TOML storage
-choices. Every process receives the same settings inputs and resolved paths. SQLite
-needs local persistent storage with POSIX locking. New named volumes inherit
-UID/GID `10001` ownership from the image. Existing volumes and bind mounts must
-already be writable by that identity; startup does not change ownership.
+The standalone image sets `ZA_DB_PATH=/data/zero-auth-lite.db` and
+`ZA_RUNTIME_DIR=/run/zero-auth-lite`. These environment defaults take precedence
+over TOML storage paths; override them with `docker run -e` to use different
+writable locations. Every process receives the same settings inputs and
+resolved paths. SQLite needs local persistent storage with POSIX locking. New
+named volumes inherit UID/GID `10001` ownership from the image. Existing volumes
+and bind mounts must already be writable by that identity; startup does not
+change ownership.
 The runtime directory is ephemeral and does not need its own persistent volume.
 
 The standalone HTTP listener binds `0.0.0.0:8000` by default. `PORT` selects a
@@ -211,11 +211,13 @@ heartbeat. Child-exit supervision and a real email workflow verify worker
 operation. With a read-only container root, provide writable `/data`, a
 `/run/zero-auth-lite` tmpfs owned by UID/GID `10001`, and a writable `/tmp`.
 
-The image's default command remains web-only. Command overrides still support
-`python -m app.workers`, the three independent worker modules, and
-`alembic upgrade head`. There is no global entrypoint or automatic standalone
-startup for other commands; the existing Compose services keep their separate
-process roles.
+The standalone image defaults to `python -m app.standalone`. Both build targets
+share dependency installation and application files. Building without `--target`
+selects the `server` target, whose default command runs only the web server;
+Compose uses this target for its separate process roles. Command overrides on
+either image support `python -m app.workers`, the three independent worker
+modules, and `alembic upgrade head`. There is no global entrypoint, so overriding
+the command also skips standalone startup and its automatic migrations.
 
 ## Docker Compose
 
