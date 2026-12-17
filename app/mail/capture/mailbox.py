@@ -1,4 +1,4 @@
-"""Bounded mailbox queries for a future reader; no HTTP or authorization surface."""
+"""Bounded mailbox queries for locally captured messages."""
 
 from datetime import datetime, UTC
 

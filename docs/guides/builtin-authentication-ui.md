@@ -174,10 +174,8 @@ password. Native browser validation handles required fields before submission.
 
 The built-in homepage presents **ZeroAuthLite** as a **self-hosted identity
 provider** with the tagline “Authentication without the enterprise complexity.”
-Its current maturity is **early development**. Learning, prototyping, testing
-and debugging are current use cases, rather than a permanent product category.
-“Authentication Lab” refers to educational articles and runnable authentication
-experiments; “demo” refers to an actual demonstration deployment.
+Its current maturity is **early development**. It supports learning, prototyping,
+testing and debugging.
 Shared-inbox and local-delivery notices appear only when the captured-mail
 reader is enabled. With registration available, the homepage explains the
 create-account → verify-email → sign-in journey.
@@ -204,9 +202,9 @@ and retain escaped plain text and optional HTML source.
 
 Register a disposable account, choose **Captured mail**, follow its
 verification link, submit the confirmation form and log in. No existing session
-or operator account is needed. Forgot-password requests and invitation acceptance
-work in the same way; sending an invitation still requires an authorized
-organization administrator.
+or operator account is needed. Password recovery and invitation acceptance
+work in the same way for ordinary accounts. Sending an organization invitation
+requires an authorized administrator. Operator recovery and invitations use SMTP.
 Use this reader only for development, prototyping, testing and debugging with
 nonconfidential identities. See the [outbox runbook](../operations/outbox-worker.md#inspect-captured-mail-in-a-browser)
 for retention and the complete workflow.

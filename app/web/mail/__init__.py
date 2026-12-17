@@ -1,1 +1,1 @@
-"""Private browser inspection of captured application mail."""
+"""Shared browser inspection of captured application mail."""

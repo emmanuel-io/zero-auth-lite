@@ -108,8 +108,10 @@ plain-HTTP localhost process. It is deliberately unsuitable for deployment.
 ## Standalone Docker Runtime
 
 The `standalone` Docker target runs the identity provider with SQLite, one Uvicorn
-process, and one combined worker. Build the image locally from the repository
-root, then run it from any directory with Docker:
+process, and one combined worker. Published images support Linux AMD64 and ARM64.
+See the [GHCR quickstart](https://github.com/emmanuel-io/zero-auth-lite#standalone-docker-quickstart).
+To work from source, build the image from the repository root. You can run the
+resulting image from any directory.
 
 ```bash
 docker build -f docker/Dockerfile --target standalone -t zero-auth-lite:standalone .
@@ -135,9 +137,9 @@ docker exec zero-auth-lite sed -n '/^operator_\(email\|password\) = /p' \
 ```
 
 Sign in at `http://localhost:8000/login` to reach the operator console. The
-password is stored in the private TOML and printed only by the explicit Docker
-command. The worker skips operator password reset messages while the shared
-reader is enabled. To try the ordinary registration flow, register a separate
+password is stored in the private TOML and retrieved through Docker. Operator
+invitations and password recovery require a private delivery channel such as
+SMTP. To try the ordinary registration flow, register a separate
 account at `http://localhost:8000/register`, open **Captured mail**, follow the
 verification link, submit the form, and sign in with that account.
 
@@ -182,11 +184,13 @@ issuer, workflow links, and CSRF origins still describe the external URL.
 The generated profile uses `http://localhost:8000` as that URL even if you
 change the internal listener port. Use explicit settings for a different URL.
 
-HTTPS terminates at an explicitly configured external proxy. Existing
-deployment validation, secure cookies, signing requirements, and
+For deployments, supply a read-only TOML through `ZA_CONFIG_FILE` or use the
+existing environment settings and select `deployment`. Configure the public
+issuer, trusted hosts and origins, deployment secrets, and HTTPS termination
+at your external proxy. Secure cookies, signing requirements, and
 `ZA_APP__TRUSTED_PROXY_IPS` apply. Uvicorn's proxy rewriting stays disabled so
-the application can evaluate the actual TCP peer. Keep the local HTTP profile
-on loopback; configure deployment security before exposing another origin.
+the application can evaluate the actual TCP peer. Keep the generated HTTP profile
+on loopback.
 
 On startup, the coordinator selects and validates settings, probes writable
 storage and runtime directories, and runs `alembic upgrade head` before either
@@ -218,8 +222,8 @@ docker start zero-auth-lite
 ```
 
 The `/data` volume retains users, sessions, tokens, captured mail, and generated
-configuration across restarts and container replacement. `/health/live` and `/health/ready` retain
-their existing HTTP and migrated-database meanings; neither is a worker
+configuration across restarts and container replacement. `/health/live` and
+`/health/ready` retain their existing HTTP and migrated-database meanings; neither is a worker
 heartbeat. Child-exit supervision and a real email workflow verify worker
 operation. With a read-only container root, provide writable `/data`, a
 `/run/zero-auth-lite` tmpfs owned by UID/GID `10001`, and a writable `/tmp`.

@@ -77,6 +77,11 @@ This stack is for local development, not a production deployment template.
 Install Git, Docker with Compose, and OpenSSL for secret generation. Run the
 commands from the repository root in a POSIX shell (WSL on Windows).
 
+```bash
+git clone https://github.com/emmanuel-io/zero-auth-lite.git
+cd zero-auth-lite
+```
+
 For a first Compose run, copy the HTTPS profile:
 
 ```bash

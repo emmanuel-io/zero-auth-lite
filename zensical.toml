@@ -51,6 +51,7 @@ nav = [
     ] },
     { "Development" = [
         { "Development setup" = "development/setup.md" },
+        { "Standalone image releases" = "development/releasing.md" },
         { "Repository structure" = "development/repository-structure.md" },
         { "Server composition" = "development/composition.md" },
         { "Persistence contracts" = "development/persistence-contracts.md" },
