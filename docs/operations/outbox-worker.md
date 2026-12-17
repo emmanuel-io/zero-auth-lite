@@ -139,10 +139,10 @@ The equivalent environment settings are `ZA_MAIL__ENABLED=true`,
 requires enabled capture delivery. SMTP and disabled-mail
 configurations cannot enable it. Capture alone leaves the reader unmounted.
 
-Open `/mail/` directly or choose **DEV · Captured mail** beneath the brand name
-in the management header. Authentication pages place the same compact link in
-the upper-left corner. No login, verified account, operator role or browser
-session is required.
+Open `/mail/` directly or choose **Captured mail** in the header. The reader
+is available before signing in. The worker skips operator password reset
+messages while this shared reader is enabled so the inbox cannot provide an
+operator sign-in credential.
 The entire mailbox is shared with anyone who can reach the reader, including
 inbox, message details and HTMX fragments. It is intended for development,
 prototyping, testing and debugging with disposable identities, and is unsuitable

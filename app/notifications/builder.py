@@ -25,6 +25,7 @@ from app.notifications.events import (
     NOTIFICATION_EVENT_CLASSES,
     PasswordResetRequested,
 )
+from app.security.roles import Role
 from app.settings.ui import UIURLs
 from app.workflow_tokens.enums import WorkflowTokenPurpose
 from app.workflow_tokens.service import WorkflowTokenService
@@ -48,11 +49,13 @@ class AuthNotificationBuilder:
         db_session: AsyncSession,
         workflow_token_service: WorkflowTokenService,
         workflow_urls: UIURLs,
+        shared_mail_reader: bool = False,
     ) -> None:
         """Initialize the notification message builder."""
         self.db_session = db_session
         self.workflow_token_service = workflow_token_service
         self.workflow_urls = workflow_urls
+        self.shared_mail_reader = shared_mail_reader
         self._event_builders: dict[type[NotificationEvent], NotificationBuilder] = {
             PasswordResetRequested: cast(
                 "NotificationBuilder",
@@ -137,12 +140,16 @@ class AuthNotificationBuilder:
         if target is None:
             return None
         identity, email = target
-        if not identity.user.is_active or (
-            identity.user.sessions_invalid_before is not None
-            and event.occurred_at <= identity.user.sessions_invalid_before
+        user = identity.user
+        if (
+            not user.is_active
+            or (Role.OPERATOR in user.roles and self.shared_mail_reader)
+            or (
+                user.sessions_invalid_before is not None
+                and event.occurred_at <= user.sessions_invalid_before
+            )
         ):
             return None
-        user = identity.user
         token = await self.workflow_token_service.issue_token_for_event(
             event_id=event.event_id,
             event_occurred_at=event.occurred_at,

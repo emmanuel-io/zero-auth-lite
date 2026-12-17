@@ -66,6 +66,7 @@ def _notification_builder(
         db_session=session,
         workflow_token_service=token_service,
         workflow_urls=settings.ui.urls,
+        shared_mail_reader=settings.ui.mail_reader_enabled,
     )
 
 

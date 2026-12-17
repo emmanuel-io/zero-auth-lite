@@ -8,8 +8,9 @@ description: >-
 ZeroAuthLite is a lightweight, self-hosted identity provider built with FastAPI
 and SQLite. The runnable server lives under `app/`.
 
-Use [Docker Compose](#local-compose-stack) for the complete local HTTPS stack,
-or run Python and the workers directly for development.
+Use the [standalone Docker quickstart](../operations/deployment.md#standalone-docker-runtime)
+for one container on localhost, [Docker Compose](#local-compose-stack) for the
+local HTTPS stack, or run Python and the workers directly.
 
 ## Run The Server
 

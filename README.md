@@ -86,9 +86,9 @@ and [development setup](docs/development/setup.md).
 
 For a single container with the web server, combined worker, automatic migrations,
 and SQLite persistence, build the image with `--target standalone`.
-It requires an existing valid configuration; see
-[standalone Docker runtime](docs/operations/deployment.md#standalone-docker-runtime).
-Capture mail and the shared anonymous reader can run without SMTP or Mailpit.
+The [standalone Docker quickstart](docs/operations/deployment.md#standalone-docker-runtime)
+uses a named volume to initialize local settings, signing keys and the first
+operator. It delivers email to the built-in reader on localhost.
 
 ## Architecture
 

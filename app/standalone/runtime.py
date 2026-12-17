@@ -12,7 +12,8 @@ from tempfile import TemporaryFile
 from typing import TYPE_CHECKING
 
 from app.core.logs.config import configure_logging
-from app.settings.root import load_settings
+from app.settings.root import CONFIG_FILE_ENVIRONMENT_VARIABLE
+from app.standalone.configuration import InitializationError, load_standalone_settings
 from app.standalone.supervision import Supervisor
 
 
@@ -64,7 +65,7 @@ def _prepare_directories(settings: Settings) -> None:
 
 def _run(supervisor: Supervisor, *, port: int) -> int:
     """Validate before migration, then reuse the existing application commands."""
-    settings = load_settings()
+    settings, generated_path = load_standalone_settings()
     configure_logging(settings.app.log_level)
     _prepare_directories(settings)
     worker_budget = math.ceil(settings.notification_outbox.shutdown_timeout_seconds)
@@ -72,6 +73,8 @@ def _run(supervisor: Supervisor, *, port: int) -> int:
     # All children inherit the same config selection/environment and working
     # directory. Resolve storage once so migrations and both processes agree.
     env = os.environ.copy()
+    if generated_path is not None:
+        env[CONFIG_FILE_ENVIRONMENT_VARIABLE] = str(generated_path)
     env["ZA_DB_PATH"] = str(settings.db_path.resolve())
     env["ZA_RUNTIME_DIR"] = str(settings.runtime_dir.resolve())
     supervisor.start(
@@ -122,6 +125,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     result = 1
     try:
         result = _run(supervisor, port=args.port)
+    except InitializationError as exc:
+        sys.stderr.write(f"Standalone startup failed. {exc}\n")
     except Exception as exc:  # noqa: BLE001
         # Validation errors can contain secret input values. Do not dump them.
         sys.stderr.write(f"Standalone startup failed ({type(exc).__name__}).\n")

@@ -8,6 +8,7 @@ from urllib.parse import parse_qs, urlsplit
 import httpx
 import pytest
 from app.db.models.workflow_token import UserWorkflowTokenDB
+from app.notifications.dispatcher import dispatch_pending_once
 from app.notifications.worker import run_outbox_process
 from fastapi import FastAPI
 from sqlalchemy import select
@@ -94,6 +95,28 @@ async def test_invitation_can_be_read_and_accepted_without_a_session(
         )
         assert response.status_code == 201  # noqa: PLR2004
     await _read_and_confirm_workflow(app, client, browser_client_factory, "invitation")
+
+
+async def test_shared_reader_does_not_receive_operator_recovery_credentials(
+    app: FastAPI,
+    client: httpx.AsyncClient,
+    verified_user_credentials: UserCredentials,
+) -> None:
+    """Keep operator recovery tokens out of the anonymous mailbox."""
+    response = await client.post(
+        "/api/v1/auth/password/forgot",
+        json={"email": verified_user_credentials.email},
+    )
+    assert response.status_code == 204  # noqa: PLR2004
+    assert (
+        await dispatch_pending_once(app.state.core_session_factory, app.state.settings)
+        == 1
+    )
+    inbox = await client.get("/mail/")
+    assert inbox.status_code == 200  # noqa: PLR2004
+    assert "No unexpired captured messages" in inbox.text
+    async with app.state.core_session_factory() as session:
+        assert await session.scalar(select(UserWorkflowTokenDB)) is None
 
 
 async def _read_and_confirm_workflow(
