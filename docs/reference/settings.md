@@ -408,6 +408,7 @@ Capture is a shared development mailbox containing plaintext bearer workflow
 links; restrict access to the database. Capture selection alone leaves the reader unmounted. Set
 `ZA_UI__MAIL_READER_ENABLED=true` to make the entire `/mail/` mailbox anonymously
 accessible to anyone who can reach the reader. Browser sessions are not required.
+Capture skips operator invitation and password reset messages.
 Use only disposable development identities; no emails are delivered externally. See the [outbox runbook](../operations/outbox-worker.md#inspect-captured-mail-in-a-browser).
 
 For SMTP, choose the TLS mode expected by the server. With

@@ -49,13 +49,13 @@ class AuthNotificationBuilder:
         db_session: AsyncSession,
         workflow_token_service: WorkflowTokenService,
         workflow_urls: UIURLs,
-        shared_mail_reader: bool = False,
+        capture_delivery: bool = False,
     ) -> None:
         """Initialize the notification message builder."""
         self.db_session = db_session
         self.workflow_token_service = workflow_token_service
         self.workflow_urls = workflow_urls
-        self.shared_mail_reader = shared_mail_reader
+        self.capture_delivery = capture_delivery
         self._event_builders: dict[type[NotificationEvent], NotificationBuilder] = {
             PasswordResetRequested: cast(
                 "NotificationBuilder",
@@ -143,7 +143,7 @@ class AuthNotificationBuilder:
         user = identity.user
         if (
             not user.is_active
-            or (Role.OPERATOR in user.roles and self.shared_mail_reader)
+            or (self.capture_delivery and Role.OPERATOR in user.roles)
             or (
                 user.sessions_invalid_before is not None
                 and event.occurred_at <= user.sessions_invalid_before
@@ -254,17 +254,18 @@ class AuthNotificationBuilder:
         if target is None:
             return None
         identity, email = target
+        user, organization = identity.user, identity.organization
         if (
-            not identity.user.is_active
-            or not identity.user.invitation_pending
+            not user.is_active
+            or not user.invitation_pending
+            or (self.capture_delivery and Role.OPERATOR in user.roles)
             or email.verified_at is not None
             or (
-                identity.user.sessions_invalid_before is not None
-                and event.occurred_at <= identity.user.sessions_invalid_before
+                user.sessions_invalid_before is not None
+                and event.occurred_at <= user.sessions_invalid_before
             )
         ):
             return None
-        user, organization = identity.user, identity.organization
         token = await self.workflow_token_service.issue_token_for_event(
             event_id=event.event_id,
             event_occurred_at=event.occurred_at,

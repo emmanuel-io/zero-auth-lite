@@ -181,6 +181,9 @@ class UserLifecycleService:
             effects=effects,
         )
         deactivates_user = target.is_active and effects.user_changes.is_active is False
+        grants_operator = (
+            not target.is_operator and effects.user_changes.is_operator is True
+        )
         row = target
         if user_changes:
             row = (
@@ -215,6 +218,8 @@ class UserLifecycleService:
                 self.db_session,
                 user_id=row.id,
             )
+        elif grants_operator:
+            await invalidate_active_credential_tokens(self.db_session, user_id=row.id)
         await self.db_session.flush()
         await self.db_session.refresh(row)
         if effects.send_email_change:

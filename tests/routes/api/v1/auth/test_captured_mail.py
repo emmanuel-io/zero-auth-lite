@@ -77,6 +77,71 @@ async def _dispatch(app: FastAPI) -> int:
     )
 
 
+async def test_capture_does_not_store_operator_password_setting_mail(
+    app: FastAPI,
+    client: httpx.AsyncClient,
+    verified_user_credentials: UserCredentials,
+) -> None:
+    """Keep operator reset and invitation credentials out of retained captures."""
+    reset = await client.post(
+        "/api/v1/auth/password/forgot",
+        json={"email": verified_user_credentials.email},
+    )
+    assert reset.status_code == 204  # noqa: PLR2004
+
+    headers = await login_headers(client, verified_user_credentials)
+    operators = await client.get(
+        "/api/v1/server/users", params={"q": verified_user_credentials.email}
+    )
+    assert operators.status_code == 200  # noqa: PLR2004
+    invitation = await client.post(
+        "/api/v1/server/users",
+        json={
+            "organization_id": operators.json()["items"][0]["organization_id"],
+            "email": "new-operator@example.com",
+            "is_operator": True,
+        },
+        headers=headers,
+    )
+    assert invitation.status_code == 201  # noqa: PLR2004
+    assert await _dispatch(app) == 2  # noqa: PLR2004
+    assert await _messages(app) == []
+    async with app.state.core_session_factory() as session:
+        assert await session.scalar(select(UserWorkflowTokenDB)) is None
+
+
+async def test_operator_promotion_invalidates_existing_credential_mail(
+    app: FastAPI,
+    client: httpx.AsyncClient,
+    verified_user_credentials: UserCredentials,
+) -> None:
+    """Expire outstanding password-setting links at the operator role boundary."""
+    headers = await login_headers(client, verified_user_credentials)
+    invitation = await client.post(
+        "/api/v1/organization/users",
+        json={"email": "pending-member@example.com"},
+        headers=headers,
+    )
+    assert invitation.status_code == 201  # noqa: PLR2004
+    assert await _dispatch(app) == 1
+    assert len(await _messages(app)) == 1
+    async with app.state.core_session_factory() as session:
+        token = await session.scalar(select(UserWorkflowTokenDB))
+        assert token is not None
+        assert token.used_at is None
+
+    promotion = await client.patch(
+        f"/api/v1/server/users/{invitation.json()['id']}",
+        json={"is_operator": True},
+        headers=headers,
+    )
+    assert promotion.status_code == 200  # noqa: PLR2004
+    async with app.state.core_session_factory() as session:
+        invalidated_token = await session.scalar(select(UserWorkflowTokenDB))
+        assert invalidated_token is not None
+        assert invalidated_token.used_at is not None
+
+
 async def test_registration_password_recovery_and_email_change(
     app: FastAPI,
     client: httpx.AsyncClient,

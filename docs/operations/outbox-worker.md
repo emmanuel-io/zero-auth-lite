@@ -140,9 +140,10 @@ requires enabled capture delivery. SMTP and disabled-mail
 configurations cannot enable it. Capture alone leaves the reader unmounted.
 
 Open `/mail/` directly or choose **Captured mail** in the header. The reader
-is available before signing in. The worker skips operator password reset
-messages while this shared reader is enabled so the inbox cannot provide an
-operator sign-in credential.
+is available before signing in. SQLite capture skips operator invitations and
+password resets, including when the reader is disabled. Promoting a user to
+operator invalidates their outstanding invitation and password reset links.
+Use SMTP for operator invitations and password recovery.
 The entire mailbox is shared with anyone who can reach the reader, including
 inbox, message details and HTMX fragments. It is intended for development,
 prototyping, testing and debugging with disposable identities, and is unsuitable
