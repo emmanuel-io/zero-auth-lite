@@ -34,3 +34,5 @@ jobs:
       - run: uv run ruff format --check app tests scripts
       - run: ./scripts/check.sh mypy
       - run: ./scripts/check.sh test
+        env:
+          PYTEST_ADDOPTS: "-n 4"
