@@ -2,7 +2,7 @@ Verify your email
 
 Hello {{ name | default("there") }},
 
-Use this link to verify your Zero Auth Lite email address:
+Use this link to verify your ZeroAuthLite email address:
 {{ verify_url }}
 
 If you did not request this, you can ignore this message.

@@ -420,7 +420,7 @@ async def test_dispatch_failure_records_error_and_backoff(
     event_id = await _seed_verification_event(app)
     monkeypatch.setattr(
         "app.notifications.dispatcher.build_mail_service",
-        lambda _settings: _FailingMailService(),
+        lambda _settings, **_kwargs: _FailingMailService(),
     )
 
     processed = await dispatch_pending_once(

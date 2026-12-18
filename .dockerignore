@@ -1,7 +1,7 @@
 # -------------------------------
 # Python & Virtualenv
 # -------------------------------
-__pycache__/
+**/__pycache__/
 *.py[cod]
 *.pyo
 *.pyd
@@ -27,6 +27,7 @@ Thumbs.db
 .env
 .env.*
 zero-auth-lite.toml
+**/.zero-auth-lite/
 *.log
 *.tmp
 

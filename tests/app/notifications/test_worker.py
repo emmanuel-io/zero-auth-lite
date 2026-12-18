@@ -50,7 +50,8 @@ async def test_outbox_process_bounds_shutdown(
     mail_service = object()
     mail_service_builds: list[object] = []
 
-    def fake_build_mail_service(settings: object) -> object:
+    def fake_build_mail_service(settings: object, **kwargs: object) -> object:
+        assert kwargs["session_factory"] is session_factory
         mail_service_builds.append(settings)
         return mail_service
 

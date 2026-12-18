@@ -164,4 +164,47 @@ The bundled htmx asset is loaded from the server itself. The browser Content
 Security Policy permits scripts and asynchronous connections only to the same
 origin through `script-src 'self'` and `connect-src 'self'`; no deployment host
 is embedded in the policy. Validation and application failures on these pages
-are rendered as HTML, including fragment responses for htmx requests.
+are rendered as HTML, including fragment responses for htmx requests. User
+filters submit explicitly and accept unselected optional controls. htmx form
+errors appear above the form so entered fields remain available for correction.
+Login and registration domain errors retain non-secret fields and clear the
+password. Native browser validation handles required fields before submission.
+
+## Product Identity
+
+The built-in homepage presents **ZeroAuthLite** as a **self-hosted identity
+provider** with the tagline “Authentication without the enterprise complexity.”
+Its current maturity is **early development**. It supports learning, prototyping,
+testing and debugging.
+Shared-inbox and local-delivery notices appear only when the captured-mail
+reader is enabled. With registration available, the homepage explains the
+create-account → verify-email → sign-in journey.
+
+## Inspect Local Authentication Email
+
+The optional `/mail/` reader lets anyone who can reach it inspect the entire
+SQLite capture mailbox and follow normal verification, recovery, email-change
+and invitation links. Enable `mail.provider="capture"`, keep mail enabled, and opt
+into `ui.mail_reader_enabled=true`. Capture alone never publishes the mailbox.
+All built-in pages share a header with navigation based on the current session,
+roles, and enabled features. When the reader is enabled, **Captured mail** is
+a primary navigation item on desktop and in the mobile menu. The home dashboard
+also links to the inbox. Registration and
+recovery confirmations offer a direct **Open captured mail** action; profile
+updates and invitations provide contextual inbox links. With SMTP delivery,
+users follow the messages in their external inbox instead.
+
+Mail pages explain that captured messages are shared, no emails are delivered
+externally, and real personal information and reusable credentials should not
+be used. The inbox lists newest messages first, labels timestamps as UTC, and
+refreshes only when requested. Message pages highlight validated workflow links
+and retain escaped plain text and optional HTML source.
+
+Register a disposable account, choose **Captured mail**, follow its
+verification link, submit the confirmation form and log in. No existing session
+or operator account is needed. Password recovery and invitation acceptance
+work in the same way for ordinary accounts. Sending an organization invitation
+requires an authorized administrator. Operator recovery and invitations use SMTP.
+Use this reader only for development, prototyping, testing and debugging with
+nonconfidential identities. See the [outbox runbook](../operations/outbox-worker.md#inspect-captured-mail-in-a-browser)
+for retention and the complete workflow.

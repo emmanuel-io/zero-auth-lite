@@ -22,3 +22,10 @@ class MailTemplateError(MailError):
 
     code = "MAIL_TEMPLATE_ERROR"
     message = "Mail template could not be rendered."
+
+
+class CapturedMessageTooLargeError(MailError):
+    """Rendered message exceeds the configured local capture limit."""
+
+    code = "CAPTURED_MESSAGE_TOO_LARGE"
+    message = "Rendered mail exceeds the capture message-size limit."

@@ -2,6 +2,9 @@
 
 from typing import Protocol
 
+from sqlalchemy.ext.asyncio import async_sessionmaker, AsyncSession
+
+from app.mail.capture.provider import CaptureMailProvider
 from app.mail.renderer import EmailTemplateRenderer
 from app.mail.schemas import EmailMessage, TemplateEmail
 from app.mail.settings import MailSettings
@@ -18,7 +21,7 @@ class MailProvider(Protocol):
 class MailService:
     """Render and deliver mail after the outbox transaction commits.
 
-    Zero Auth Lite ships :class:`SMTPMailProvider` as its canonical implementation.
+    The configured provider delivers through SMTP or captures locally in SQLite.
     An embedding application can provide another transport by implementing the
     small :class:`MailProvider` contract; provider-specific integrations remain
     outside the canonical server.
@@ -63,15 +66,37 @@ class MailService:
         )
 
 
-def build_mail_provider(settings: MailSettings) -> SMTPMailProvider:
+class DisabledMailProvider:
+    """Accept no deliveries when application email is disabled."""
+
+    async def send(self, message: EmailMessage) -> None:
+        """Discard the message without external or database side effects."""
+
+
+def build_mail_provider(
+    settings: MailSettings,
+    *,
+    session_factory: async_sessionmaker[AsyncSession] | None = None,
+) -> MailProvider:
     """Build the configured mail delivery provider."""
+    if not settings.enabled:
+        return DisabledMailProvider()
+    if settings.provider == "capture":
+        if session_factory is None:
+            msg = "Capture mail requires the owning process's session factory"
+            raise ValueError(msg)
+        return CaptureMailProvider(settings, session_factory)
     return SMTPMailProvider(settings)
 
 
-def build_mail_service(settings: MailSettings) -> MailService:
+def build_mail_service(
+    settings: MailSettings,
+    *,
+    session_factory: async_sessionmaker[AsyncSession] | None = None,
+) -> MailService:
     """Build one configured rendering and delivery service."""
     return MailService(
-        provider=build_mail_provider(settings),
+        provider=build_mail_provider(settings, session_factory=session_factory),
         renderer=EmailTemplateRenderer(settings.template_dir),
         settings=settings,
     )

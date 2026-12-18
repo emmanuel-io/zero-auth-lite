@@ -27,6 +27,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[2]
         ("app.browser_sessions.cleanup_worker", ["--once"], "run_cleanup_process"),
         ("app.oauth2.cleanup_worker", ["--once"], "run_cleanup_process"),
         ("app.notifications.worker", [], "run_outbox_process"),
+        ("app.workers", [], "run_workers_process"),
     ],
 )
 def test_module_entrypoint_selects_its_process(
@@ -38,6 +39,7 @@ def test_module_entrypoint_selects_its_process(
     """Honor module execution, command arguments, and canonical logging settings."""
     module = importlib.import_module(module_name)
     settings = Settings()
+    settings_loader = Mock(return_value=settings)
     configured_logging = Mock()
     selected = []
 
@@ -46,11 +48,12 @@ def test_module_entrypoint_selects_its_process(
         coroutine.close()
 
     monkeypatch.setattr(sys, "argv", [module_name, *arguments])
-    monkeypatch.setattr("app.settings.root.load_settings", lambda: settings)
+    monkeypatch.setattr("app.settings.root.load_settings", settings_loader)
     monkeypatch.setattr("app.core.logs.config.configure_logging", configured_logging)
     monkeypatch.setattr(asyncio, "run", record_process)
     runpy.run_path(module.__file__, run_name="__main__")
     assert selected == [process_name]
+    settings_loader.assert_called_once_with()
     configured_logging.assert_called_once_with(settings.app.log_level)
 
 

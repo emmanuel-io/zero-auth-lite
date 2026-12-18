@@ -3,7 +3,7 @@
 from logging import getLogger
 from typing import Annotated
 
-from fastapi import APIRouter, Form, Query, Request, Response
+from fastapi import APIRouter, Depends, Form, Query, Request, Response, status
 from pydantic import ValidationError
 from starlette.responses import HTMLResponse, RedirectResponse
 
@@ -35,6 +35,7 @@ from app.settings.dependencies import (
 from app.settings.root import Settings
 from app.settings.ui import BUILTIN_LOGOUT_PATH
 from app.web.auth.inputs import EmailRequestForm, RegistrationForm
+from app.web.navigation import prepare_browser_navigation
 from app.web.redirects import (
     management_authentication_entry_url,
     workflow_completion_url,
@@ -117,7 +118,7 @@ async def submit_registration(  # noqa: PLR0913
     csrf_settings: CSRFSettingsDep,
     settings: SettingsDep,
     form: Annotated[RegistrationForm, Form()],
-) -> RedirectResponse:
+) -> Response:
     """Validate a form and call the canonical registration service."""
     validate_pre_session_form_csrf(
         request=request, csrf_token=form.csrf_token, csrf_settings=csrf_settings
@@ -135,7 +136,17 @@ async def submit_registration(  # noqa: PLR0913
         )
     except (ValidationError, AppError):
         await db_session.rollback()
-        return _redirect("/register?error=invalid")
+        return render_page(
+            request,
+            "auth/register.html",
+            status_code=status.HTTP_400_BAD_REQUEST,
+            csrf_token=form.csrf_token,
+            organization_name=form.organization_name,
+            first_name=form.first_name,
+            last_name=form.last_name,
+            email=form.email,
+            error="Check your registration details and password requirements.",
+        )
     return _redirect(workflow_completion_url(settings, notice="registered"))
 
 
@@ -224,6 +235,7 @@ async def logout_page(
     if session is None:
         msg = "Resolved browser context requires matching session state."
         raise RuntimeError(msg)
+    request.state.navigation_user = principal
     return render_page(request, "auth/logout.html", csrf_token=session.csrf)
 
 
@@ -252,7 +264,7 @@ async def submit_logout(
 
 def create_identity_workflow_router(settings: Settings) -> APIRouter:
     """Compose built-in form workflows according to feature flags."""
-    composed = APIRouter()
+    composed = APIRouter(dependencies=[Depends(prepare_browser_navigation)])
     composed.include_router(router)
     if settings.identity_workflow.registration_enabled:
         composed.include_router(registration_router)

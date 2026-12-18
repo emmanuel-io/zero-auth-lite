@@ -25,9 +25,11 @@ router = APIRouter(tags=[OAUTH2_DEVICE_FLOW_TAG], route_class=BrowserPageRoute)
 
 
 @router.get(BUILTIN_DEVICE_INTERACTION_PATH, name="device_verify_page")
-async def device_verify_page(
+async def device_verify_page(  # noqa: PLR0913
+    *,
     request: Request,
     lifecycle_service: BrowserSessionLifecycleServiceDep,
+    device_authorization_service: DeviceAuthorizationServiceDep,
     user_ctx: PublicOptionalBrowserUserContextDep,
     settings: SettingsDep,
     user_code: Annotated[
@@ -53,12 +55,27 @@ async def device_verify_page(
     csrf_token = await lifecycle_service.get_session_csrf(
         session_id=user_ctx.raw_session_id
     )
+    request.state.navigation_user = user_ctx
+    interaction = (
+        await device_authorization_service.get_device_interaction(
+            user_ctx=user_ctx, user_code=user_code
+        )
+        if user_code
+        else None
+    )
     return render_page(
         request,
         "auth/device.html",
         user_code=user_code or "",
         csrf_token=csrf_token,
-        error=None,
+        client_name=interaction.client_name if interaction else None,
+        scopes=interaction.scopes if interaction else (),
+        error=(
+            "This code is invalid, expired, or already completed. "
+            "Check the code or request a new one on your device."
+        )
+        if user_code and interaction is None
+        else None,
     )
 
 
@@ -76,6 +93,7 @@ async def device_verify_submit(
         user_code=form.user_code,
         approve=form.decision == "approve",
     )
+    request.state.navigation_user = user_ctx
     if not ok:
         return render_page(
             request,

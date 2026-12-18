@@ -1,0 +1,8 @@
+<div class="scope-panel">
+  <h2>Requested access</h2>
+  {% if scopes %}
+    <ul>{% for scope in scopes %}<li><code>{{ scope }}</code></li>{% endfor %}</ul>
+  {% else %}
+    <p class="muted">No additional scopes requested.</p>
+  {% endif %}
+</div>

@@ -59,18 +59,16 @@ async def test_failed_login_preserves_only_safe_continuation_state(
         headers={"Origin": TEST_ORIGIN},
         follow_redirects=False,
     )
-    assert response.status_code == status.HTTP_303_SEE_OTHER
-    destination = urlparse(response.headers["location"])
-    assert destination.path == "/login"
-    expected = {"error": ["invalid"]}
-    expected.update(
-        {
-            name: [value]
-            for name, value in continuation.items()
-            if name != "return_url" or value.startswith("/")
-        }
-    )
-    assert parse_qs(destination.query) == expected
+    assert response.status_code == status.HTTP_401_UNAUTHORIZED
+    assert 'value="unknown@example.com"' in response.text
+    assert "Invalid email or password." in response.text
+    assert 'value="wrong-password"' not in response.text
+    for name in ("transaction_id", "user_code", "return_url"):
+        value = continuation.get(name)
+        if value is not None and (name != "return_url" or value.startswith("/")):
+            assert _hidden_value(response, name) == value
+        else:
+            assert f'name="{name}"' not in response.text
     assert "sessionid" not in response.cookies
     assert response.headers["cache-control"] == "no-store"
 
@@ -479,11 +477,15 @@ async def test_landing_and_standalone_login_use_root(
     """Expose a useful standalone entry point before and after login."""
     landing = await client.get("/")
     assert landing.status_code == status.HTTP_200_OK
-    assert "Zero Auth Lite" in landing.text
+    assert "ZeroAuthLite" in landing.text
+    assert "Self-hosted identity provider" in landing.text
+    assert "Authentication without the enterprise complexity." in landing.text
+    assert "Early development" in landing.text
+    assert "Authentication playground" not in landing.text
     assert 'href="/login"' in landing.text
     assert 'href="/api/docs"' in landing.text
     assert 'class="auth-card"' in landing.text
-    assert 'class="app-header"' not in landing.text
+    assert 'class="app-header"' in landing.text
 
     page = await client.get("/login")
     response = await client.post(
@@ -516,7 +518,7 @@ async def test_landing_and_standalone_login_use_root(
     assert "Admin User" in dashboard.text
     assert "Test Organization" in dashboard.text
     assert 'class="app-identity"' in dashboard.text
-    assert '<div class="brand brand--compact">' in dashboard.text
+    assert 'class="brand brand--compact" href="/management"' in dashboard.text
     assert 'class="dashboard-grid"' in dashboard.text
     assert 'href="/management" aria-current="page"' in dashboard.text
     assert authenticated_login.status_code == status.HTTP_303_SEE_OTHER
@@ -760,6 +762,8 @@ async def test_unknown_consent_interaction_is_safe(
 
     assert response.status_code == status.HTTP_400_BAD_REQUEST
     assert "invalid or has expired" in response.text
+    assert 'href="/management/account"' in response.text
+    assert "Sign out" in response.text
 
 
 @pytest.mark.asyncio

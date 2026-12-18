@@ -3,7 +3,7 @@
 from typing import Annotated
 from urllib.parse import urlencode
 
-from fastapi import APIRouter, Form, Query, Request, status
+from fastapi import APIRouter, Depends, Form, Query, Request, status
 from starlette.responses import HTMLResponse, RedirectResponse
 
 from app.browser_sessions.form_csrf import (
@@ -26,13 +26,18 @@ from app.web.auth.inputs import (
     WorkflowTokenForm,
     WorkflowTokenQuery,
 )
+from app.web.navigation import prepare_browser_navigation
 from app.web.redirects import workflow_completion_url
 from app.web.rendering import no_store_redirect, render_page
 from app.web.routes import BrowserPageRoute
 from app.workflow_tokens.dependencies import WorkflowTokenConfirmationServiceDep
 
 
-router = APIRouter(tags=[BUILTIN_AUTH_UI_TAG], route_class=BrowserPageRoute)
+router = APIRouter(
+    tags=[BUILTIN_AUTH_UI_TAG],
+    route_class=BrowserPageRoute,
+    dependencies=[Depends(prepare_browser_navigation)],
+)
 
 
 def _attach_page_csrf(

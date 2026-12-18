@@ -17,6 +17,7 @@ Mirror each stable public route prefix using the same directory segments:
 | `/api/v1/sessions/*` | `tests/routes/api/v1/sessions/` |
 | `/oauth2/*` | `tests/routes/oauth2/` |
 | `/management/*` | `tests/routes/management/` |
+| `/mail/*` | `tests/routes/mail/` |
 
 Use the public segment rather than a conceptual alias: `/api/v1/me` maps to
 `me/`, never `account/`. Stop adding directories at the owning route surface;

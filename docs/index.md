@@ -12,7 +12,7 @@ with FastAPI and SQLite. It manages users, browser sessions, OAuth2 clients, and
 tokens, with OpenID Connect for client login identity. The implementation keeps
 authentication flows and security boundaries readable, with no external database
 or message broker dependency. Authentication email uses SMTP infrastructure you
-provide.
+provide or explicit local SQLite capture.
 
 MIT licensed · Early development · Single-node architecture
 
@@ -38,15 +38,13 @@ through login, PKCE, callbacks, and token exchange.
 
 ## Getting started
 
-Install the server, configure the first operator and secrets, then integrate a
-client. Follow these pages in order:
+Start with [installation](getting-started/installation.md). The standalone Docker
+quickstart creates local settings and the first operator. For Compose or direct
+Python execution, prepare the [initial configuration](getting-started/configuration.md)
+before starting the server.
 
-1. [Installation](getting-started/installation.md): local Docker Compose or direct
-   Python execution, migrations, workers, and local HTTPS.
-2. [Initial configuration](getting-started/configuration.md): TOML profiles,
-   operator bootstrap, secrets, and persistence.
-3. [First OAuth2 client](getting-started/first-client.md): register a client and
-   exercise authorization code with PKCE and OpenID Connect.
+Once the server is ready, follow [First OAuth2 client](getting-started/first-client.md)
+to register a client and exercise authorization code with PKCE and OpenID Connect.
 
 ## Guides
 

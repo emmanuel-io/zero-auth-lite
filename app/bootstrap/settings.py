@@ -20,7 +20,7 @@ class BootstrapSettings(BaseModel):
         description="Password for the first bootstrap operator.",
     )
     organization_name: OrganizationName = Field(
-        default="Zero Auth Lite",
+        default="ZeroAuthLite",
         description="Organization name created for the bootstrap operator.",
     )
     first_name: UserFirstName = Field(

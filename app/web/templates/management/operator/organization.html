@@ -1,5 +1,5 @@
 {% extends "management/base.html" %}
-{% block title %}{{ organization.name }} · Zero Auth Lite{% endblock %}
+{% block title %}{{ organization.name }} · ZeroAuthLite{% endblock %}
 {% block content %}
   <header class="page-header">
     <p class="eyebrow">Server organization</p>
@@ -8,7 +8,7 @@
   </header>
   <section class="panel form-panel">
     <h2>Organization details</h2>
-    <form class="form-stack" method="post" action="/management/operator/organizations/{{ organization.id }}" hx-post="/management/operator/organizations/{{ organization.id }}">
+    <form class="form-stack" method="post" action="/management/operator/organizations/{{ organization.id }}" hx-status:4xx="target:#form-feedback, swap:innerHTML" hx-indicator="#management-loading" hx-post="/management/operator/organizations/{{ organization.id }}">
       <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
       <div class="field">
         <label for="name">Name</label>

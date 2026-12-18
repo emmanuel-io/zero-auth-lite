@@ -34,12 +34,13 @@ def is_htmx(request: Request) -> bool:
     return request.headers.get("HX-Request", "").casefold() == "true"
 
 
-def management_shell_navigation(request: Request) -> dict[str, str]:
+def management_shell_navigation(request: Request) -> dict[str, object]:
     """Return navigation shared by full management pages and error pages."""
     settings = get_settings_snapshot(request.app)
     return {
         "management_home_url": "/management",
         "logout_url": management_logout_entry_url(settings),
+        "is_authenticated": get_resolved_browser_session(request) is not None,
     }
 
 
@@ -68,7 +69,10 @@ async def render_management_page(
             session_id=user_ctx.raw_session_id
         )
     settings = get_settings_snapshot(request.app)
-    notice = management_notice_text(context.pop("notice", None))
+    notice_code = context.pop("notice", None)
+    notice = management_notice_text(notice_code)
+    navigation = management_shell_navigation(request)
+    navigation["is_authenticated"] = True
     return render_page(
         request,
         template_name,
@@ -82,9 +86,10 @@ async def render_management_page(
             and Role.ORGANIZATION_ADMIN in user_ctx.roles
         ),
         show_operator_ui=settings.ui.operator_enabled and user_ctx.is_operator,
-        **management_shell_navigation(request),
+        **navigation,
         fragment=is_htmx(request),
         notice=notice,
+        notice_code=notice_code,
         **context,
     )
 

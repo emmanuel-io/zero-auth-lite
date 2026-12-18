@@ -1679,3 +1679,69 @@ def test_every_settings_section_rejects_unknown_fields(
     """Reject configuration typos at every nested settings boundary."""
     with pytest.raises(ValidationError, match="unknown"):
         Settings.model_validate(settings)
+
+
+def test_deployment_capture_requires_no_smtp_but_preserves_security() -> None:
+    """Skip only SMTP checks when delivery is captured locally."""
+    values = deployment_settings_kwargs()
+    values["mail"] = {"provider": "capture"}
+    settings = Settings(**values)
+    assert settings.mail.provider == "capture"
+    values["browser_session"]["cookie_secure"] = False
+    with pytest.raises(ValidationError, match="secure browser-session"):
+        Settings(**values)
+
+
+def test_mail_provider_and_capture_limits_load_from_environment(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Use the canonical nested Pydantic environment settings source."""
+    monkeypatch.setenv("ZA_MAIL__PROVIDER", "capture")
+    monkeypatch.setenv("ZA_MAIL__CAPTURE__MAX_MESSAGES", "7")
+    settings = Settings()
+    assert settings.mail.provider == "capture"
+    assert settings.mail.capture.max_messages == 7  # noqa: PLR2004
+
+
+@pytest.mark.parametrize(
+    "mail",
+    [
+        {"enabled": True, "provider": "smtp"},
+        {"enabled": False, "provider": "capture"},
+    ],
+)
+def test_mail_reader_requires_active_capture(mail: dict[str, object]) -> None:
+    """Reject reader configurations that cannot provide locally captured delivery."""
+    with pytest.raises(ValidationError, match="requires enabled capture"):
+        Settings(mail=mail, ui={"mail_reader_enabled": True})
+
+
+def test_mail_reader_supports_disabled_browser_sessions() -> None:
+    """Allow shared capture inspection alongside machine-only authentication."""
+    settings = Settings(
+        mail={"enabled": True, "provider": "capture"},
+        ui={
+            "mail_reader_enabled": True,
+            "identity_workflow_mode": "disabled",
+            "oauth2_interaction": "disabled",
+        },
+        browser_session={"enabled": False},
+        identity_workflow={"registration_enabled": False},
+        oauth2={
+            "authorization_code_enabled": False,
+            "device_code_enabled": False,
+            "oidc_enabled": False,
+            "refresh_token_enabled": False,
+        },
+    )
+    assert settings.ui.mail_reader_enabled is True
+
+
+def test_mail_reader_is_opt_in_and_loads_from_environment(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Keep the reader disabled by default with the canonical settings source."""
+    assert Settings(mail={"provider": "capture"}).ui.mail_reader_enabled is False
+    monkeypatch.setenv("ZA_UI__MAIL_READER_ENABLED", "true")
+    monkeypatch.setenv("ZA_MAIL__PROVIDER", "capture")
+    assert Settings().ui.mail_reader_enabled is True

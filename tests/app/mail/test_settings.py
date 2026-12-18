@@ -70,3 +70,64 @@ def test_default_sender_name_rejects_line_breaks(name: str) -> None:
     """Reject sender names that cannot be represented as one mail header."""
     with pytest.raises(ValidationError):
         MailSettings(default_from_name=name)
+
+
+@pytest.mark.parametrize("provider", ["capture", "smtp"])
+def test_disabled_mail_skips_transport_validation(provider: str) -> None:
+    """Keep disabled mail independent of unused transport credentials."""
+    settings = MailSettings.model_validate(
+        {
+            "enabled": False,
+            "provider": provider,
+            "smtp_host": "",
+            "smtp_ssl": True,
+            "smtp_starttls": True,
+            "smtp_username": "partial",
+            "smtp_port": 0,
+            "smtp_timeout_seconds": -1,
+        }
+    )
+    assert settings.enabled is False
+
+
+def test_capture_skips_smtp_validation() -> None:
+    """Allow local delivery without an SMTP transport or credentials."""
+    assert (
+        MailSettings(
+            provider="capture",
+            smtp_host="",
+            smtp_ssl=True,
+            smtp_starttls=True,
+            smtp_username="partial",
+            smtp_port=0,
+            smtp_timeout_seconds=-1,
+        ).provider
+        == "capture"
+    )
+
+
+@pytest.mark.parametrize(
+    "values",
+    [
+        {"provider": "unknown"},
+        {"capture": {"max_messages": 0}},
+        {"capture": {"max_message_bytes": 0}},
+        {"capture": {"retention_seconds": 0}},
+        {"capture": {"unknown": 1}},
+        {"smtp_port": 0},
+        {"smtp_port": 65536},
+        {"smtp_timeout_seconds": 0},
+        {"smtp_timeout_seconds": float("inf")},
+    ],
+)
+def test_invalid_mail_configuration_is_rejected(values: dict[str, object]) -> None:
+    """Validate provider names, finite SMTP timeouts, and positive mailbox limits."""
+    with pytest.raises(ValidationError):
+        MailSettings.model_validate(values)
+
+
+def test_capture_settings_are_frozen() -> None:
+    """Keep the worker's validated mailbox configuration immutable."""
+    settings = MailSettings(provider="capture")
+    with pytest.raises(ValidationError, match="frozen"):
+        settings.capture.max_messages = 10

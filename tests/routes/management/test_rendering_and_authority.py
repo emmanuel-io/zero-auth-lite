@@ -302,7 +302,7 @@ async def test_htmx_filter_returns_only_the_replaceable_fragment(
     )
 
     assert response.status_code == status.HTTP_200_OK
-    assert '<div id="user-results">' in response.text
+    assert '<div id="user-results" aria-live="polite">' in response.text
     assert "<!doctype html>" not in response.text
     assert "htmx-4.0.0-beta6.min.js" not in response.text
 
@@ -330,3 +330,41 @@ async def test_management_authority_is_reloaded_from_current_identity_state(
     assert operator.status_code == status.HTTP_403_FORBIDDEN
     assert "Request unavailable" in organization.text
     assert "Request unavailable" in operator.text
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("path", "params"),
+    [
+        (
+            "/management/organization/users",
+            {
+                "q": "admin",
+                "role": "",
+                "active": "",
+                "email_verified": "",
+                "created_from": "",
+                "created_to": "",
+            },
+        ),
+        (
+            "/management/operator/users",
+            {"q": "admin", "organization_id": "", "role": "", "operator": ""},
+        ),
+        (
+            "/management/organization/oauth2/sessions",
+            {"client_id": "", "grant_type": "", "user_id": ""},
+        ),
+    ],
+)
+async def test_filter_forms_accept_unselected_optional_controls(
+    client: httpx.AsyncClient,
+    verified_user_credentials: UserCredentials,
+    path: str,
+    params: dict[str, str],
+) -> None:
+    """Accept real browser form submissions with blank optional filter values."""
+    await login_browser(client, verified_user_credentials)
+    response = await client.get(path, params=params)
+    assert response.status_code == status.HTTP_200_OK
+    assert 'class="app-header"' in response.text

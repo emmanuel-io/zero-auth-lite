@@ -1,13 +1,13 @@
 {% extends "management/fragment_base.html" if fragment else "management/base.html" %}
-{% block title %}Server users · Zero Auth Lite{% endblock %}
+{% block title %}Server users · ZeroAuthLite{% endblock %}
 {% block content %}
+  {% if fragment %}<div id="form-feedback" hx-swap-oob="innerHTML"></div>{% endif %}
   {% if not fragment %}
     <header class="page-header">
       <p class="eyebrow">Server operator</p>
       <h1>Users</h1>
-      <p class="muted">{{ total }} matching users.</p>
     </header>
-    <form class="toolbar" method="get" action="/management/operator/users" hx-get="/management/operator/users" hx-target="#operator-user-results" hx-push-url="true" hx-trigger="input changed delay:300ms, change">
+    <form class="toolbar" method="get" action="/management/operator/users" hx-indicator="#management-loading" hx-get="/management/operator/users" hx-target="#operator-user-results" hx-push-url="true" hx-swap="outerHTML" hx-status:4xx="target:#form-feedback, swap:innerHTML" hx-sync="this:replace">
       <div>
         <label for="q">Search</label>
         <input id="q" name="q" value="{{ filters.q or '' }}" placeholder="Name or email">
@@ -36,7 +36,8 @@
       <a class="button button--primary" href="/management/operator/users/new{% if filters.organization_id %}?organization_id={{ filters.organization_id }}{% endif %}">Invite user</a>
     </form>
   {% endif %}
-  <div id="operator-user-results">
+  <div id="operator-user-results" aria-live="polite">
+    <p class="field-hint">{{ total }} matching user{% if total != 1 %}s{% endif %}.</p>
     {% if users %}
       <div class="table-wrap" tabindex="0" role="region" aria-label="Users">
         <table>

@@ -5,6 +5,10 @@ description: >-
 
 # Initial Configuration
 
+The [standalone Docker quickstart](../operations/deployment.md#standalone-docker-runtime)
+generates local settings and the first operator on an empty volume. Use this
+guide for Compose, direct Python execution, or an explicitly configured deployment.
+
 ZeroAuthLite loads the optional `zero-auth-lite.toml` file from its working directory
 and then applies `ZA_*` environment overrides. Set `ZA_CONFIG_FILE` to select a
 different file; an explicitly selected file must exist. The committed examples

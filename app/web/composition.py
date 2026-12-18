@@ -51,3 +51,8 @@ def authentication_ui_enabled(settings: Settings) -> bool:
 def management_ui_enabled(settings: Settings) -> bool:
     """Return whether the session-backed management surface is mounted."""
     return settings.browser_session.enabled
+
+
+def mail_reader_enabled(settings: Settings) -> bool:
+    """Return whether the explicitly enabled shared capture reader is mounted."""
+    return settings.ui.mail_reader_enabled

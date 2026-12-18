@@ -60,6 +60,7 @@ async def consent_page(  # noqa: PLR0913
             ),
             status_code=status.HTTP_303_SEE_OTHER,
         )
+    request.state.navigation_user = user_ctx
     result = await interaction_service.continue_interaction(
         transaction_id=transaction_id,
         user_ctx=user_ctx,

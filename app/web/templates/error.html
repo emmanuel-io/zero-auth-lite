@@ -1,8 +1,14 @@
 {% extends "base.html" %}
-{% block title %}{{ title }} · Zero Auth Lite{% endblock %}
+{% block title %}{{ title }} · ZeroAuthLite{% endblock %}
 {% block content %}
   <div class="status-mark error-mark" aria-hidden="true">!</div>
   <h1 id="page-title">{{ title }}</h1>
   <p class="muted">{{ message }}</p>
+  {% if not link_url %}
+    <nav class="auth-links" aria-label="Continue">
+      {% if sign_in_url %}<a href="{{ sign_in_url }}">Back to sign in</a>{% endif %}
+      {% if recovery_url %}<a href="{{ recovery_url }}">Request a password reset</a>{% endif %}
+    </nav>
+  {% endif %}
   {% if link_url %}<a class="button button--primary" href="{{ link_url }}">{{ link_label }}</a>{% endif %}
 {% endblock %}

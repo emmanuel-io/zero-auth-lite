@@ -1,16 +1,16 @@
 {% extends "management/fragment_base.html" if fragment else "management/base.html" %}
-{% block title %}Organization users · Zero Auth Lite{% endblock %}
+{% block title %}Organization users · ZeroAuthLite{% endblock %}
 {% block content %}
+  {% if fragment %}<div id="form-feedback" hx-swap-oob="innerHTML"></div>{% endif %}
   {% if not fragment %}
     <header class="page-header page-header--actions">
       <div>
         <p class="eyebrow">Organization administration</p>
         <h1>Users</h1>
-        <p class="muted">{{ total }} matching user{% if total != 1 %}s{% endif %}.</p>
       </div>
       <a class="button button--primary" href="/management/organization/users/new">Add user</a>
     </header>
-    <form class="toolbar" method="get" action="/management/organization/users" hx-get="/management/organization/users" hx-target="#user-results" hx-push-url="true" hx-trigger="input changed delay:300ms, change">
+    <form class="toolbar" method="get" action="/management/organization/users" hx-indicator="#management-loading" hx-get="/management/organization/users" hx-target="#user-results" hx-push-url="true" hx-swap="outerHTML" hx-status:4xx="target:#form-feedback, swap:innerHTML" hx-sync="this:replace">
       <div>
         <label for="q">Search</label>
         <input id="q" name="q" value="{{ filters.q or '' }}" placeholder="Name or email">
@@ -49,7 +49,8 @@
       </div>
       <button class="button button--secondary" type="submit">Filter</button>
     </form>{% endif %}
-  <div id="user-results">
+  <div id="user-results" aria-live="polite">
+    <p class="field-hint">{{ total }} matching user{% if total != 1 %}s{% endif %}.</p>
     {% if users %}
       <div class="table-wrap" tabindex="0" role="region" aria-label="Organization users">
         <table>

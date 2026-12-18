@@ -34,7 +34,12 @@ from app.password.pwdlib_hasher import PwdlibPasswordHasher
 from app.settings.root import load_settings, Settings
 from app.settings.state import set_settings_snapshot
 from app.version import get_application_version
-from app.web.composition import authentication_ui_enabled, management_ui_enabled
+from app.web.composition import (
+    authentication_ui_enabled,
+    mail_reader_enabled,
+    management_ui_enabled,
+)
+from app.web.mail.security import MailReaderSecurityMiddleware
 from app.web.rendering import STATIC_DIR
 from app.web.router import create_web_router
 
@@ -44,10 +49,14 @@ if TYPE_CHECKING:
 
 
 description = """
-## Zero Auth Lite
+## ZeroAuthLite
 
-Zero Auth Lite is a readable FastAPI authentication server with sessions, OAuth2,
-OIDC, CSRF protection, authentication email flows, and explicit configuration.
+ZeroAuthLite is a self-hosted identity provider in early development.
+
+Authentication without the enterprise complexity.
+
+A lightweight, open-source identity server for managing users, browser sessions,
+OAuth2 and OpenID Connect.
 """
 
 logger = logging.getLogger(__name__)
@@ -69,10 +78,8 @@ def create_app(
     openapi_tags = create_openapi_tags(settings)
 
     app = FastAPI(
-        title="Zero Auth Lite",
-        summary=(
-            "Canonical FastAPI server for Zero Auth Lite sessions, OAuth2, and OIDC."
-        ),
+        title="ZeroAuthLite",
+        summary="Self-hosted identity provider.",
         description=description,
         openapi_url="/api/docs/openapi.json",
         docs_url="/api/docs",
@@ -131,7 +138,10 @@ def create_app(
 
     has_authentication_ui = authentication_ui_enabled(settings)
     has_management_ui = management_ui_enabled(settings)
-    if has_authentication_ui or has_management_ui:
+    has_mail_reader = mail_reader_enabled(settings)
+    if has_mail_reader:
+        app.add_middleware(MailReaderSecurityMiddleware)
+    if has_authentication_ui or has_management_ui or has_mail_reader:
         app.mount("/static", StaticFiles(directory=STATIC_DIR), name="web-static")
         if has_authentication_ui:
             logger.info("Including Authentication UI routes")

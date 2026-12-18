@@ -19,10 +19,42 @@ before deployment.
 [Website and documentation](https://zero-auth-lite.emmanuel-io.com/) ·
 [Getting started](https://zero-auth-lite.emmanuel-io.com/getting-started/installation/)
 
+## Standalone Docker quickstart
+
+Once a stable image is available on GHCR, this command starts ZeroAuthLite from
+any directory with Docker.
+
+```bash
+docker run -d --name zero-auth-lite --stop-timeout 30 \
+  -p 127.0.0.1:8000:8000 \
+  --mount type=volume,src=zero-auth-lite-data,dst=/data \
+  ghcr.io/emmanuel-io/zero-auth-lite:latest
+```
+
+Use the exact image tag for a specific release or prerelease. To test before the
+first image is published, [build the standalone target locally](docs/operations/deployment.md#standalone-docker-runtime).
+
+Open [http://localhost:8000](http://localhost:8000). Use Docker access to retrieve
+the initial operator credentials in a private terminal.
+
+```bash
+docker exec zero-auth-lite sed -n '/^operator_\(email\|password\) = /p' \
+  /data/.zero-auth-lite/zero-auth-lite.toml
+```
+
+Keep the named volume when replacing the container. It holds the SQLite
+database, the generated configuration, and the per-installation signing keys.
+The quickstart uses localhost HTTP and a shared **Captured mail** reader for
+disposable identities. For HTTPS deployments, supply explicit configuration and
+consult the [deployment guide](docs/operations/deployment.md#generated-state-and-configuration-precedence).
+For local development with Caddy and Mailpit, use the
+[Docker Compose setup](docs/getting-started/installation.md#local-compose-stack).
+
 ## Why ZeroAuthLite?
 
 - **Small infrastructure footprint:** SQLite persistence, with no external
-  database or message broker dependency. Email workflows use an SMTP server.
+  database or message broker dependency. Email workflows use SMTP or explicit
+  local SQLite capture.
 - **Developer control:** self-hosted authentication with explicit configuration,
   readable flows, and focused feature modules.
 - **Standards-based integration:** OAuth2 grants and an OpenID Connect identity
@@ -43,44 +75,12 @@ before deployment.
   device code, refresh-token rotation, revocation, introspection, and
   authorization-server metadata.
 - **OpenID Connect:** discovery, JWKS, signed ID tokens, and UserInfo.
-- **Authentication email:** SMTP delivery through a persistent notification
-  outbox and a separate worker.
+- **Authentication email:** SMTP delivery or local SQLite capture through a
+  persistent notification outbox and a separate worker, with an optional shared
+  mail reader for disposable development identities.
 
 Capabilities are configurable; see the [settings reference](docs/reference/settings.md)
 and [route reference](docs/reference/routes.md) for the exact supported surface.
-
-## Quick start with Docker Compose
-
-This is a **local development stack**, including Caddy HTTPS and Mailpit for
-email inspection. It is not a production deployment template; the supplied
-configuration and signing keys are for local use only.
-
-Prerequisites: Git, Docker with Compose, and OpenSSL to generate local secrets.
-Use a POSIX shell; on Windows, use WSL.
-
-```bash
-git clone https://github.com/emmanuel-io/zero-auth-lite.git
-cd zero-auth-lite
-```
-
-**Before starting**, follow the [Compose installation instructions](docs/getting-started/installation.md#local-compose-stack)
-to prepare `zero-auth-lite.toml`, configure the first operator, and replace the
-secret placeholders using the linked [initial configuration guide](docs/getting-started/configuration.md).
-Then start the stack:
-
-```bash
-ZA_CONFIG_FILE=./zero-auth-lite.toml docker compose up --build
-```
-
-Compose runs database migrations and starts the server and all three workers.
-Complete the [local HTTPS and certificate setup](docs/getting-started/installation.md#local-https-certificates),
-then sign in at <https://auth.zero-auth-lite.localhost:8443/login>. The installation
-guide covers local hostname resolution, bootstrap credential removal, and the
-other service URLs. Continue with [your first OAuth2 client](docs/getting-started/first-client.md).
-
-Stop with `docker compose down`; named volumes retain the database and Caddy
-state. For direct Python execution, see [installation](docs/getting-started/installation.md)
-and [development setup](docs/development/setup.md).
 
 ## Architecture
 
@@ -157,7 +157,8 @@ coverage reports, and documentation builds. See the
 [repository structure](docs/development/repository-structure.md) and
 [contribution checklist](docs/development/documentation.md) before submitting a
 pull request. Preserve the typed [OAuth2 routing contract](docs/development/oauth2-routing.md)
-when changing protocol endpoints.
+when changing protocol endpoints. The [release checklist](docs/development/releasing.md)
+covers publishing and verifying the standalone image.
 
 ## License
 

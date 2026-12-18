@@ -25,6 +25,7 @@ from app.notifications.events import (
     NOTIFICATION_EVENT_CLASSES,
     PasswordResetRequested,
 )
+from app.security.roles import Role
 from app.settings.ui import UIURLs
 from app.workflow_tokens.enums import WorkflowTokenPurpose
 from app.workflow_tokens.service import WorkflowTokenService
@@ -48,11 +49,13 @@ class AuthNotificationBuilder:
         db_session: AsyncSession,
         workflow_token_service: WorkflowTokenService,
         workflow_urls: UIURLs,
+        capture_delivery: bool = False,
     ) -> None:
         """Initialize the notification message builder."""
         self.db_session = db_session
         self.workflow_token_service = workflow_token_service
         self.workflow_urls = workflow_urls
+        self.capture_delivery = capture_delivery
         self._event_builders: dict[type[NotificationEvent], NotificationBuilder] = {
             PasswordResetRequested: cast(
                 "NotificationBuilder",
@@ -137,12 +140,16 @@ class AuthNotificationBuilder:
         if target is None:
             return None
         identity, email = target
-        if not identity.user.is_active or (
-            identity.user.sessions_invalid_before is not None
-            and event.occurred_at <= identity.user.sessions_invalid_before
+        user = identity.user
+        if (
+            not user.is_active
+            or (self.capture_delivery and Role.OPERATOR in user.roles)
+            or (
+                user.sessions_invalid_before is not None
+                and event.occurred_at <= user.sessions_invalid_before
+            )
         ):
             return None
-        user = identity.user
         token = await self.workflow_token_service.issue_token_for_event(
             event_id=event.event_id,
             event_occurred_at=event.occurred_at,
@@ -152,7 +159,7 @@ class AuthNotificationBuilder:
         if token is None:
             return None
         return TemplateEmail(
-            subject="Reset your Zero Auth Lite password",
+            subject="Reset your ZeroAuthLite password",
             to=[EmailAddress(email=email.email, name=self._display_name(user))],
             template_name="auth/reset_password.html",
             text_template_name="auth/reset_password.txt",
@@ -225,9 +232,9 @@ class AuthNotificationBuilder:
         if token is None:
             return None
         return TemplateEmail(
-            subject="Verify your new Zero Auth Lite email"
+            subject="Verify your new ZeroAuthLite email"
             if purpose == WorkflowTokenPurpose.EMAIL_CHANGE
-            else "Verify your Zero Auth Lite email",
+            else "Verify your ZeroAuthLite email",
             to=[EmailAddress(email=email.email, name=self._display_name(user))],
             template_name="auth/verify_email.html",
             text_template_name="auth/verify_email.txt",
@@ -247,17 +254,18 @@ class AuthNotificationBuilder:
         if target is None:
             return None
         identity, email = target
+        user, organization = identity.user, identity.organization
         if (
-            not identity.user.is_active
-            or not identity.user.invitation_pending
+            not user.is_active
+            or not user.invitation_pending
+            or (self.capture_delivery and Role.OPERATOR in user.roles)
             or email.verified_at is not None
             or (
-                identity.user.sessions_invalid_before is not None
-                and event.occurred_at <= identity.user.sessions_invalid_before
+                user.sessions_invalid_before is not None
+                and event.occurred_at <= user.sessions_invalid_before
             )
         ):
             return None
-        user, organization = identity.user, identity.organization
         token = await self.workflow_token_service.issue_token_for_event(
             event_id=event.event_id,
             event_occurred_at=event.occurred_at,

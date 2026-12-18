@@ -105,6 +105,137 @@ Open:
 This opt-in profile aligns issuer, CORS, CSRF, links, and cookie policy with a
 plain-HTTP localhost process. It is deliberately unsuitable for deployment.
 
+## Standalone Docker Runtime
+
+The `standalone` Docker target runs the identity provider with SQLite, one Uvicorn
+process, and one combined worker. Published images support Linux AMD64 and ARM64.
+See the [GHCR quickstart](https://github.com/emmanuel-io/zero-auth-lite#standalone-docker-quickstart).
+To work from source, build the image from the repository root. You can run the
+resulting image from any directory.
+
+```bash
+docker build -f docker/Dockerfile --target standalone -t zero-auth-lite:standalone .
+docker run -d --name zero-auth-lite --stop-timeout 30 \
+  -p 127.0.0.1:8000:8000 \
+  --mount type=volume,src=zero-auth-lite-data,dst=/data \
+  zero-auth-lite:standalone
+```
+
+Open `http://localhost:8000`. Use the `localhost` hostname so the browser's
+origin matches the generated issuer, workflow links and host-only HTTP cookies.
+Keep the published port bound to host loopback. The generated profile is for
+local development with disposable identities. Anyone who can reach **Captured
+mail** can read the captured messages and their ordinary account workflow links.
+See [capture delivery and retention](outbox-worker.md) for mailbox limits.
+
+Retrieve the initial operator email and password from a private terminal with
+Docker access:
+
+```bash
+docker exec zero-auth-lite sed -n '/^operator_\(email\|password\) = /p' \
+  /data/.zero-auth-lite/zero-auth-lite.toml
+```
+
+Sign in at `http://localhost:8000/login` to reach the operator console. The
+password is stored in the private TOML and retrieved through Docker. Operator
+invitations and password recovery require a private delivery channel such as
+SMTP. To try the ordinary registration flow, register a separate
+account at `http://localhost:8000/register`, open **Captured mail**, follow the
+verification link, submit the form, and sign in with that account.
+
+### Generated state and configuration precedence
+
+The first start on empty storage writes `/data/.zero-auth-lite/zero-auth-lite.toml`
+with mode `0600` in a `0700` directory. It contains the bootstrap credentials,
+independent hash and workflow-token secrets, an Ed25519 key pair, and localhost
+settings. If both existing bootstrap environment settings are supplied, the
+generated TOML records those credentials. The initializer publishes the complete
+file before running migrations. Keep the file together with
+`/data/zero-auth-lite.db` in the same persistent volume. An interrupted startup
+can reuse the file. If SQLite state exists and its standalone TOML is missing or
+incomplete, restore the original configuration before trying again.
+
+`ZA_CONFIG_FILE` selects an explicit file. A `zero-auth-lite.toml` in the working
+directory also takes priority over automatic initialization. Environment-only
+deployment settings use the existing validation with
+`ZA_APP__ENVIRONMENT=deployment`. For a separate local configuration using
+SMTP, mount your TOML read-only and use the existing SMTP settings. Within the
+selected configuration, `ZA_*` environment settings take precedence over TOML,
+then application defaults apply. Keep any external secret overrides stable
+across container replacements. To switch the generated profile to SMTP with
+environment overrides, set both `ZA_MAIL__PROVIDER=smtp` and
+`ZA_UI__MAIL_READER_ENABLED=false`, and configure the SMTP connection.
+
+The standalone image sets `ZA_DB_PATH=/data/zero-auth-lite.db` and
+`ZA_RUNTIME_DIR=/run/zero-auth-lite`. These environment defaults take precedence
+over TOML storage paths; override them with `docker run -e` to use different
+writable locations. Every process receives the same settings inputs and
+resolved paths. SQLite needs local persistent storage with POSIX locking. New
+named volumes inherit UID/GID `10001` ownership from the image. Existing volumes
+and bind mounts must already be writable by that identity; startup does not
+change ownership.
+The runtime directory is ephemeral and does not need its own persistent volume.
+
+The standalone HTTP listener binds `0.0.0.0:8000` by default. `PORT` selects a
+different internal port; `python -m app.standalone --port 8080` takes precedence
+over `PORT`. Both accept ports 1 through 65535, subject to the runtime user's
+bind permissions. Match Docker's port mapping to that internal port. Public
+issuer, workflow links, and CSRF origins still describe the external URL.
+The generated profile uses `http://localhost:8000` as that URL even if you
+change the internal listener port. Use explicit settings for a different URL.
+
+For deployments, supply a read-only TOML through `ZA_CONFIG_FILE` or use the
+existing environment settings and select `deployment`. Configure the public
+issuer, trusted hosts and origins, deployment secrets, and HTTPS termination
+at your external proxy. Secure cookies, signing requirements, and
+`ZA_APP__TRUSTED_PROXY_IPS` apply. Uvicorn's proxy rewriting stays disabled so
+the application can evaluate the actual TCP peer. Keep the generated HTTP profile
+on loopback.
+
+On startup, the coordinator selects and validates settings, probes writable
+storage and runtime directories, and runs `alembic upgrade head` before either
+application process starts. The existing web lifespan performs first-operator
+bootstrap before serving requests and skips it when users already exist. After
+the first successful start, you can change the operator password through the
+[self-service API](../reference/routes.md) and remove the two credential entries
+from the TOML while keeping its `[bootstrap]` table. A startup or migration
+failure exits nonzero.
+Migrations run to completion without an arbitrary startup timeout; readiness
+remains unavailable until initialization and web startup succeed.
+
+When invoked as PID 1, the standalone command replaces itself with
+[Tini](https://github.com/krallin/tini), which launches the coordinator, forwards
+signals, and reaps orphans. The coordinator supervises its direct children
+without restarting them. An unexpected exit from either web or worker,
+including status zero, stops its sibling and fails the container. `SIGTERM`
+and `SIGINT` request cooperative shutdown of both child process groups. They
+share one outer deadline: the configured outbox shutdown timeout rounded up
+to seconds, plus five seconds. Overdue processes and remaining group members
+are killed, direct children are reaped, and a forced shutdown exits nonzero.
+This also bounds a worker held open by a slow SMTP thread.
+
+Allow Docker more time than that outer deadline; with the default settings:
+
+```bash
+docker stop --timeout 30 zero-auth-lite
+docker start zero-auth-lite
+```
+
+The `/data` volume retains users, sessions, tokens, captured mail, and generated
+configuration across restarts and container replacement. `/health/live` and
+`/health/ready` retain their existing HTTP and migrated-database meanings; neither is a worker
+heartbeat. Child-exit supervision and a real email workflow verify worker
+operation. With a read-only container root, provide writable `/data`, a
+`/run/zero-auth-lite` tmpfs owned by UID/GID `10001`, and a writable `/tmp`.
+
+The standalone image defaults to `python -m app.standalone`. Both build targets
+share dependency installation and application files. Building without `--target`
+selects the `server` target, whose default command runs only the web server;
+Compose uses this target for its separate process roles. Command overrides on
+either image support `python -m app.workers`, the three independent worker
+modules, and `alembic upgrade head`. There is no global entrypoint, so overriding
+the command also skips standalone startup and its automatic migrations.
+
 ## Docker Compose
 
 The Compose stack is for local development. For a first start, prepare bootstrap

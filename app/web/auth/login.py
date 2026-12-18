@@ -1,7 +1,6 @@
 """Server-rendered login page backed by browser-session services."""
 
 from typing import Annotated
-from urllib.parse import urlencode
 
 from fastapi import APIRouter, Form, Query, Request, Response, status
 from starlette.responses import HTMLResponse
@@ -50,7 +49,6 @@ def _render_login(  # noqa: PLR0913
     email: str = "",
     error: str | None = None,
     notice: str | None = None,
-    registration_enabled: bool = False,
     status_code: int = status.HTTP_200_OK,
 ) -> HTMLResponse:
     """Render login with fresh anonymous CSRF state."""
@@ -66,7 +64,6 @@ def _render_login(  # noqa: PLR0913
         email=email,
         error=error,
         notice=notice,
-        registration_enabled=registration_enabled,
     )
     set_pre_session_form_csrf_cookie(response, csrf_token, csrf_settings)
     return response
@@ -102,7 +99,6 @@ async def login_page(  # noqa: PLR0913
         return_url=continuation.return_url,
         notice=notice,
         error="Invalid email or password." if error else None,
-        registration_enabled=settings.identity_workflow.registration_enabled,
     )
 
 
@@ -131,17 +127,15 @@ async def submit_login(  # noqa: PLR0913
             user_agent=request.headers.get("user-agent"),
         )
     except InvalidLoginCredentialsError:
-        safe_return_url = validated_internal_return_target(continuation.return_url)
-        query = {"error": "invalid"}
-        if continuation.transaction_id:
-            query["transaction_id"] = continuation.transaction_id
-        if continuation.user_code:
-            query["user_code"] = continuation.user_code
-        if safe_return_url:
-            query["return_url"] = safe_return_url
-        return no_store_redirect(
-            f"{BUILTIN_LOGIN_PATH}?{urlencode(query)}",
-            status_code=status.HTTP_303_SEE_OTHER,
+        return _render_login(
+            request,
+            csrf_settings=csrf_settings,
+            transaction_id=continuation.transaction_id,
+            user_code=continuation.user_code,
+            return_url=continuation.return_url,
+            email=form.email,
+            error="Invalid email or password.",
+            status_code=status.HTTP_401_UNAUTHORIZED,
         )
     response = no_store_redirect(
         login_destination(

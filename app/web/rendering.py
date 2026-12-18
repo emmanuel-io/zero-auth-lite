@@ -12,6 +12,8 @@ from app.identity.organizations.specs import OrganizationSpecs
 from app.identity.users.specs import UserSpecs
 from app.oauth2.specs import OAuth2Specs
 from app.password.validation import MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH
+from app.settings.state import get_settings_snapshot
+from app.web.navigation import browser_navigation
 
 
 TEMPLATE_DIR = Path(__file__).resolve().parent / "templates"
@@ -60,10 +62,15 @@ def render_page(
     **context: object,
 ) -> HTMLResponse:
     """Render an autoescaped browser page without caching sensitive state."""
+    navigation = browser_navigation(
+        get_settings_snapshot(request.app),
+        getattr(request.state, "navigation_user", None),
+    )
+    navigation.update(context)
     response = templates.TemplateResponse(
         request=request,
         name=template_name,
-        context=context,
+        context=navigation,
         status_code=status_code,
     )
     response.headers["Cache-Control"] = "no-store"

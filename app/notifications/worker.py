@@ -49,7 +49,9 @@ async def run_outbox_process(
     """Run the dedicated outbox dispatcher until process shutdown."""
     async with open_worker_database(settings) as session_factory:
         mail_service = (
-            await asyncio.to_thread(build_mail_service, settings.mail)
+            await asyncio.to_thread(
+                build_mail_service, settings.mail, session_factory=session_factory
+            )
             if settings.mail.enabled
             else None
         )

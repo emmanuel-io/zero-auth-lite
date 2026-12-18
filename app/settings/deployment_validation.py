@@ -87,13 +87,16 @@ def validate_deployment_settings(settings: Settings) -> None:
     if _user_identity_workflows_enabled(settings) and not settings.mail.enabled:
         msg = "Deployment mode requires mail delivery for exposed identity workflows"
         raise ValueError(msg)
-    if settings.mail.enabled and not (
-        settings.mail.smtp_ssl or settings.mail.smtp_starttls
+    if (
+        settings.mail.enabled
+        and settings.mail.provider == "smtp"
+        and not (settings.mail.smtp_ssl or settings.mail.smtp_starttls)
     ):
         msg = "Deployment mode requires SMTP SSL or STARTTLS"
         raise ValueError(msg)
     if (
         settings.mail.enabled
+        and settings.mail.provider == "smtp"
         and settings.mail.default_from_email == DEFAULT_MAIL_FROM_EMAIL
     ):
         msg = "Deployment mode requires an explicit mail sender address"
