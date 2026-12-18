@@ -1,0 +1,103 @@
+name: Quality xdist matched runners
+
+on:
+  push:
+    branches:
+      - ci/quality-xdist-paired
+
+permissions:
+  contents: read
+
+jobs:
+  benchmark:
+    name: Worker order ${{ matrix.first }} then ${{ matrix.second }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - first: 2
+            second: 4
+          - first: 4
+            second: 2
+    env:
+      PYTHONHASHSEED: "101"
+      PYTHONPATH: ${{ github.workspace }}/.github/benchmarks
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: 5c7996be34b105e952427212f81cc59a5cdaba2b
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: true
+      - run: uv sync --frozen --all-groups --all-extras
+
+      - name: Prepare identical test commands
+        run: |
+          cat > "$RUNNER_TEMP/time-pytest" <<'SH'
+          set -eu
+          workers=$1
+          export AUDIT_RESULTS="$RUNNER_TEMP/quality-pair/quality-$workers-workers"
+          export COVERAGE_FILE="$AUDIT_RESULTS/.coverage"
+          mkdir -p "$AUDIT_RESULTS"
+          {
+            git rev-parse HEAD
+            printf '%s %s\n' "$ImageOS" "$ImageVersion"
+            uname -a
+            nproc
+            lscpu
+            free -m
+            uv --version
+            uv run --no-sync python --version
+          } > "$AUDIT_RESULTS/environment.txt"
+          # Each sample starts with fresh coverage report destinations.
+          rm -rf -- reports/coverage/html
+          rm -f -- reports/coverage/coverage.{xml,lcov}
+          status=0
+          /usr/bin/time -v -o "$AUDIT_RESULTS/time.txt" \
+            uv run pytest -n "$workers" -p quality_probe \
+            --basetemp "$AUDIT_RESULTS/quality-pytest" \
+            --junitxml "$AUDIT_RESULTS/junit.xml" || status=$?
+          uv run --no-sync python .github/benchmarks/coverage_inventory.py
+          exit "$status"
+          SH
+
+      - name: Measure ${{ matrix.first }} workers
+        env:
+          WORKERS: ${{ matrix.first }}
+        run: bash "$RUNNER_TEMP/time-pytest" "$WORKERS"
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: quality-first-${{ matrix.first }}
+          path: |
+            ${{ runner.temp }}/quality-pair/quality-${{ matrix.first }}-workers/*.json
+            ${{ runner.temp }}/quality-pair/quality-${{ matrix.first }}-workers/*.txt
+            ${{ runner.temp }}/quality-pair/quality-${{ matrix.first }}-workers/junit.xml
+            ${{ runner.temp }}/quality-pair/quality-${{ matrix.first }}-workers/.coverage
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Measure ${{ matrix.second }} workers
+        if: ${{ !cancelled() }}
+        env:
+          WORKERS: ${{ matrix.second }}
+        run: bash "$RUNNER_TEMP/time-pytest" "$WORKERS"
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: quality-second-${{ matrix.second }}
+          path: |
+            ${{ runner.temp }}/quality-pair/quality-${{ matrix.second }}-workers/*.json
+            ${{ runner.temp }}/quality-pair/quality-${{ matrix.second }}-workers/*.txt
+            ${{ runner.temp }}/quality-pair/quality-${{ matrix.second }}-workers/junit.xml
+            ${{ runner.temp }}/quality-pair/quality-${{ matrix.second }}-workers/.coverage
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 7
