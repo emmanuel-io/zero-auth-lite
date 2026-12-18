@@ -1,0 +1,77 @@
+name: Quality xdist benchmark
+
+on:
+  push:
+    branches:
+      - ci/quality-xdist-benchmark
+
+permissions:
+  contents: read
+
+jobs:
+  benchmark:
+    name: Pytest, ${{ matrix.workers }} workers
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        workers: [0, 2, 4]
+    env:
+      PYTHONHASHSEED: "101"
+      PYTHONPATH: ${{ github.workspace }}/.github/benchmarks
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: true
+      - run: uv sync --frozen --all-groups --all-extras
+
+      - name: Record environment
+        run: |
+          audit_dir="$RUNNER_TEMP/quality-benchmark"
+          mkdir -p "$audit_dir"
+          {
+            printf 'AUDIT_RESULTS=%s\n' "$audit_dir"
+            printf 'COVERAGE_FILE=%s/.coverage\n' "$audit_dir"
+          } >> "$GITHUB_ENV"
+          {
+            git rev-parse HEAD
+            printf '%s %s\n' "$ImageOS" "$ImageVersion"
+            uname -a
+            nproc
+            lscpu
+            free -m
+            uv --version
+            uv run --no-sync python --version
+          } > "$audit_dir/environment.txt"
+
+      - name: Time pytest with existing branch coverage and reports
+        env:
+          WORKERS: ${{ matrix.workers }}
+        run: |
+          /usr/bin/time -v -o "$AUDIT_RESULTS/time.txt" \
+            uv run pytest -n "$WORKERS" -p quality_probe \
+            --basetemp "$RUNNER_TEMP/quality-pytest" \
+            --junitxml "$AUDIT_RESULTS/junit.xml"
+
+      - name: Record coverage and resource measurements
+        if: always()
+        run: |
+          uv run --no-sync python .github/benchmarks/coverage_inventory.py
+          {
+            cat "$AUDIT_RESULTS/time.txt"
+            printf '\nCoverage reporting times in seconds\n'
+            cat "$AUDIT_RESULTS/reporting.json"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: quality-${{ matrix.workers }}-workers
+          path: ${{ runner.temp }}/quality-benchmark
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 7
