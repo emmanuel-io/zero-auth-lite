@@ -1,6 +1,7 @@
 """Black-box HTTP tests for refresh tokens and bearer-token authentication."""
 
 import asyncio
+import logging
 import re
 from datetime import datetime, timedelta, UTC
 from unittest.mock import Mock
@@ -12,8 +13,7 @@ from app.db.models.oauth2_session import OAuth2SessionDB
 from app.db.models.oauth2_token_state import OAuth2TokenStateDB
 from app.db.models.user import UserDB, UserEmailDB
 from app.identity.users.enums import UserEmailStatus
-from app.oauth2.settings import OAuth2Settings
-from app.oauth2.tokens.dtos import OAuth2TokenStateUpdateDTO
+from app.oauth2.clients.auth import ClientAuth
 from fastapi import FastAPI, status
 from sqlalchemy import func, select, update
 from sqlalchemy.exc import IntegrityError
@@ -297,47 +297,42 @@ async def test_refresh_cas_loser_does_not_revoke_successful_rotation(
     client: httpx.AsyncClient,
     verified_user_credentials: UserCredentials,
     monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
 ) -> None:
     """Assert a compare-and-swap loser does not revoke the winning token state."""
     login_response = await request_user_token(app, client, verified_user_credentials)
     assert login_response.status_code == status.HTTP_200_OK
     original_refresh_token = login_response.json()["refresh_token"]
 
-    original_update = refresh_workflow.rotate_token_state
-    concurrent_request_count = 2
-    update_arrivals = 0
+    original_lock = refresh_workflow.lock_and_reload_token_client
+    refresh_reads_complete = asyncio.Barrier(2)
 
-    async def coordinated_update(
-        *,
-        db_session: AsyncSession,
-        settings: OAuth2Settings,
-        session_id: int,
-        current_refresh_hash: str,
-        data: OAuth2TokenStateUpdateDTO,
-    ) -> bool:
-        nonlocal update_arrivals
-        update_arrivals += 1
-        if update_arrivals == concurrent_request_count:
-            return False
-        return await original_update(
-            db_session=db_session,
-            settings=settings,
-            session_id=session_id,
-            data=data,
-            current_refresh_hash=current_refresh_hash,
-        )
+    async def lock_after_both_reads(
+        db_session: AsyncSession, client_auth: ClientAuth | None
+    ) -> ClientAuth | None:
+        """Let both requests finish their reads before either takes the writer lock."""
+        async with asyncio.timeout(20):
+            await refresh_reads_complete.wait()
+        return await original_lock(db_session, client_auth)
 
-    monkeypatch.setattr(refresh_workflow, "rotate_token_state", coordinated_update)
     request_data = {
         "grant_type": "refresh_token",
         "refresh_token": original_refresh_token,
         "client_id": str(deterministic_uuid("test-user-client")),
     }
 
-    responses = await asyncio.gather(
-        client.post("/oauth2/token", data=request_data),
-        client.post("/oauth2/token", data=request_data),
-    )
+    with (
+        monkeypatch.context() as race_patch,
+        caplog.at_level(logging.INFO, logger=refresh_workflow.__name__),
+    ):
+        race_patch.setattr(
+            refresh_workflow, "lock_and_reload_token_client", lock_after_both_reads
+        )
+        async with asyncio.TaskGroup() as group:
+            first = group.create_task(client.post("/oauth2/token", data=request_data))
+            second = group.create_task(client.post("/oauth2/token", data=request_data))
+
+    responses = (first.result(), second.result())
 
     successful_response = next(
         response for response in responses if response.status_code == status.HTTP_200_OK
@@ -346,6 +341,10 @@ async def test_refresh_cas_loser_does_not_revoke_successful_rotation(
         status.HTTP_200_OK,
         status.HTTP_400_BAD_REQUEST,
     ]
+    assert any(
+        message.startswith("event=oauth2_refresh_rotation outcome=conflict")
+        for message in caplog.messages
+    )
 
     next_refresh_response = await client.post(
         "/oauth2/token",

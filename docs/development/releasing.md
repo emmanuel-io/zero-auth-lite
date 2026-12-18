@@ -14,10 +14,10 @@ tests on runners of both architectures.
 
 | Git release tag | `project.version` | GHCR image tag |
 | --- | --- | --- |
-| `v0.1.0` | `0.1.0` | `0.1.0` |
-| `v0.1.0-alpha.1` | `0.1.0a1` | `0.1.0-alpha.1` |
-| `v0.1.0-beta.1` | `0.1.0b1` | `0.1.0-beta.1` |
-| `v0.1.0-rc.1` | `0.1.0rc1` | `0.1.0-rc.1` |
+| `v0.1.1` | `0.1.1` | `0.1.1` |
+| `v0.1.1-alpha.1` | `0.1.1a1` | `0.1.1-alpha.1` |
+| `v0.1.1-beta.1` | `0.1.1b1` | `0.1.1-beta.1` |
+| `v0.1.1-rc.1` | `0.1.1rc1` | `0.1.1-rc.1` |
 
 Use the prerelease setting on GitHub for tags with an alpha, beta, or release
 candidate suffix. The workflow updates `latest` only for a stable release that
