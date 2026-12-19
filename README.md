@@ -17,7 +17,8 @@ before deployment.
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
 [Website and documentation](https://zero-auth-lite.emmanuel-io.com/) ·
-[Getting started](https://zero-auth-lite.emmanuel-io.com/getting-started/installation/)
+[Getting started](https://zero-auth-lite.emmanuel-io.com/getting-started/installation/) ·
+[Live demo](https://zero-auth-lite-demo.emmanuel-io.com/)
 
 ## Standalone Docker quickstart
 
