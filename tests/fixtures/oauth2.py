@@ -224,7 +224,9 @@ async def count_token_states(app: FastAPI) -> int:
         )
 
 
-async def create_public_authorization_code_client(app: FastAPI) -> None:
+async def create_public_authorization_code_client(
+    app: FastAPI, *, redirect_uri: str = "https://client.example/callback"
+) -> None:
     """Create a public OAuth2 client that can use authorization code + PKCE."""
     async with app.state.core_session_factory() as db_session:
         db_session.add(
@@ -234,7 +236,7 @@ async def create_public_authorization_code_client(app: FastAPI) -> None:
                 name="Public Client",
                 grant_types=["authorization_code", "refresh_token"],
                 scopes=["read"],
-                redirect_uris=["https://client.example/callback"],
+                redirect_uris=[redirect_uri],
                 is_confidential=False,
                 requires_consent=True,
                 is_active=True,

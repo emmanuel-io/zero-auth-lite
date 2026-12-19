@@ -8,7 +8,7 @@
   </header>
   {% if client_name %}<p><strong>{{ client_name }}</strong> is requesting access.</p>{% include "auth/scopes.html" %}{% endif %}
   {% if error %}<div class="alert" role="alert">{{ error }}</div>{% endif %}
-  <form class="form-stack" method="post" action="{{ url_for('device_verify_submit') }}">
+  <form class="form-stack" method="post" action="{{ url_for('device_verify_submit').path }}">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
     <div class="field">
       <label for="user-code">User code</label>

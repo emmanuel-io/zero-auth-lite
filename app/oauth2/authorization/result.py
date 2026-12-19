@@ -17,6 +17,7 @@ class AuthorizationConsentPage:
 
     client_name: str
     requested_scope: str
+    redirect_uri: str
 
 
 type AuthorizationResult = AuthorizationRedirect | AuthorizationConsentPage

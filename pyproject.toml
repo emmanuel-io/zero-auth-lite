@@ -1,6 +1,6 @@
 [project]
 name = "zero-auth-lite"
-version = "0.1.1"
+version = "0.1.2"
 description = "A lightweight, open-source, self-hosted identity provider built with FastAPI and SQLite, supporting OAuth2 and OpenID Connect."
 readme = "README.md"
 requires-python = ">=3.12"

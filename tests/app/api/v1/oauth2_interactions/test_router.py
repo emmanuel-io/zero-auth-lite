@@ -32,7 +32,11 @@ pytestmark = pytest.mark.unit
     "result",
     [
         None,
-        AuthorizationConsentPage(client_name="Example", requested_scope="read profile"),
+        AuthorizationConsentPage(
+            client_name="Example",
+            requested_scope="read profile",
+            redirect_uri="https://client.example/callback",
+        ),
         AuthorizationRedirect(url="https://client.example/callback?code=opaque"),
     ],
 )

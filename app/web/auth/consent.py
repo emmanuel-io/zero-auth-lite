@@ -1,8 +1,10 @@
 """Server-rendered OAuth2 consent continuation page."""
 
 from typing import Annotated
+from urllib.parse import quote
 
 from fastapi import APIRouter, Query, Request, Response, status
+from pydantic import HttpUrl
 from starlette.responses import HTMLResponse
 
 from app.browser_sessions.dependencies import (
@@ -20,7 +22,7 @@ from app.oauth2.authorization.result import AuthorizationRedirect
 from app.openapi_tags import OAUTH2_AUTHORIZATION_CODE_FLOW_TAG
 from app.settings.dependencies import SettingsDep
 from app.settings.ui import BUILTIN_AUTHORIZATION_CONSENT_PATH
-from app.web.rendering import no_store_redirect, render_page
+from app.web.rendering import CONTENT_SECURITY_POLICY, no_store_redirect, render_page
 from app.web.routes import BrowserPageRoute
 
 
@@ -72,7 +74,7 @@ async def consent_page(  # noqa: PLR0913
     csrf_token = await lifecycle_service.get_session_csrf(
         session_id=user_ctx.raw_session_id
     )
-    return render_page(
+    response = render_page(
         request,
         "auth/consent.html",
         client_name=result.client_name,
@@ -80,3 +82,12 @@ async def consent_page(  # noqa: PLR0913
         transaction_id=transaction_id,
         csrf_token=csrf_token,
     )
+    # Chrome enforces form-action on the client redirect after a consent POST.
+    # Use only the origin of the registered URI checked for this transaction.
+    callback = HttpUrl(result.redirect_uri)
+    host = quote(str(callback.host), safe="[]:")
+    origin = f"{callback.scheme}://{host}:{callback.port}"
+    response.headers["Content-Security-Policy"] = CONTENT_SECURITY_POLICY.replace(
+        "form-action 'self';", f"form-action 'self' {origin};"
+    )
+    return response
