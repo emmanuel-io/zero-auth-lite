@@ -2,7 +2,6 @@
 
 import asyncio
 from datetime import datetime, timedelta, UTC
-from typing import cast
 from unittest.mock import patch
 
 import pytest
@@ -28,9 +27,9 @@ from app.settings.root import Settings
 from app.workflow_tokens.enums import WorkflowTokenPurpose
 from app.workflow_tokens.service import WorkflowTokenService
 from asgi_correlation_id.context import correlation_id as correlation_id_context
-from fastapi import FastAPI
 from pydantic import SecretStr
 from sqlalchemy import func, insert, select, text, update
+from sqlalchemy.ext.asyncio import async_sessionmaker, AsyncSession
 
 from tests.identifiers import PublicId
 
@@ -40,12 +39,12 @@ OUTBOX_CORRELATION_ID = "a" * 32
 
 
 async def _seed_verification_event(
-    app: FastAPI,
+    isolated_session_factory: async_sessionmaker[AsyncSession],
     *,
     email: str = "outbox@example.com",
     first_name: str = "",
 ) -> str:
-    async with app.state.core_session_factory() as session:
+    async with isolated_session_factory() as session:
         organization_id = (
             await session.execute(
                 insert(OrganizationDB)
@@ -96,20 +95,20 @@ async def _seed_verification_event(
 
 
 @pytest.mark.asyncio
-async def test_dispatcher_creates_one_retry_stable_token(app: FastAPI) -> None:
+async def test_dispatcher_creates_one_retry_stable_token(
+    isolated_session_factory: async_sessionmaker[AsyncSession], test_settings: Settings
+) -> None:
     """Retry delivery with the same event and token without storing it raw."""
-    event_id = await _seed_verification_event(app)
-    settings = _email_enabled_settings(app)
+    event_id = await _seed_verification_event(isolated_session_factory)
+    settings = _email_enabled_settings(test_settings)
 
     with patch(
         "app.notifications.dispatcher.build_mail_service",
         return_value=_SuccessfulMailService(),
     ):
-        assert (
-            await dispatch_pending_once(app.state.core_session_factory, settings) == 1
-        )
+        assert await dispatch_pending_once(isolated_session_factory, settings) == 1
 
-    async with app.state.core_session_factory() as session:
+    async with isolated_session_factory() as session:
         token_row = await session.scalar(
             select(UserWorkflowTokenDB).where(
                 UserWorkflowTokenDB.source_event_id == event_id
@@ -124,7 +123,7 @@ async def test_dispatcher_creates_one_retry_stable_token(app: FastAPI) -> None:
         assert outbox_row is not None
         first_token = await WorkflowTokenService(
             db_session=session,
-            settings=app.state.settings.identity_workflow.workflow_tokens,
+            settings=test_settings.identity_workflow.workflow_tokens,
         ).issue_token_for_event(
             event_id=event_id,
             event_occurred_at=outbox_row.occurred_at,
@@ -146,11 +145,9 @@ async def test_dispatcher_creates_one_retry_stable_token(app: FastAPI) -> None:
         "app.notifications.dispatcher.build_mail_service",
         return_value=_SuccessfulMailService(),
     ):
-        assert (
-            await dispatch_pending_once(app.state.core_session_factory, settings) == 1
-        )
+        assert await dispatch_pending_once(isolated_session_factory, settings) == 1
 
-    async with app.state.core_session_factory() as session:
+    async with isolated_session_factory() as session:
         token_count = await session.scalar(
             select(func.count())
             .select_from(UserWorkflowTokenDB)
@@ -164,7 +161,7 @@ async def test_dispatcher_creates_one_retry_stable_token(app: FastAPI) -> None:
         assert token_row is not None
         second_token = await WorkflowTokenService(
             db_session=session,
-            settings=app.state.settings.identity_workflow.workflow_tokens,
+            settings=test_settings.identity_workflow.workflow_tokens,
         ).issue_token_for_event(
             event_id=event_id,
             event_occurred_at=outbox_row.occurred_at,
@@ -197,9 +194,11 @@ class _SuccessfulMailService:
 class _ClaimStealingMailService:
     """Mail fake that simulates lease reassignment during delivery."""
 
-    def __init__(self, app: FastAPI) -> None:
+    def __init__(
+        self, isolated_session_factory: async_sessionmaker[AsyncSession]
+    ) -> None:
         """Keep the session factory used to replace the dispatcher's claim."""
-        self.session_factory = app.state.core_session_factory
+        self.session_factory = isolated_session_factory
 
     async def send_template(self, _message: object) -> None:
         """Transfer every pending claim before delivery returns."""
@@ -213,18 +212,20 @@ class _ClaimStealingMailService:
 
 
 @pytest.mark.asyncio
-async def test_dispatcher_does_not_finalize_a_reassigned_lease(app: FastAPI) -> None:
+async def test_dispatcher_does_not_finalize_a_reassigned_lease(
+    isolated_session_factory: async_sessionmaker[AsyncSession], test_settings: Settings
+) -> None:
     """Do not count delivery when another worker owns finalization."""
-    event_id = await _seed_verification_event(app)
+    event_id = await _seed_verification_event(isolated_session_factory)
 
     processed = await dispatch_pending_once(
-        app.state.core_session_factory,
-        _email_enabled_settings(app),
+        isolated_session_factory,
+        _email_enabled_settings(test_settings),
         worker_id="original-worker",
-        mail_service=_ClaimStealingMailService(app),  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
+        mail_service=_ClaimStealingMailService(isolated_session_factory),  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
     )
 
-    async with app.state.core_session_factory() as session:
+    async with isolated_session_factory() as session:
         row = await session.scalar(
             select(NotificationOutboxDB).where(
                 NotificationOutboxDB.event_id == event_id
@@ -238,22 +239,23 @@ async def test_dispatcher_does_not_finalize_a_reassigned_lease(app: FastAPI) -> 
 
 @pytest.mark.asyncio
 async def test_heartbeat_failure_does_not_hide_successful_delivery(
-    app: FastAPI,
+    isolated_session_factory: async_sessionmaker[AsyncSession],
+    test_settings: Settings,
 ) -> None:
     """Finalize a delivered event even when its supporting heartbeat fails."""
-    event_id = await _seed_verification_event(app)
+    event_id = await _seed_verification_event(isolated_session_factory)
 
     with patch(
         "app.notifications.dispatcher._renew_lease",
         side_effect=RuntimeError("heartbeat unavailable"),
     ):
         processed = await dispatch_pending_once(
-            app.state.core_session_factory,
-            _email_enabled_settings(app),
+            isolated_session_factory,
+            _email_enabled_settings(test_settings),
             mail_service=_SuccessfulMailService(),  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
         )
 
-    async with app.state.core_session_factory() as session:
+    async with isolated_session_factory() as session:
         row = await session.scalar(
             select(NotificationOutboxDB).where(
                 NotificationOutboxDB.event_id == event_id
@@ -267,22 +269,23 @@ async def test_heartbeat_failure_does_not_hide_successful_delivery(
 
 @pytest.mark.asyncio
 async def test_heartbeat_failure_does_not_skip_delivery_reschedule(
-    app: FastAPI,
+    isolated_session_factory: async_sessionmaker[AsyncSession],
+    test_settings: Settings,
 ) -> None:
     """Record delivery failure even when lease renewal also fails."""
-    event_id = await _seed_verification_event(app)
+    event_id = await _seed_verification_event(isolated_session_factory)
 
     with patch(
         "app.notifications.dispatcher._renew_lease",
         side_effect=RuntimeError("heartbeat unavailable"),
     ):
         processed = await dispatch_pending_once(
-            app.state.core_session_factory,
-            _email_enabled_settings(app),
+            isolated_session_factory,
+            _email_enabled_settings(test_settings),
             mail_service=_FailingMailService(),  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
         )
 
-    async with app.state.core_session_factory() as session:
+    async with isolated_session_factory() as session:
         row = await session.scalar(
             select(NotificationOutboxDB).where(
                 NotificationOutboxDB.event_id == event_id
@@ -298,10 +301,12 @@ async def test_heartbeat_failure_does_not_skip_delivery_reschedule(
 
 
 @pytest.mark.asyncio
-async def test_processing_stops_when_the_claim_is_already_lost(app: FastAPI) -> None:
+async def test_processing_stops_when_the_claim_is_already_lost(
+    isolated_session_factory: async_sessionmaker[AsyncSession], test_settings: Settings
+) -> None:
     """Return an explicit unsuccessful result before building a message."""
-    event_id = await _seed_verification_event(app)
-    async with app.state.core_session_factory() as session:
+    event_id = await _seed_verification_event(isolated_session_factory)
+    async with isolated_session_factory() as session:
         row = await session.scalar(
             select(NotificationOutboxDB).where(
                 NotificationOutboxDB.event_id == event_id
@@ -313,17 +318,17 @@ async def test_processing_stops_when_the_claim_is_already_lost(app: FastAPI) -> 
         await session.commit()
 
     finalized = await _process_claimed(
-        app.state.core_session_factory,
+        isolated_session_factory,
         event_db_id=row.id,
         worker_id="original-worker",
-        settings=_email_enabled_settings(app),
+        settings=_email_enabled_settings(test_settings),
         mail_service=_SuccessfulMailService(),  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
     )
 
     assert finalized is False
 
     recorded = await _record_permanent_failure(
-        app.state.core_session_factory,
+        isolated_session_factory,
         event_db_id=row.id,
         worker_id="original-worker",
         error=ValueError("invalid event"),
@@ -332,11 +337,13 @@ async def test_processing_stops_when_the_claim_is_already_lost(app: FastAPI) -> 
 
 
 @pytest.mark.asyncio
-async def test_dispatcher_reuses_mail_service_for_one_batch(app: FastAPI) -> None:
+async def test_dispatcher_reuses_mail_service_for_one_batch(
+    isolated_session_factory: async_sessionmaker[AsyncSession], test_settings: Settings
+) -> None:
     """Build the mail delivery boundary once for all events in one batch."""
     emails = ("first@example.com", "second@example.com")
     for email in emails:
-        await _seed_verification_event(app, email=email)
+        await _seed_verification_event(isolated_session_factory, email=email)
     mail_service = _SuccessfulMailService()
 
     with patch(
@@ -344,8 +351,8 @@ async def test_dispatcher_reuses_mail_service_for_one_batch(app: FastAPI) -> Non
         return_value=mail_service,
     ) as build_service:
         processed = await dispatch_pending_once(
-            app.state.core_session_factory,
-            _email_enabled_settings(app),
+            isolated_session_factory,
+            _email_enabled_settings(test_settings),
         )
 
     assert processed == len(emails)
@@ -381,18 +388,19 @@ class _CorrelationCapturingMailService:
 
 @pytest.mark.asyncio
 async def test_dispatcher_restores_and_resets_event_correlation_id(
-    app: FastAPI,
+    isolated_session_factory: async_sessionmaker[AsyncSession],
+    test_settings: Settings,
 ) -> None:
     """Correlate delivery without leaking one event's context to the next task."""
-    await _seed_verification_event(app)
+    await _seed_verification_event(isolated_session_factory)
     mail_service = _CorrelationCapturingMailService()
 
     with patch(
         "app.notifications.dispatcher.build_mail_service", return_value=mail_service
     ):
         processed = await dispatch_pending_once(
-            app.state.core_session_factory,
-            _email_enabled_settings(app),
+            isolated_session_factory,
+            _email_enabled_settings(test_settings),
         )
 
     assert processed == 1
@@ -400,34 +408,31 @@ async def test_dispatcher_restores_and_resets_event_correlation_id(
     assert correlation_id_context.get() is None
 
 
-def _email_enabled_settings(app: FastAPI) -> Settings:
+def _email_enabled_settings(test_settings: Settings) -> Settings:
     """Enable delivery while preserving the fixture's other settings."""
-    return cast(
-        "Settings",
-        app.state.settings.model_copy(
-            update={
-                "mail": app.state.settings.mail.model_copy(update={"enabled": True})
-            }
-        ),
+    return test_settings.model_copy(
+        update={"mail": test_settings.mail.model_copy(update={"enabled": True})}
     )
 
 
 @pytest.mark.asyncio
 async def test_dispatch_failure_records_error_and_backoff(
-    app: FastAPI, monkeypatch: pytest.MonkeyPatch
+    isolated_session_factory: async_sessionmaker[AsyncSession],
+    test_settings: Settings,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Release a failed claim with capped exponential retry metadata."""
-    event_id = await _seed_verification_event(app)
+    event_id = await _seed_verification_event(isolated_session_factory)
     monkeypatch.setattr(
         "app.notifications.dispatcher.build_mail_service",
         lambda _settings, **_kwargs: _FailingMailService(),
     )
 
     processed = await dispatch_pending_once(
-        app.state.core_session_factory, _email_enabled_settings(app)
+        isolated_session_factory, _email_enabled_settings(test_settings)
     )
 
-    async with app.state.core_session_factory() as session:
+    async with isolated_session_factory() as session:
         row = await session.scalar(
             select(NotificationOutboxDB).where(
                 NotificationOutboxDB.event_id == event_id
@@ -444,11 +449,12 @@ async def test_dispatch_failure_records_error_and_backoff(
 
 @pytest.mark.asyncio
 async def test_invalid_event_payload_is_recorded_as_a_permanent_failure(
-    app: FastAPI,
+    isolated_session_factory: async_sessionmaker[AsyncSession],
+    test_settings: Settings,
 ) -> None:
     """Finalize corrupt persisted data instead of retrying it forever."""
-    event_id = await _seed_verification_event(app)
-    async with app.state.core_session_factory() as session:
+    event_id = await _seed_verification_event(isolated_session_factory)
+    async with isolated_session_factory() as session:
         await session.execute(
             update(NotificationOutboxDB)
             .where(NotificationOutboxDB.event_id == event_id)
@@ -457,10 +463,10 @@ async def test_invalid_event_payload_is_recorded_as_a_permanent_failure(
         await session.commit()
 
     processed = await dispatch_pending_once(
-        app.state.core_session_factory, _email_enabled_settings(app)
+        isolated_session_factory, _email_enabled_settings(test_settings)
     )
 
-    async with app.state.core_session_factory() as session:
+    async with isolated_session_factory() as session:
         row = await session.scalar(
             select(NotificationOutboxDB).where(
                 NotificationOutboxDB.event_id == event_id
@@ -480,19 +486,21 @@ async def test_invalid_event_payload_is_recorded_as_a_permanent_failure(
 
 
 @pytest.mark.asyncio
-async def test_template_error_is_recorded_as_a_permanent_failure(app: FastAPI) -> None:
+async def test_template_error_is_recorded_as_a_permanent_failure(
+    isolated_session_factory: async_sessionmaker[AsyncSession], test_settings: Settings
+) -> None:
     """Do not retry a template that cannot render the same message."""
-    event_id = await _seed_verification_event(app)
+    event_id = await _seed_verification_event(isolated_session_factory)
 
     with patch(
         "app.notifications.dispatcher.build_mail_service",
         return_value=_InvalidTemplateMailService(),
     ):
         processed = await dispatch_pending_once(
-            app.state.core_session_factory, _email_enabled_settings(app)
+            isolated_session_factory, _email_enabled_settings(test_settings)
         )
 
-    async with app.state.core_session_factory() as session:
+    async with isolated_session_factory() as session:
         row = await session.scalar(
             select(NotificationOutboxDB).where(
                 NotificationOutboxDB.event_id == event_id
@@ -509,22 +517,23 @@ async def test_template_error_is_recorded_as_a_permanent_failure(app: FastAPI) -
 
 @pytest.mark.asyncio
 async def test_unhandled_event_is_recorded_as_a_permanent_failure(
-    app: FastAPI,
+    isolated_session_factory: async_sessionmaker[AsyncSession],
+    test_settings: Settings,
 ) -> None:
     """Do not report an absent notification handler as a stale target."""
-    event_id = await _seed_verification_event(app)
+    event_id = await _seed_verification_event(isolated_session_factory)
 
     with patch(
         "app.notifications.dispatcher._notification_builder",
         return_value=_UnhandledNotificationService(),
     ):
         processed = await dispatch_pending_once(
-            app.state.core_session_factory,
-            _email_enabled_settings(app),
+            isolated_session_factory,
+            _email_enabled_settings(test_settings),
             mail_service=_SuccessfulMailService(),  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
         )
 
-    async with app.state.core_session_factory() as session:
+    async with isolated_session_factory() as session:
         row = await session.scalar(
             select(NotificationOutboxDB).where(
                 NotificationOutboxDB.event_id == event_id
@@ -539,11 +548,12 @@ async def test_unhandled_event_is_recorded_as_a_permanent_failure(
 
 @pytest.mark.asyncio
 async def test_invalid_mail_header_is_recorded_as_a_permanent_failure(
-    app: FastAPI,
+    isolated_session_factory: async_sessionmaker[AsyncSession],
+    test_settings: Settings,
 ) -> None:
     """Keep corrupt legacy identity data from causing infinite mail retries."""
-    event_id = await _seed_verification_event(app)
-    async with app.state.core_session_factory() as session:
+    event_id = await _seed_verification_event(isolated_session_factory)
+    async with isolated_session_factory() as session:
         await session.execute(text("PRAGMA ignore_check_constraints = ON"))
         await session.execute(update(UserDB).values(first_name="Invalid\nName"))
         await session.commit()
@@ -551,11 +561,11 @@ async def test_invalid_mail_header_is_recorded_as_a_permanent_failure(
         await session.commit()
 
     processed = await dispatch_pending_once(
-        app.state.core_session_factory,
-        _email_enabled_settings(app),
+        isolated_session_factory,
+        _email_enabled_settings(test_settings),
     )
 
-    async with app.state.core_session_factory() as session:
+    async with isolated_session_factory() as session:
         row = await session.scalar(
             select(NotificationOutboxDB).where(
                 NotificationOutboxDB.event_id == event_id
@@ -571,18 +581,18 @@ async def test_invalid_mail_header_is_recorded_as_a_permanent_failure(
 
 
 @pytest.mark.asyncio
-async def test_missing_rotation_key_keeps_delivery_pending(app: FastAPI) -> None:
+async def test_missing_rotation_key_keeps_delivery_pending(
+    isolated_session_factory: async_sessionmaker[AsyncSession], test_settings: Settings
+) -> None:
     """Retry instead of delivering a link derived with an unrelated new key."""
-    event_id = await _seed_verification_event(app)
-    settings = _email_enabled_settings(app)
+    event_id = await _seed_verification_event(isolated_session_factory)
+    settings = _email_enabled_settings(test_settings)
     with patch(
         "app.notifications.dispatcher.build_mail_service",
         return_value=_SuccessfulMailService(),
     ):
-        assert (
-            await dispatch_pending_once(app.state.core_session_factory, settings) == 1
-        )
-    async with app.state.core_session_factory() as session:
+        assert await dispatch_pending_once(isolated_session_factory, settings) == 1
+    async with isolated_session_factory() as session:
         await session.execute(
             update(NotificationOutboxDB)
             .where(NotificationOutboxDB.event_id == event_id)
@@ -608,11 +618,11 @@ async def test_missing_rotation_key_keeps_delivery_pending(app: FastAPI) -> None
     )
 
     processed = await dispatch_pending_once(
-        app.state.core_session_factory,
+        isolated_session_factory,
         rotated_settings,
     )
 
-    async with app.state.core_session_factory() as session:
+    async with isolated_session_factory() as session:
         row = await session.scalar(
             select(NotificationOutboxDB).where(
                 NotificationOutboxDB.event_id == event_id
@@ -627,15 +637,15 @@ async def test_missing_rotation_key_keeps_delivery_pending(app: FastAPI) -> None
 
 
 @pytest.mark.asyncio
-async def test_disabled_email_discards_without_creating_token(app: FastAPI) -> None:
+async def test_disabled_email_discards_without_creating_token(
+    isolated_session_factory: async_sessionmaker[AsyncSession], test_settings: Settings
+) -> None:
     """Do not invalidate workflow tokens for a transport that cannot deliver."""
-    event_id = await _seed_verification_event(app)
+    event_id = await _seed_verification_event(isolated_session_factory)
 
-    processed = await dispatch_pending_once(
-        app.state.core_session_factory, app.state.settings
-    )
+    processed = await dispatch_pending_once(isolated_session_factory, test_settings)
 
-    async with app.state.core_session_factory() as session:
+    async with isolated_session_factory() as session:
         row = await session.scalar(
             select(NotificationOutboxDB).where(
                 NotificationOutboxDB.event_id == event_id
@@ -651,19 +661,21 @@ async def test_disabled_email_discards_without_creating_token(app: FastAPI) -> N
 
 
 @pytest.mark.asyncio
-async def test_dispatch_stops_before_claiming_more_work(app: FastAPI) -> None:
+async def test_dispatch_stops_before_claiming_more_work(
+    isolated_session_factory: async_sessionmaker[AsyncSession], test_settings: Settings
+) -> None:
     """Honor shutdown before claiming another event from the batch."""
-    event_id = await _seed_verification_event(app)
+    event_id = await _seed_verification_event(isolated_session_factory)
     stop_event = asyncio.Event()
     stop_event.set()
 
     processed = await dispatch_pending_once(
-        app.state.core_session_factory,
-        app.state.settings,
+        isolated_session_factory,
+        test_settings,
         stop_event=stop_event,
     )
 
-    async with app.state.core_session_factory() as session:
+    async with isolated_session_factory() as session:
         row = await session.scalar(
             select(NotificationOutboxDB).where(
                 NotificationOutboxDB.event_id == event_id
@@ -675,9 +687,11 @@ async def test_dispatch_stops_before_claiming_more_work(app: FastAPI) -> None:
 
 
 @pytest.mark.asyncio
-async def test_processed_event_cleanup_is_bounded(app: FastAPI) -> None:
+async def test_processed_event_cleanup_is_bounded(
+    isolated_session_factory: async_sessionmaker[AsyncSession], test_settings: Settings
+) -> None:
     """Drain retained events in bounded batches and honor shutdown."""
-    async with app.state.core_session_factory() as session:
+    async with isolated_session_factory() as session:
         publisher = NotificationOutboxPublisher(session)
         await publisher.publish(
             AccountVerificationRequested(
@@ -704,19 +718,19 @@ async def test_processed_event_cleanup_is_bounded(app: FastAPI) -> None:
             )
         )
         await session.commit()
-    notification_settings = app.state.settings.notification_outbox.model_copy(
+    notification_settings = test_settings.notification_outbox.model_copy(
         update={"cleanup_batch_size": 1}
     )
-    settings = app.state.settings.model_copy(
+    settings = test_settings.model_copy(
         update={"notification_outbox": notification_settings}
     )
 
     deleted = await cleanup_processed_events(
-        app.state.core_session_factory,
+        isolated_session_factory,
         settings,
     )
 
-    async with app.state.core_session_factory() as session:
+    async with isolated_session_factory() as session:
         remaining = await session.scalar(
             select(func.count()).select_from(NotificationOutboxDB)
         )
@@ -728,16 +742,16 @@ async def test_processed_event_cleanup_is_bounded(app: FastAPI) -> None:
     stopped.set()
     assert (
         await drain_processed_events(
-            app.state.core_session_factory, settings, stop_event=stopped
+            isolated_session_factory, settings, stop_event=stopped
         )
         == 0
     )
 
     deleted = await drain_processed_events(
-        app.state.core_session_factory, settings, stop_event=asyncio.Event()
+        isolated_session_factory, settings, stop_event=asyncio.Event()
     )
     assert deleted == expected_remaining
-    async with app.state.core_session_factory() as session:
+    async with isolated_session_factory() as session:
         assert (
             await session.scalar(select(func.count()).select_from(NotificationOutboxDB))
             == 0
