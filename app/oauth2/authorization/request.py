@@ -204,6 +204,7 @@ class AuthorizationRequestService:
                 return AuthorizationConsentPage(
                     client_name=client.name,
                     requested_scope=requested_scope,
+                    redirect_uri=redirect_uri,
                 )
 
         raw_code = create_authorization_code()

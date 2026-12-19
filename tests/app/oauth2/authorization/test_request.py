@@ -86,6 +86,7 @@ async def test_consent_decisions_preserve_callback_and_optional_state(
     if decision is None:
         assert isinstance(result, AuthorizationConsentPage)
         assert result.requested_scope == "read"
+        assert result.redirect_uri == callback
     else:
         assert isinstance(result, AuthorizationRedirect)
         query = parse_qs(urlsplit(result.url).query)
