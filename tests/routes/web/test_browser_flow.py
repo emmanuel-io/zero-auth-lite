@@ -28,6 +28,38 @@ CONTENT_SECURITY_POLICY = (
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("root_path", ["", "/identity"])
+async def test_auth_forms_use_same_origin_paths_behind_https_proxy(
+    app: FastAPI, verified_user_credentials: UserCredentials, root_path: str
+) -> None:
+    """Keep form submissions on the browser origin when the proxy forwards HTTP."""
+    transport = httpx.ASGITransport(app=app, root_path=root_path)
+    async with httpx.AsyncClient(
+        transport=transport,
+        base_url=f"{TEST_ORIGIN}{root_path}",
+        headers={"X-Forwarded-Proto": "https"},
+    ) as client:
+        login_page = await client.get("/login")
+        verify_page = await client.get(
+            "/verify-email", params={"token": "workflow-token-value"}
+        )
+        login = await login_browser(client, verified_user_credentials)
+        assert login.status_code == status.HTTP_204_NO_CONTENT
+        logout_page = await client.get("/logout")
+        device_page = await client.get("/oauth2/device/verify")
+
+    for page, path in (
+        (login_page, "/login"),
+        (verify_page, "/verify-email"),
+        (logout_page, "/logout"),
+        (device_page, "/oauth2/device/verify"),
+    ):
+        assert page.status_code == status.HTTP_200_OK
+        assert f'action="{root_path}{path}"' in page.text
+        _assert_secure_html_headers(page)
+
+
+@pytest.mark.asyncio
 @pytest.mark.parametrize(
     "continuation",
     [
