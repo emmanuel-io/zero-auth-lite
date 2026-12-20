@@ -15,8 +15,8 @@ from app.workflow_tokens.errors import (
 )
 from app.workflow_tokens.service import WorkflowTokenService
 from app.workflow_tokens.settings import WorkflowTokenSettings
-from fastapi import FastAPI
 from sqlalchemy import insert
+from sqlalchemy.ext.asyncio import async_sessionmaker, AsyncSession
 
 from tests.identifiers import deterministic_uuid
 
@@ -24,9 +24,11 @@ from tests.identifiers import deterministic_uuid
 pytestmark = pytest.mark.integration
 
 
-async def seed_user(app: FastAPI, *, email: str) -> int:
+async def seed_user(
+    session_factory: async_sessionmaker[AsyncSession], *, email: str
+) -> int:
     """Create the email row that owns identity workflow tokens."""
-    async with app.state.core_session_factory() as db_session:
+    async with session_factory() as db_session:
         organization = (
             await db_session.execute(
                 insert(OrganizationDB)
@@ -68,10 +70,14 @@ async def seed_user(app: FastAPI, *, email: str) -> int:
 
 
 @pytest.mark.asyncio
-async def test_workflow_token_service_replaces_and_consumes_once(app: FastAPI) -> None:
+async def test_workflow_token_service_replaces_and_consumes_once(
+    isolated_session_factory: async_sessionmaker[AsyncSession],
+) -> None:
     """Assert replacement, purpose checks, and atomic one-time consumption."""
-    user_email_id = await seed_user(app, email="consume@example.com")
-    async with app.state.core_session_factory() as db_session:
+    user_email_id = await seed_user(
+        isolated_session_factory, email="consume@example.com"
+    )
+    async with isolated_session_factory() as db_session:
         service = WorkflowTokenService(
             db_session=db_session, settings=WorkflowTokenSettings()
         )
@@ -115,10 +121,12 @@ async def test_workflow_token_service_replaces_and_consumes_once(app: FastAPI) -
 
 
 @pytest.mark.asyncio
-async def test_workflow_token_service_reuses_unique_source_event(app: FastAPI) -> None:
+async def test_workflow_token_service_reuses_unique_source_event(
+    isolated_session_factory: async_sessionmaker[AsyncSession],
+) -> None:
     """Look up the persisted token metadata used by an outbox retry."""
-    user_email_id = await seed_user(app, email="event@example.com")
-    async with app.state.core_session_factory() as db_session:
+    user_email_id = await seed_user(isolated_session_factory, email="event@example.com")
+    async with isolated_session_factory() as db_session:
         service = WorkflowTokenService(
             db_session=db_session, settings=WorkflowTokenSettings()
         )
@@ -142,11 +150,13 @@ async def test_workflow_token_service_reuses_unique_source_event(app: FastAPI) -
 
 @pytest.mark.asyncio
 async def test_workflow_token_service_consumes_concurrently_only_once(
-    app: FastAPI,
+    isolated_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
     """Allow only one transaction to consume the same workflow token."""
-    user_email_id = await seed_user(app, email="concurrent@example.com")
-    async with app.state.core_session_factory() as db_session:
+    user_email_id = await seed_user(
+        isolated_session_factory, email="concurrent@example.com"
+    )
+    async with isolated_session_factory() as db_session:
         service = WorkflowTokenService(
             db_session=db_session, settings=WorkflowTokenSettings()
         )
@@ -160,7 +170,7 @@ async def test_workflow_token_service_consumes_concurrently_only_once(
         await db_session.commit()
 
     async def consume_once() -> bool:
-        async with app.state.core_session_factory() as db_session:
+        async with isolated_session_factory() as db_session:
             service = WorkflowTokenService(
                 db_session=db_session, settings=WorkflowTokenSettings()
             )
@@ -181,11 +191,13 @@ async def test_workflow_token_service_consumes_concurrently_only_once(
 
 @pytest.mark.asyncio
 async def test_existing_event_cannot_be_rebound_to_another_purpose(
-    app: FastAPI,
+    isolated_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
     """An idempotency key cannot authorize a different credential workflow."""
-    user_email_id = await seed_user(app, email="event-purpose@example.com")
-    async with app.state.core_session_factory() as session:
+    user_email_id = await seed_user(
+        isolated_session_factory, email="event-purpose@example.com"
+    )
+    async with isolated_session_factory() as session:
         service = WorkflowTokenService(
             db_session=session, settings=WorkflowTokenSettings()
         )
@@ -207,11 +219,13 @@ async def test_existing_event_cannot_be_rebound_to_another_purpose(
 
 @pytest.mark.asyncio
 async def test_reusing_a_key_id_with_different_secret_fails_without_changing_token(
-    app: FastAPI,
+    isolated_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
     """Misconfigured rotation must not send a link unlike the persisted digest."""
-    user_email_id = await seed_user(app, email="key-mismatch@example.com")
-    async with app.state.core_session_factory() as session:
+    user_email_id = await seed_user(
+        isolated_session_factory, email="key-mismatch@example.com"
+    )
+    async with isolated_session_factory() as session:
         original = WorkflowTokenService(
             db_session=session, settings=WorkflowTokenSettings()
         )

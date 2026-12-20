@@ -41,7 +41,7 @@ from app.web.composition import (
 )
 from app.web.mail.security import MailReaderSecurityMiddleware
 from app.web.rendering import STATIC_DIR
-from app.web.router import create_web_router
+from app.web.router import include_web_routes
 
 
 if TYPE_CHECKING:
@@ -147,7 +147,7 @@ def create_app(
             logger.info("Including Authentication UI routes")
         if has_management_ui:
             logger.info("Including Management UI routes")
-        app.include_router(create_web_router(settings))
+        include_web_routes(app.router, settings)
     logger.info("Including versioned canonical server API routes")
     app.include_router(create_api_router(settings), prefix=API_PREFIX)
     configure_openapi(app)
