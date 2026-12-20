@@ -10,7 +10,7 @@ WORKDIR /workspace
 RUN apt-get update \
     && apt-get install -y --no-install-recommends tini \
     && rm -rf /var/lib/apt/lists/* \
-    && pip install --no-cache-dir uv==0.13.10
+    && pip install --no-cache-dir uv==0.14.0
 
 RUN groupadd --gid 10001 zero-auth-lite \
     && useradd --uid 10001 --gid 10001 --no-create-home \
