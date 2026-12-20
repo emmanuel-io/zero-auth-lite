@@ -18,11 +18,12 @@ RUN groupadd --gid 10001 zero-auth-lite \
     && install -d -o 10001 -g 10001 /data /run/zero-auth-lite
 
 COPY pyproject.toml uv.lock ./
-RUN uv sync --frozen --no-default-groups --no-install-project
+RUN uv sync --frozen --no-default-groups --no-install-project --compile-bytecode
 
 COPY app ./app
 COPY alembic ./alembic
 COPY alembic.ini ./
+RUN python -m compileall -q app alembic
 
 USER 10001:10001
 
