@@ -71,7 +71,7 @@ async def test_user_can_update_profile_from_account_page(
     refreshed = await client.get(updated.headers["location"])
 
     assert account.status_code == status.HTTP_200_OK
-    assert 'src="/static/vendor/htmx-4.0.0-beta6.min.js"' in account.text
+    assert 'src="/static/vendor/htmx-4.0.2.min.js"' in account.text
     assert "Update your personal profile." in account.text
     assert "verify the new address" in account.text
     assert "<h1>Account</h1>" in account.text

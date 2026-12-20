@@ -304,7 +304,7 @@ async def test_htmx_filter_returns_only_the_replaceable_fragment(
     assert response.status_code == status.HTTP_200_OK
     assert '<div id="user-results" aria-live="polite">' in response.text
     assert "<!doctype html>" not in response.text
-    assert "htmx-4.0.0-beta6.min.js" not in response.text
+    assert "htmx-4.0.2.min.js" not in response.text
 
 
 @pytest.mark.asyncio

@@ -127,9 +127,7 @@ async def test_inbox_empty_state_navigation_assets_and_fragment(
     assert "<html" in full.text
     assert "<html" not in fragment.text
     assert (await client.get("/static/zero-auth-lite.css")).status_code == 200  # noqa: PLR2004
-    assert (
-        await client.get("/static/vendor/htmx-4.0.0-beta6.min.js")
-    ).status_code == 200  # noqa: PLR2004
+    assert (await client.get("/static/vendor/htmx-4.0.2.min.js")).status_code == 200  # noqa: PLR2004
     assert "/mail/" not in (await client.get("/api/docs/openapi.json")).json()["paths"]
 
 
