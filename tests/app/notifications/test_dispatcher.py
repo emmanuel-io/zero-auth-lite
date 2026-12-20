@@ -687,6 +687,40 @@ async def test_dispatch_stops_before_claiming_more_work(
 
 
 @pytest.mark.asyncio
+async def test_dispatcher_leaves_the_next_event_for_the_next_batch(
+    isolated_session_factory: async_sessionmaker[AsyncSession], test_settings: Settings
+) -> None:
+    """Process one event per pass when the configured batch size is one."""
+    first_event = await _seed_verification_event(
+        isolated_session_factory, email="first@example.com"
+    )
+    second_event = await _seed_verification_event(
+        isolated_session_factory, email="second@example.com"
+    )
+    event_ids = {first_event, second_event}
+    settings = test_settings.model_copy(
+        update={
+            "notification_outbox": test_settings.notification_outbox.model_copy(
+                update={"batch_size": 1}
+            )
+        }
+    )
+    processed_events = select(NotificationOutboxDB.event_id).where(
+        NotificationOutboxDB.processed_at.is_not(None)
+    )
+
+    assert await dispatch_pending_once(isolated_session_factory, settings) == 1
+    async with isolated_session_factory() as session:
+        first_batch = set(await session.scalars(processed_events))
+    assert len(first_batch) == 1
+    assert first_batch <= event_ids
+
+    assert await dispatch_pending_once(isolated_session_factory, settings) == 1
+    async with isolated_session_factory() as session:
+        assert set(await session.scalars(processed_events)) == event_ids
+
+
+@pytest.mark.asyncio
 async def test_processed_event_cleanup_is_bounded(
     isolated_session_factory: async_sessionmaker[AsyncSession], test_settings: Settings
 ) -> None:
