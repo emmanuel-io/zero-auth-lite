@@ -93,7 +93,7 @@ class ServerUsersService:
     @staticmethod
     def _search_statement(
         *, criteria: ServerUserSearchCriteriaDTO
-    ) -> Select[tuple[UserDB, OrganizationMembershipDB, UUID]]:
+    ) -> Select[UserDB, OrganizationMembershipDB, UUID]:
         """Build a global user search statement."""
         statement = join_user_search_emails(
             select(UserDB, OrganizationMembershipDB, OrganizationDB.public_id)

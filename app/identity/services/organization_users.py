@@ -90,7 +90,7 @@ class OrganizationUsersService:
 
     def _search_statement(
         self, *, criteria: OrganizationUserSearchCriteriaDTO
-    ) -> Select[tuple[UserDB, OrganizationMembershipDB]]:
+    ) -> Select[UserDB, OrganizationMembershipDB]:
         """Build an organization-scoped user search statement."""
         statement = join_user_search_emails(
             select(UserDB, OrganizationMembershipDB)

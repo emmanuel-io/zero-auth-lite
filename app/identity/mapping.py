@@ -12,7 +12,7 @@ from app.security.roles import Role
 
 
 def to_identity(
-    row: Row[tuple[UserDB, OrganizationMembershipDB, OrganizationDB]],
+    row: Row[UserDB, OrganizationMembershipDB, OrganizationDB],
 ) -> IdentityDTO:
     """Convert one joined user, role, and organization row to an identity."""
     user, membership, organization = row
