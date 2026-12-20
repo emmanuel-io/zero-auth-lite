@@ -1,7 +1,7 @@
 """Single-node process lock for first-run bootstrap."""
 
 import fcntl
-from collections.abc import Iterator
+from collections.abc import Generator
 from contextlib import contextmanager
 from pathlib import Path
 
@@ -9,7 +9,7 @@ from pathlib import Path
 @contextmanager
 def serialized_bootstrap(
     lock_directory: Path, *, lock_filename: str = "initial-operator.lock"
-) -> Iterator[None]:
+) -> Generator[None, None, None]:
     """Serialize bootstrap work with a named lock in a shared runtime directory.
 
     Raises:

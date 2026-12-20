@@ -103,7 +103,7 @@ def configure_application_api_security(
             for requirement in operation["security"]:
                 if not isinstance(requirement, dict):
                     continue
-                normalized = {
+                normalized: dict[str, list[str]] = {
                     scheme: scopes if scheme == "OAuth2AuthorizationCodeBearer" else []
                     for scheme, scopes in requirement.items()
                 }

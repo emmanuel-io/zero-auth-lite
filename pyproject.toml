@@ -73,6 +73,7 @@ follow_imports = "normal"
 plugins = ["pydantic.mypy"]
 
 [tool.pytest.ini_options]
+asyncio_default_fixture_loop_scope = "function"
 markers = [
     "unit: isolated tests without external infrastructure",
     "integration: tests using concrete persistence or infrastructure",

@@ -7,6 +7,7 @@ from urllib.parse import unquote_plus
 
 from fastapi import Depends, Form, HTTPException, Request, Security
 from fastapi.security import HTTPBasic, HTTPBasicCredentials
+from starlette.requests import HTTPConnection  # noqa: TC002
 
 # FastAPI resolves dependency annotations from module globals at runtime.
 from app.db.dependencies import DbSessionDep  # noqa: TC001
@@ -25,7 +26,7 @@ class OAuth2ClientHTTPBasic(HTTPBasic):
     """Translate malformed Basic transport into an OAuth2 client error."""
 
     async def __call__(  # type: ignore[override]
-        self, request: Request
+        self, request: HTTPConnection
     ) -> HTTPBasicCredentials | None:
         """Extract optional credentials without leaking FastAPI's error envelope."""
         try:

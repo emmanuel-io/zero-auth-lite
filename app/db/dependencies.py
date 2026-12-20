@@ -11,7 +11,7 @@ from app.db.errors import DatabaseBusyError
 
 
 if TYPE_CHECKING:
-    from collections.abc import AsyncIterator
+    from collections.abc import AsyncGenerator, AsyncIterator
 
     from sqlalchemy.ext.asyncio import async_sessionmaker, AsyncSession
 
@@ -27,7 +27,7 @@ def is_sqlite_busy_error(exc: OperationalError) -> bool:
 
 
 @asynccontextmanager
-async def database_session(request: Request) -> "AsyncIterator[AsyncSession]":
+async def database_session(request: Request) -> "AsyncGenerator[AsyncSession, None]":
     """Open a SQLAlchemy session that commits on success and rolls back on error."""
     session_factory = request.app.state.core_session_factory
     async with session_factory() as session:
@@ -60,7 +60,7 @@ def get_db_session_factory(request: Request) -> "async_sessionmaker[AsyncSession
 @asynccontextmanager
 async def independent_transaction(
     session_factory: "async_sessionmaker[AsyncSession]",
-) -> "AsyncIterator[AsyncSession]":
+) -> "AsyncGenerator[AsyncSession, None]":
     """Open a new session whose transaction commits only on normal exit."""
     async with session_factory.begin() as session:
         yield session
