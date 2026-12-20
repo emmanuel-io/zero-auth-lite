@@ -4,6 +4,7 @@
 import base64
 import os
 from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from datetime import datetime, UTC
 from pathlib import Path
 from typing import cast, TYPE_CHECKING
@@ -21,13 +22,14 @@ from cryptography.hazmat.primitives.asymmetric import ed25519
 from fastapi import FastAPI
 from pydantic import BaseModel
 from sqlalchemy import insert
-from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.ext.asyncio import async_sessionmaker, AsyncEngine, AsyncSession
 
 from tests.fixtures.auth import UserCredentials
 from tests.identifiers import TEST_USER_CLIENT_ID
 
 
 if TYPE_CHECKING:
+    from app.settings.root import Settings
     from sqlalchemy import Table
 
 
@@ -72,13 +74,13 @@ def _raw_oauth2_key_pair_b64() -> tuple[str, str]:
     )
 
 
-@pytest_asyncio.fixture
-async def app(  # noqa: PLR0915
+@pytest.fixture
+def test_settings(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
     settings_overrides: dict[str, object],
-) -> AsyncIterator[FastAPI]:
-    """Create a FastAPI app with isolated test settings."""
+) -> "Settings":
+    """Build the isolated settings used by the app and service tests."""
     signing_private_key_b64, signing_public_key_b64 = _raw_oauth2_key_pair_b64()
     monkeypatch.setenv(
         "ZA_DB_PATH",
@@ -119,43 +121,8 @@ async def app(  # noqa: PLR0915
     )
     monkeypatch.delenv("ZA_BOOTSTRAP__OPERATOR_EMAIL", raising=False)
     monkeypatch.delenv("ZA_BOOTSTRAP__OPERATOR_PASSWORD", raising=False)
-    from app.db.base import Base
-    from app.db.engine import create_engine, create_session_factory
-    from app.db.models.browser_session import BrowserSessionDB
-    from app.db.models.captured_email import CapturedEmailDB
-    from app.db.models.notification_outbox import NotificationOutboxDB
-    from app.db.models.oauth2_authorization_code import (
-        OAuth2AuthorizationCodeDB,
-    )
-    from app.db.models.oauth2_authorization_transaction import (
-        OAuth2AuthorizationTransactionDB,
-    )
-    from app.db.models.oauth2_client import (
-        OAuth2ClientDB,
-        OAuth2ClientMachineOrganizationDB,
-        OAuth2ClientUserOrganizationDB,
-    )
-    from app.db.models.oauth2_device_authorization import (
-        OAuth2DeviceAuthorizationDB,
-    )
-    from app.db.models.oauth2_session import OAuth2SessionDB
-    from app.db.models.oauth2_token_state import (
-        OAuth2RefreshTokenHistoryDB,
-        OAuth2TokenStateDB,
-    )
-    from app.db.models.organization import OrganizationDB
-    from app.db.models.organization_membership import OrganizationMembershipDB
-    from app.db.models.user import UserDB, UserEmailDB
-    from app.db.models.workflow_token import UserWorkflowTokenDB
-    from app.main import create_app
-    from app.oauth2.signing.keys import (
-        get_signing_key,
-        get_verify_key,
-    )
     from app.settings.root import Settings
 
-    get_signing_key.cache_clear()
-    get_verify_key.cache_clear()
     settings = Settings()
     if settings_overrides:
         section_updates = {
@@ -173,16 +140,40 @@ async def app(  # noqa: PLR0915
                 **section_updates,
             }
         )
-    test_app = create_app(settings)
-    test_app.state.core_engine = create_engine(
-        settings.db_path,
-        echo=settings.db_echo,
+    return settings
+
+
+@asynccontextmanager
+async def _initialized_database(settings: "Settings") -> AsyncIterator[AsyncEngine]:
+    """Create the test schema on a private SQLite engine."""
+    from app.db.base import Base
+    from app.db.engine import create_engine
+    from app.db.models.browser_session import BrowserSessionDB
+    from app.db.models.captured_email import CapturedEmailDB
+    from app.db.models.notification_outbox import NotificationOutboxDB
+    from app.db.models.oauth2_authorization_code import (
+        OAuth2AuthorizationCodeDB,
     )
-    test_app.state.core_session_factory = create_session_factory(
-        test_app.state.core_engine
+    from app.db.models.oauth2_authorization_transaction import (
+        OAuth2AuthorizationTransactionDB,
     )
+    from app.db.models.oauth2_client import (
+        OAuth2ClientMachineOrganizationDB,
+        OAuth2ClientUserOrganizationDB,
+    )
+    from app.db.models.oauth2_device_authorization import (
+        OAuth2DeviceAuthorizationDB,
+    )
+    from app.db.models.oauth2_session import OAuth2SessionDB
+    from app.db.models.oauth2_token_state import (
+        OAuth2RefreshTokenHistoryDB,
+        OAuth2TokenStateDB,
+    )
+    from app.db.models.workflow_token import UserWorkflowTokenDB
+
+    engine = create_engine(settings.db_path, echo=settings.db_echo)
     try:
-        async with test_app.state.core_engine.begin() as conn:
+        async with engine.begin() as conn:
             await conn.run_sync(
                 Base.metadata.create_all,
                 tables=cast(
@@ -208,12 +199,40 @@ async def app(  # noqa: PLR0915
                     ],
                 ),
             )
-        yield test_app
+        yield engine
     finally:
-        await test_app.state.core_engine.dispose()
+        await engine.dispose()
+
+
+@pytest_asyncio.fixture
+async def isolated_session_factory(
+    test_settings: "Settings",
+) -> AsyncIterator[async_sessionmaker[AsyncSession]]:
+    """Provide real SQLite sessions for tests that exercise services directly."""
+    from app.db.engine import create_session_factory
+
+    async with _initialized_database(test_settings) as engine:
+        yield create_session_factory(engine)
+
+
+@pytest_asyncio.fixture
+async def app(test_settings: "Settings") -> AsyncIterator[FastAPI]:
+    """Create a FastAPI app with isolated test settings and a private database."""
+    from app.db.engine import create_session_factory
+    from app.main import create_app
+    from app.oauth2.signing.keys import get_signing_key, get_verify_key
 
     get_signing_key.cache_clear()
     get_verify_key.cache_clear()
+    test_app = create_app(test_settings)
+    try:
+        async with _initialized_database(test_settings) as engine:
+            test_app.state.core_engine = engine
+            test_app.state.core_session_factory = create_session_factory(engine)
+            yield test_app
+    finally:
+        get_signing_key.cache_clear()
+        get_verify_key.cache_clear()
 
 
 @pytest.fixture
