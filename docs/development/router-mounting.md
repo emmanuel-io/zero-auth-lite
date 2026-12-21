@@ -3,7 +3,7 @@ description: >-
   Declare HTTP routes in matching order and keep handler behavior in the owning feature.
 ---
 
-# Compose Routers
+# Register Routes
 
 Use this guide when adding or relocating a route. The
 [composition reference](composition.md) explains the complete application
@@ -27,17 +27,45 @@ Do not move standardized OAuth2 or issuer-derived OIDC routes under `/api/v1`.
 
 ## Declare the Route
 
-`app/route_registration.py` declares paths, methods, route classes, and
-startup feature rules in matching order. The factory registers routes on its own application router.
-The factory also owns middleware and exception handlers.
+`app/main.py` calls `register_routes(app.router, settings)` to register the
+application's HTTP surface. Add each operation once in its functional
+section of `app/route_registration.py` using `router.add_api_route`.
+Keep the handler, its typed inputs, and its dependencies in the owning
+feature. The factory owns middleware and exception handlers.
 
-1. Define the handler in its owning feature module.
-2. Keep typed inputs and dependency parameters on that handler so request
-   validation and OpenAPI use the same declaration.
-3. Add the operation to the matching section of `app/route_registration.py`.
-   Preserve priority for overlapping paths and place fallback routes after
-   the operations they cover.
-4. Check the route's behavior and any OpenAPI changes.
+### Preserve Matching Order
+
+Put literal paths before overlapping parameterized paths. For example,
+`/management/operator/users/new` precedes
+`/management/operator/users/{user_id}`. Put a surface's catch-all last,
+including catch-alls excluded from OpenAPI. When relocating an operation,
+preserve its method, route name, operation ID, response model, and tags.
+Reverse lookups depend on name, parameters, and registration order, including
+where names are shared.
+
+### Preserve Security and Transport Behavior
+
+Keep typed `Query`, `Form`, `Header`, `Cookie`, and `Security` parameters
+on the handler or its dependencies. Check the existing credential types,
+OAuth2 scopes, roles, and CSRF requirements. Supply declaration-level
+dependencies in the registry when the operation requires them, including
+protocol parameter checks and cache controls. Review the generated OpenAPI
+security requirements and exercise both permitted and denied requests.
+
+Use the public `route_class_override` argument for routes with a specialized
+error boundary.
+
+| Route class | Behavior to preserve |
+| --- | --- |
+| `OAuth2ProtocolRoute` | Translate typed request validation failures into OAuth2 protocol errors. |
+| `BrowserPageRoute` | Use browser responses for web form and page errors. |
+| `ManagementPageRoute` | Apply management HTML and HTMX error handling. |
+| `MailPageRoute` | Render capture-reader errors without logging captured message content. |
+
+When modifying one of these routes, exercise its error responses as well as
+successful requests. Changes to OAuth2 operations need runtime protocol-error
+tests and OpenAPI contract tests. Check reverse lookup and startup profile
+tests when a path, name, or feature condition changes.
 
 Feature flags are evaluated when `create_app()` builds the application.
 Changing environment variables or replacing `app.state.settings` afterward
