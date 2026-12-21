@@ -23,9 +23,10 @@ from app.core.errors.common import (
     ObjectNotFoundError,
     UnauthorizedError,
 )
+from app.db.dependencies import DbSessionDep
 from app.db.errors import CheckViolationError
-from app.identity.dependencies import ServerOrganizationsServiceDep
 from app.identity.organizations.dtos import OrganizationCreateDTO, OrganizationUpdateDTO
+from app.identity.services.server_organizations import ServerOrganizationsService
 from app.security.authorization import require_operator_permission
 from app.security.permissions import Permission
 from app.security.principals import UserPrincipalContext
@@ -86,11 +87,14 @@ ServerOrganizationsWriteDep = Annotated[
     responses=AUTH_ERROR_RESPONSES,
 )
 async def list_organizations(
-    organizations_service: ServerOrganizationsServiceDep,
-    _operator_ctx: ServerOrganizationsReadDep,
+    db_session: DbSessionDep,
+    operator_ctx: ServerOrganizationsReadDep,
     query: ServerOrganizationListQueryDep,
 ) -> OrganizationListResponse:
     """List organizations through the server control plane."""
+    organizations_service = ServerOrganizationsService(
+        db_session=db_session, actor_ctx=operator_ctx
+    )
     results = await organizations_service.list(offset=query.offset, limit=query.limit)
     total = await organizations_service.count()
     return OrganizationListResponse(
@@ -109,10 +113,13 @@ async def list_organizations(
 )
 async def create_organization(
     payload: ServerOrganizationCreateRequest,
-    organizations_service: ServerOrganizationsServiceDep,
-    _operator_ctx: ServerOrganizationsWriteDep,
+    db_session: DbSessionDep,
+    operator_ctx: ServerOrganizationsWriteDep,
 ) -> ServerOrganizationResponse:
     """Create an organization through the server control plane."""
+    organizations_service = ServerOrganizationsService(
+        db_session=db_session, actor_ctx=operator_ctx
+    )
     dto = OrganizationCreateDTO(name=payload.name)
     result = await organizations_service.create(dto=dto)
     return server_organization_response(result)
@@ -126,10 +133,13 @@ async def create_organization(
 )
 async def get_organization(
     organization_id: OrganizationIdPath,
-    organizations_service: ServerOrganizationsServiceDep,
-    _operator_ctx: ServerOrganizationsReadDep,
+    db_session: DbSessionDep,
+    operator_ctx: ServerOrganizationsReadDep,
 ) -> ServerOrganizationResponse:
     """Retrieve one organization through the server control plane."""
+    organizations_service = ServerOrganizationsService(
+        db_session=db_session, actor_ctx=operator_ctx
+    )
     result = await organizations_service.get(organization_id=organization_id)
     return server_organization_response(result)
 
@@ -147,10 +157,13 @@ async def get_organization(
 async def patch_organization(
     organization_id: OrganizationIdPath,
     payload: ServerOrganizationPatchRequest,
-    organizations_service: ServerOrganizationsServiceDep,
-    _operator_ctx: ServerOrganizationsWriteDep,
+    db_session: DbSessionDep,
+    operator_ctx: ServerOrganizationsWriteDep,
 ) -> ServerOrganizationResponse:
     """Patch one organization through the server control plane."""
+    organizations_service = ServerOrganizationsService(
+        db_session=db_session, actor_ctx=operator_ctx
+    )
     dto = OrganizationUpdateDTO(name=payload.name)
     result = await organizations_service.update(
         organization_id=organization_id,

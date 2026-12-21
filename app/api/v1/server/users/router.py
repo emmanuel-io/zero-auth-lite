@@ -26,7 +26,9 @@ from app.api.v1.server.users.schemas import (
     ServerUserResponse,
     ServerUserSearchQueryDep,
 )
-from app.identity.dependencies import ServerUsersServiceDep
+from app.db.dependencies import DbSessionDep
+from app.identity.dependencies import UserLifecycleServiceDep
+from app.identity.services.server_users import ServerUsersService
 from app.identity.users.criteria import ServerUserSearchCriteriaDTO
 from app.identity.users.dtos import (
     ServerUserCreateDTO,
@@ -64,11 +66,15 @@ OperatorUsersWriteDep = Annotated[
 )
 async def list_users(
     *,
-    users_service: ServerUsersServiceDep,
-    _operator_ctx: OperatorUsersReadDep,
+    db_session: DbSessionDep,
+    operator_ctx: OperatorUsersReadDep,
+    lifecycle: UserLifecycleServiceDep,
     query: ServerUserSearchQueryDep,
 ) -> ServerUserListResponse:
     """List users through the server control plane."""
+    users_service = ServerUsersService(
+        db_session=db_session, actor_ctx=operator_ctx, lifecycle=lifecycle
+    )
     page = await users_service.search(
         criteria=ServerUserSearchCriteriaDTO(
             q=query.q,
@@ -110,10 +116,14 @@ async def list_users(
 )
 async def create_user(
     payload: ServerUserCreateRequest,
-    users_service: ServerUsersServiceDep,
-    _operator_ctx: OperatorUsersWriteDep,
+    db_session: DbSessionDep,
+    operator_ctx: OperatorUsersWriteDep,
+    lifecycle: UserLifecycleServiceDep,
 ) -> ServerUserResponse:
     """Invite a user through the server control plane."""
+    users_service = ServerUsersService(
+        db_session=db_session, actor_ctx=operator_ctx, lifecycle=lifecycle
+    )
     dto = ServerUserCreateDTO(
         email=payload.email,
         organization_id=payload.organization_id,
@@ -134,10 +144,14 @@ async def create_user(
 )
 async def get_user(
     user_id: UserIdPath,
-    users_service: ServerUsersServiceDep,
-    _operator_ctx: OperatorUsersReadDep,
+    db_session: DbSessionDep,
+    operator_ctx: OperatorUsersReadDep,
+    lifecycle: UserLifecycleServiceDep,
 ) -> ServerUserResponse:
     """Retrieve a user through the server control plane."""
+    users_service = ServerUsersService(
+        db_session=db_session, actor_ctx=operator_ctx, lifecycle=lifecycle
+    )
     dto = await users_service.get(user_id=user_id)
     return server_user_response(dto)
 
@@ -152,10 +166,14 @@ async def get_user(
 )
 async def resend_user_invitation(
     user_id: UserIdPath,
-    users_service: ServerUsersServiceDep,
-    _operator_ctx: OperatorUsersWriteDep,
+    db_session: DbSessionDep,
+    operator_ctx: OperatorUsersWriteDep,
+    lifecycle: UserLifecycleServiceDep,
 ) -> None:
     """Resend an invitation through the server control plane."""
+    users_service = ServerUsersService(
+        db_session=db_session, actor_ctx=operator_ctx, lifecycle=lifecycle
+    )
     await users_service.resend_invitation(user_id=user_id)
 
 
@@ -170,10 +188,14 @@ async def resend_user_invitation(
 async def patch_user(
     user_id: UserIdPath,
     payload: ServerUserPatchRequest,
-    users_service: ServerUsersServiceDep,
-    _operator_ctx: OperatorUsersWriteDep,
+    db_session: DbSessionDep,
+    operator_ctx: OperatorUsersWriteDep,
+    lifecycle: UserLifecycleServiceDep,
 ) -> ServerUserResponse:
     """Patch a user through the server control plane."""
+    users_service = ServerUsersService(
+        db_session=db_session, actor_ctx=operator_ctx, lifecycle=lifecycle
+    )
     values = payload.model_dump(exclude_unset=True, exclude={"organization_id"})
     if "organization_id" in payload.model_fields_set:
         values["organization_id"] = payload.organization_id
@@ -196,10 +218,14 @@ async def patch_user(
 async def replace_user(
     user_id: UserIdPath,
     payload: ServerUserReplaceRequest,
-    users_service: ServerUsersServiceDep,
-    _operator_ctx: OperatorUsersWriteDep,
+    db_session: DbSessionDep,
+    operator_ctx: OperatorUsersWriteDep,
+    lifecycle: UserLifecycleServiceDep,
 ) -> ServerUserResponse:
     """Replace a user through the server control plane."""
+    users_service = ServerUsersService(
+        db_session=db_session, actor_ctx=operator_ctx, lifecycle=lifecycle
+    )
     dto = ServerUserReplaceDTO(
         organization_id=payload.organization_id,
         email=payload.email,
@@ -227,9 +253,13 @@ async def replace_user(
 )
 async def delete_user(
     user_id: UserIdPath,
-    users_service: ServerUsersServiceDep,
-    _operator_ctx: OperatorUsersWriteDep,
+    db_session: DbSessionDep,
+    operator_ctx: OperatorUsersWriteDep,
+    lifecycle: UserLifecycleServiceDep,
 ) -> Response:
     """Delete a user through the server control plane."""
+    users_service = ServerUsersService(
+        db_session=db_session, actor_ctx=operator_ctx, lifecycle=lifecycle
+    )
     await users_service.delete(user_id=user_id)
     return Response(status_code=status.HTTP_204_NO_CONTENT)

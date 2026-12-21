@@ -19,7 +19,9 @@ from app.api.v1.me.schemas import (
 from app.browser_sessions.response_transport import (
     request_session_cookie_clear_on_success,
 )
-from app.identity.dependencies import BrowserUserSelfServiceDep, UserSelfServiceDep
+from app.db.dependencies import DbSessionDep
+from app.identity.dependencies import BrowserUserSelfServiceDep, UserLifecycleServiceDep
+from app.identity.services.self import UserSelfService
 from app.identity.users.dtos import (
     UserPasswordChangeDTO,
     UserSelfPatchDTO,
@@ -42,16 +44,20 @@ browser_account_router = APIRouter(tags=[IDENTITY_PROFILE_V1_TAG])
     responses=PROFILE_AUTH_ERROR_RESPONSES,
 )
 async def get_me(
-    _principal: Annotated[
+    principal: Annotated[
         UserPrincipalContext,
         Security(
             require_permission(Permission.PROFILE_READ),
             scopes=[Permission.PROFILE_READ.value],
         ),
     ],
-    user_service: UserSelfServiceDep,
+    db_session: DbSessionDep,
+    lifecycle: UserLifecycleServiceDep,
 ) -> CurrentUserProfileResponse:
     """Retrieve the authenticated user's identity profile."""
+    user_service = UserSelfService(
+        db_session=db_session, user_ctx=principal, lifecycle=lifecycle
+    )
     dto = await user_service.read()
     return current_user_profile_response(dto)
 
@@ -64,7 +70,7 @@ async def get_me(
     responses=PROFILE_WRITE_ERROR_RESPONSES,
 )
 async def patch_me(
-    _principal: Annotated[
+    principal: Annotated[
         UserPrincipalContext,
         Security(
             require_permission(Permission.PROFILE_WRITE),
@@ -72,9 +78,13 @@ async def patch_me(
         ),
     ],
     payload: CurrentUserProfilePatchRequest,
-    user_service: UserSelfServiceDep,
+    db_session: DbSessionDep,
+    lifecycle: UserLifecycleServiceDep,
 ) -> CurrentUserProfileResponse:
     """Patch the authenticated user's identity profile."""
+    user_service = UserSelfService(
+        db_session=db_session, user_ctx=principal, lifecycle=lifecycle
+    )
     dto = UserSelfPatchDTO(**payload.model_dump(exclude_unset=True))
     result = await user_service.patch(data=dto)
     return current_user_profile_response(result)

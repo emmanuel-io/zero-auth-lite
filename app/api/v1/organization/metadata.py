@@ -19,9 +19,10 @@ from app.core.errors.common import (
     ObjectNotFoundError,
     UnauthorizedError,
 )
+from app.db.dependencies import DbSessionDep
 from app.db.errors import CheckViolationError
-from app.identity.dependencies import OrganizationMetadataServiceDep
 from app.identity.organizations.dtos import OrganizationUpdateDTO
+from app.identity.services.organization_metadata import OrganizationMetadataService
 from app.openapi_tags import ORGANIZATION_ADMINISTRATION_V1_TAG
 from app.security.authorization import require_organization_admin_permission
 from app.security.permissions import Permission
@@ -53,16 +54,19 @@ router = APIRouter(tags=[ORGANIZATION_ADMINISTRATION_V1_TAG])
     | {200: {"description": "Organization retrieved successfully."}},
 )
 async def get_current_organization(
-    _principal: Annotated[
+    principal: Annotated[
         UserPrincipalContext,
         Security(
             require_organization_admin_permission(Permission.ORGANIZATION_READ),
             scopes=[Permission.ORGANIZATION_READ.value],
         ),
     ],
-    organization_service: OrganizationMetadataServiceDep,
+    db_session: DbSessionDep,
 ) -> CurrentOrganizationResponse:
     """Retrieve metadata for the authenticated user's organization."""
+    organization_service = OrganizationMetadataService(
+        db_session=db_session, actor_ctx=principal
+    )
     dto = await organization_service.get()
     return current_organization_response(dto)
 
@@ -93,7 +97,7 @@ async def get_current_organization(
     | {200: {"description": "Organization patched successfully."}},
 )
 async def patch_current_organization(
-    _admin_ctx: Annotated[
+    admin_ctx: Annotated[
         UserPrincipalContext,
         Security(
             require_organization_admin_permission(Permission.ORGANIZATION_WRITE),
@@ -101,9 +105,12 @@ async def patch_current_organization(
         ),
     ],
     payload: CurrentOrganizationPatchRequest,
-    organization_service: OrganizationMetadataServiceDep,
+    db_session: DbSessionDep,
 ) -> CurrentOrganizationResponse:
     """Patch metadata for the authenticated administrator's organization."""
+    organization_service = OrganizationMetadataService(
+        db_session=db_session, actor_ctx=admin_ctx
+    )
     dto = OrganizationUpdateDTO(name=payload.name)
     result = await organization_service.update(dto=dto)
     return current_organization_response(result)
