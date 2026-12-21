@@ -55,6 +55,49 @@ async def test_outbox_polling_recovers_and_cleans_up_before_shutdown(
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("maintenance_fails", [False, True])
+async def test_full_batch_waits_before_polling_again(
+    monkeypatch: pytest.MonkeyPatch, *, maintenance_fails: bool
+) -> None:
+    """Schedule the next poll and retain the regular wait on cycle errors."""
+    settings = Settings()
+    stop = asyncio.Event()
+    waits = []
+
+    async def dispatch_batch(*_args: object, **_kwargs: object) -> int:
+        if dispatch.await_count == 1:
+            return settings.notification_outbox.batch_size
+        return 0
+
+    async def wait_for_stop(
+        waiter: Coroutine[Any, Any, object], **kwargs: float
+    ) -> None:
+        waiter.close()
+        waits.append(kwargs["timeout"])
+        if maintenance_fails or dispatch.await_count != 1:
+            stop.set()
+
+    dispatch = AsyncMock(side_effect=dispatch_batch)
+    maintenance = AsyncMock(
+        side_effect=RuntimeError("cleanup failed") if maintenance_fails else None
+    )
+    monkeypatch.setattr(dispatcher, "dispatch_pending_once", dispatch)
+    monkeypatch.setattr(dispatcher, "drain_processed_events", maintenance)
+    monkeypatch.setattr(dispatcher, "drain_workflow_token_cleanup", AsyncMock())
+    monkeypatch.setattr(dispatcher, "drain_capture_cleanup", AsyncMock())
+    monkeypatch.setattr(asyncio, "wait_for", wait_for_stop)
+
+    await dispatcher.run_outbox_dispatcher(
+        AsyncMock(), settings, stop, mail_service=None
+    )
+
+    assert dispatch.await_count == (1 if maintenance_fails else 2)
+    poll_interval = settings.notification_outbox.poll_interval_seconds
+    assert waits == ([poll_interval] if maintenance_fails else [0.1, poll_interval])
+    maintenance.assert_awaited_once()
+
+
+@pytest.mark.asyncio
 async def test_outbox_polling_does_not_dispatch_after_shutdown(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
