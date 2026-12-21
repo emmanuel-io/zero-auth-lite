@@ -3,6 +3,7 @@
 import asyncio
 from datetime import datetime, timedelta, UTC
 from logging import getLogger
+from time import monotonic
 from uuid import uuid4
 
 from asgi_correlation_id.context import correlation_id as correlation_id_context
@@ -34,6 +35,8 @@ from app.workflow_tokens.service import WorkflowTokenService
 
 
 logger = getLogger(__name__)
+_MAX_FULL_BATCH_PAUSE_SECONDS = 0.25
+_FULL_BATCH_PAUSE_FRACTION = 0.25
 
 
 class PermanentOutboxError(Exception):
@@ -299,9 +302,12 @@ async def run_outbox_dispatcher(
     """Poll the outbox until worker shutdown is requested."""
     worker_id = uuid4().hex
     cleanup_after = 0.0
+    poll_interval = settings.notification_outbox.poll_interval_seconds
     while not stop_event.is_set():
+        delay = poll_interval
+        started = monotonic()
         try:
-            await dispatch_pending_once(
+            finalized = await dispatch_pending_once(
                 session_factory,
                 settings,
                 worker_id=worker_id,
@@ -330,10 +336,17 @@ async def run_outbox_dispatcher(
         except Exception:
             # A database outage must not permanently kill the worker.
             logger.exception("Outbox polling failed worker_id=%s", worker_id)
+        else:
+            if finalized == settings.notification_outbox.batch_size:
+                delay = min(
+                    poll_interval,
+                    _MAX_FULL_BATCH_PAUSE_SECONDS,
+                    (monotonic() - started) * _FULL_BATCH_PAUSE_FRACTION,
+                )
         try:
             await asyncio.wait_for(
                 stop_event.wait(),
-                timeout=settings.notification_outbox.poll_interval_seconds,
+                timeout=delay,
             )
         except TimeoutError:
             continue
