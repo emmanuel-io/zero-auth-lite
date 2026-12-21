@@ -26,7 +26,7 @@ Run the project checks through the maintained wrapper:
 
 The GitHub Quality workflow runs on pull requests and pushes to `main`. It
 checks Ruff linting and formatting, runs mypy, and executes the test suite on
-Python 3.12 and 3.14.
+Python 3.12, 3.13, and 3.14.
 The Documentation workflow separately checks executable snippets and builds
 the documentation with strict validation.
 
