@@ -1,4 +1,4 @@
-FROM python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016 AS base
+FROM python:3.14.11-slim-trixie@sha256:f184ac0582d6fbb935f7398493e0e2dc0a378afb0ee0ce9fe9cf42529e419f76 AS base
 
 ENV PATH="/opt/venv/bin:$PATH"
 ENV PYTHONDONTWRITEBYTECODE=1
@@ -10,7 +10,7 @@ WORKDIR /workspace
 RUN apt-get update \
     && apt-get install -y --no-install-recommends tini \
     && rm -rf /var/lib/apt/lists/* \
-    && pip install --no-cache-dir uv==0.13.10
+    && pip install --no-cache-dir uv==0.14.0
 
 RUN groupadd --gid 10001 zero-auth-lite \
     && useradd --uid 10001 --gid 10001 --no-create-home \

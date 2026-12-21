@@ -1,6 +1,8 @@
 """Integration tests for persisted authorization and token state constraints."""
 
 import sqlite3
+from collections.abc import Iterator
+from contextlib import closing
 from pathlib import Path
 
 import pytest
@@ -13,14 +15,17 @@ NOW = "2026-08-18 12:00:00"
 
 
 @pytest.fixture
-def connection(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> sqlite3.Connection:
-    """Return a SQLite connection migrated to the current canonical head."""
+def connection(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> Iterator[sqlite3.Connection]:
+    """Provide a migrated SQLite connection and close it after the test."""
     database_path = tmp_path / "state-constraints.db"
     monkeypatch.setenv("ZA_DB_PATH", str(database_path))
     config = Config(str(PROJECT_ROOT / "alembic.ini"))
     config.set_main_option("script_location", str(PROJECT_ROOT / "alembic"))
     command.upgrade(config, "head")
-    return sqlite3.connect(database_path)
+    with closing(sqlite3.connect(database_path)) as connection:
+        yield connection
 
 
 def test_authorization_transaction_requires_a_complete_principal(

@@ -200,7 +200,7 @@ async def test_builtin_ui_serves_its_stylesheet(client: httpx.AsyncClient) -> No
 
     assert page.status_code == status.HTTP_200_OK
     assert 'href="/static/zero-auth-lite.css"' in page.text
-    assert "/static/vendor/htmx-4.0.0-beta6.min.js" not in page.text
+    assert "/static/vendor/htmx-4.0.2.min.js" not in page.text
     assert stylesheet.status_code == status.HTTP_200_OK
     assert stylesheet.headers["Content-Type"].startswith("text/css")
     assert "--content-width" in stylesheet.text

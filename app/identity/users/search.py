@@ -1,7 +1,6 @@
 """Shared SQL construction for user-administration searches."""
 
 from collections.abc import Mapping
-from typing import Any
 
 from sqlalchemy import and_, func
 from sqlalchemy.orm import aliased
@@ -25,9 +24,9 @@ CurrentEmail = aliased(UserEmailDB, name="current_email")
 PendingEmail = aliased(UserEmailDB, name="pending_email")
 
 
-def join_user_search_emails[SelectedRow: tuple[Any, ...]](
-    statement: Select[SelectedRow],
-) -> Select[SelectedRow]:
+def join_user_search_emails[*SelectedColumns](
+    statement: Select[*SelectedColumns],
+) -> Select[*SelectedColumns]:
     """Join the current and optional pending email used by user searches."""
     return statement.join(
         CurrentEmail,
@@ -78,12 +77,12 @@ def user_search_filters(
     )
 
 
-def apply_user_search_sort[SelectedRow: tuple[Any, ...]](
-    statement: Select[SelectedRow],
+def apply_user_search_sort[*SelectedColumns](
+    statement: Select[*SelectedColumns],
     *,
     sort: str | None,
     additional_sorts: Mapping[str, SortValue] | None = None,
-) -> Select[SelectedRow]:
+) -> Select[*SelectedColumns]:
     """Apply shared user sorts plus explicitly supplied service-specific sorts."""
     allowed: dict[str, SortValue] = {
         "email": (func.lower(CurrentEmail.email), UserDB.id),

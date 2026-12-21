@@ -44,4 +44,4 @@ def configure_openapi(app: FastAPI) -> None:
         document_request_id_response_header(schema)
         return schema
 
-    app.openapi = application_openapi  # type: ignore[method-assign]  # ty: ignore[invalid-assignment]
+    app.openapi = application_openapi  # type: ignore[method-assign]

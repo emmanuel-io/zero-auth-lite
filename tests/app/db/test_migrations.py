@@ -2,6 +2,7 @@
 
 import logging
 import sqlite3
+from contextlib import closing
 from pathlib import Path
 from unittest.mock import patch
 
@@ -100,7 +101,7 @@ def test_initial_migration_creates_the_canonical_schema(
     config = _alembic_config(database_path=database_path, monkeypatch=monkeypatch)
     command.upgrade(config, "head")
 
-    with sqlite3.connect(database_path) as connection:
+    with closing(sqlite3.connect(database_path)) as connection, connection:
         revision = connection.execute(
             "SELECT version_num FROM alembic_version"
         ).fetchone()
@@ -259,7 +260,7 @@ def test_terminal_cleanup_queries_use_partial_indexes(
     config = _alembic_config(database_path=database_path, monkeypatch=monkeypatch)
     command.upgrade(config, "head")
 
-    with sqlite3.connect(database_path) as connection:
+    with closing(sqlite3.connect(database_path)) as connection, connection:
         connection.executemany(
             "INSERT INTO oauth2_authorization_code "
             "(code_hash, client_id, redirect_uri, scope, code_challenge, "
@@ -358,7 +359,7 @@ def test_initial_migration_downgrades_to_an_empty_schema(
     command.upgrade(config, "head")
     command.downgrade(config, "base")
 
-    with sqlite3.connect(database_path) as connection:
+    with closing(sqlite3.connect(database_path)) as connection, connection:
         tables = {
             row[0]
             for row in connection.execute(
@@ -392,13 +393,13 @@ def test_capture_forward_upgrade_constraints_and_query_plans(
     database_path = tmp_path / "capture-forward.db"
     config = _alembic_config(database_path=database_path, monkeypatch=monkeypatch)
     command.upgrade(config, "20260917_0001")
-    with sqlite3.connect(database_path) as connection:
+    with closing(sqlite3.connect(database_path)) as connection, connection:
         connection.execute(
             "INSERT INTO organization (name, public_id) VALUES (?, ?)",
             ("preserved", "00000000000000000000000000000001"),
         )
     command.upgrade(config, "head")
-    with sqlite3.connect(database_path) as connection:
+    with closing(sqlite3.connect(database_path)) as connection, connection:
         assert connection.execute("SELECT name FROM organization").fetchall() == [
             ("preserved",)
         ]
@@ -448,7 +449,7 @@ def test_capture_forward_upgrade_constraints_and_query_plans(
         )
         assert connection.execute("SELECT id FROM captured_email").fetchone()[0] > 100  # noqa: PLR2004
     command.downgrade(config, "20260917_0001")
-    with sqlite3.connect(database_path) as connection:
+    with closing(sqlite3.connect(database_path)) as connection, connection:
         assert connection.execute("SELECT name FROM organization").fetchall() == [
             ("preserved",)
         ]

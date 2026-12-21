@@ -1,5 +1,6 @@
 """Client-safe errors for SQLite persistence failures."""
 
+from collections.abc import Mapping
 from typing import ClassVar
 
 from fastapi import status
@@ -14,7 +15,7 @@ class DatabaseBusyError(AppError):
     code = "DATABASE_BUSY"
     message = "The database is temporarily busy. Retry the request."
     status = status.HTTP_503_SERVICE_UNAVAILABLE
-    headers: ClassVar[dict[str, str]] = {"Retry-After": "1"}
+    headers: ClassVar[Mapping[str, str]] = {"Retry-After": "1"}
 
 
 class ConstraintViolationError(DataConflictError):

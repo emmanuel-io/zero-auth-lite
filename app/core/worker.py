@@ -2,7 +2,7 @@
 
 import asyncio
 import signal
-from collections.abc import Iterator
+from collections.abc import Generator
 from contextlib import contextmanager, suppress
 
 
@@ -24,7 +24,7 @@ def install_stop_signal_handlers(
 @contextmanager
 def worker_stop_event(
     external_stop_event: asyncio.Event | None = None,
-) -> Iterator[asyncio.Event]:
+) -> Generator[asyncio.Event, None, None]:
     """Provide cooperative shutdown and own signals only for process execution."""
     stop_event = external_stop_event or asyncio.Event()
     installed_signals = (

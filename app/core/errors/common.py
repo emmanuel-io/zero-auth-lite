@@ -1,5 +1,6 @@
 """Common application errors serialized by the server error handler."""
 
+from collections.abc import Mapping
 from typing import ClassVar
 
 from fastapi import status
@@ -45,16 +46,16 @@ class UnauthorizedError(AppError):
     code = "UNAUTHORIZED"
     message = "Unauthorized operation."
     status = status.HTTP_401_UNAUTHORIZED
-    headers: ClassVar[dict[str, str]] = {"WWW-Authenticate": "Bearer"}
+    headers: ClassVar[Mapping[str, str]] = {"WWW-Authenticate": "Bearer"}
 
 
 class SessionUnauthorizedError(UnauthorizedError):
     """Raised when session authentication is the only available transport."""
 
-    headers: ClassVar[dict[str, str]] = {"WWW-Authenticate": "Session"}
+    headers: ClassVar[Mapping[str, str]] = {"WWW-Authenticate": "Session"}
 
 
 class ApplicationAuthenticationRequiredError(UnauthorizedError):
     """Raised when application APIs accept either enabled authentication transport."""
 
-    headers: ClassVar[dict[str, str]] = {"WWW-Authenticate": "Bearer, Session"}
+    headers: ClassVar[Mapping[str, str]] = {"WWW-Authenticate": "Bearer, Session"}

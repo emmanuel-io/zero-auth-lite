@@ -1,6 +1,6 @@
 """Database lifecycle helpers for dedicated workers."""
 
-from collections.abc import AsyncIterator
+from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from typing import TYPE_CHECKING
 
@@ -17,7 +17,7 @@ if TYPE_CHECKING:
 @asynccontextmanager
 async def open_worker_database(
     settings: "Settings",
-) -> AsyncIterator["async_sessionmaker[AsyncSession]"]:
+) -> AsyncGenerator["async_sessionmaker[AsyncSession]", None]:
     """Open one migrated worker database and always dispose its engine."""
     engine = create_engine(settings.db_path, echo=settings.db_echo)
     try:

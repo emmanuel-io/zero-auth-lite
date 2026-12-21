@@ -108,7 +108,7 @@ async def test_combined_role_user_can_open_both_management_interfaces(
     expected_selects = 3 if reuse_session else 4
     assert len(organization_queries) == expected_selects
     assert len(operator_queries) == expected_selects
-    asset = await client.get("/static/vendor/htmx-4.0.0-beta6.min.js")
+    asset = await client.get("/static/vendor/htmx-4.0.2.min.js")
 
     assert organization.status_code == status.HTTP_200_OK
     assert operator.status_code == status.HTTP_200_OK
@@ -120,7 +120,7 @@ async def test_combined_role_user_can_open_both_management_interfaces(
     assert 'class="app-nav app-nav--desktop"' in operator.text
     assert 'href="/management/account"' in operator.text
     assert 'href="https://frontend.test/logout"' in operator.text
-    assert 'src="/static/vendor/htmx-4.0.0-beta6.min.js"' in operator.text
+    assert 'src="/static/vendor/htmx-4.0.2.min.js"' in operator.text
     assert "script-src 'self'" in operator.headers["Content-Security-Policy"]
     assert "connect-src 'self'" in operator.headers["Content-Security-Policy"]
     assert asset.status_code == status.HTTP_200_OK

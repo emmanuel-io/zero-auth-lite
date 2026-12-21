@@ -1,5 +1,6 @@
 """Session authentication exceptions."""
 
+from collections.abc import Mapping
 from typing import ClassVar
 
 from fastapi import status
@@ -16,7 +17,7 @@ class BrowserSessionInvalidError(AppError):
     code = "INVALID_SESSION"
     message = "Invalid session"
     status = status.HTTP_401_UNAUTHORIZED
-    headers: ClassVar[dict[str, str]] = {
+    headers: ClassVar[Mapping[str, str]] = {
         "WWW-Authenticate": "Session",
         **NO_STORE_HEADERS,
     }
