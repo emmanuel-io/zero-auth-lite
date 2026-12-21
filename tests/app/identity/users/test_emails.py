@@ -38,7 +38,9 @@ async def test_normalized_email_lookup_uses_active_address_index(
         plan = await connection.exec_driver_sql(
             f"EXPLAIN QUERY PLAN {compiled}", parameters
         )
-        details = " ".join(row[3] for row in plan)
+        details = " ".join(row[3] for row in plan).replace(
+            "USING COVERING INDEX", "USING INDEX"
+        )
     assert "SEARCH user_email USING INDEX uq_user_email_active_normalized" in details
 
 

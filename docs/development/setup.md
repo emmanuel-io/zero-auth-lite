@@ -5,8 +5,9 @@ description: >-
 
 # Development Setup
 
-ZeroAuthLite requires Python 3.12 or newer and uses `uv` to manage its development
-environment.
+ZeroAuthLite defaults to Python 3.14 for development and standalone containers.
+The minimum supported version is Python 3.12. Set `UV_PYTHON=3.12` in your
+development shell to select that version for `uv` commands.
 
 ```bash
 uv sync --all-groups --all-extras
@@ -24,7 +25,8 @@ Run the project checks through the maintained wrapper:
 ```
 
 The GitHub Quality workflow runs on pull requests and pushes to `main`. It
-checks Ruff linting and formatting, runs mypy, and executes the test suite.
+checks Ruff linting and formatting, runs mypy, and executes the test suite on
+Python 3.12 and 3.14.
 The Documentation workflow separately checks executable snippets and builds
 the documentation with strict validation.
 
