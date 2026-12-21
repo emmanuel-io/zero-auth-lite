@@ -6,8 +6,8 @@ from app.openapi_tags import MANAGEMENT_UI_TAG
 from app.settings.root import Settings
 from app.web.management.account import router as account_router
 from app.web.management.dashboard import management_dashboard
-from app.web.management.operator import create_operator_ui_router
-from app.web.management.organization import create_organization_ui_router
+from app.web.management.operator import include_operator_ui_routes
+from app.web.management.organization import include_organization_ui_routes
 from app.web.routes import ManagementPageRoute
 
 
@@ -29,9 +29,9 @@ def create_management_ui_router(settings: Settings) -> APIRouter:
     )
     router.include_router(account_router, prefix="/account")
     if settings.ui.organization_admin_enabled:
-        router.include_router(create_organization_ui_router(settings))
+        include_organization_ui_routes(router, settings)
     if settings.ui.operator_enabled:
-        router.include_router(create_operator_ui_router(settings))
+        include_operator_ui_routes(router, settings)
     router.add_api_route(
         "/{unmatched_path:path}",
         management_page_not_found,

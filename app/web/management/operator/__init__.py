@@ -1,6 +1,6 @@
 """Server-operator browser administration."""
 
-from app.web.management.operator.router import create_operator_ui_router
+from app.web.management.operator.router import include_operator_ui_routes
 
 
-__all__ = ["create_operator_ui_router"]
+__all__ = ["include_operator_ui_routes"]
