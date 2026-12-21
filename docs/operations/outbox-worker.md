@@ -20,6 +20,14 @@ mail service and template environment for its complete lifetime, plus a TLS
 context when SMTP uses TLS. Capture reuses the process database session factory.
 It does not apply deployment-owned request controls.
 
+The dispatcher claims one event at a time and attempts up to
+`notification_outbox.batch_size` events in each cycle. When every slot in
+the batch reaches a recorded terminal outcome, the worker yields to other
+tasks and starts another cycle. It waits up to
+`notification_outbox.poll_interval_seconds` after a partial batch, an
+empty poll, or a cycle error. The wait ends early on shutdown. Individual
+delivery retries still use the event's persisted next eligible time.
+
 Compose starts one `outbox-worker` service automatically.
 For a direct run, start the command in a second terminal after loading the same
 environment. For a managed deployment, define it as a separate service beside
