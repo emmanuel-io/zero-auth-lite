@@ -56,20 +56,17 @@ async def test_outbox_polling_recovers_and_cleans_up_before_shutdown(
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("maintenance_fails", [False, True])
-async def test_full_batch_yields_before_polling_again(
+async def test_full_batch_waits_before_polling_again(
     monkeypatch: pytest.MonkeyPatch, *, maintenance_fails: bool
 ) -> None:
-    """Continue after terminal progress and retain the wait on cycle errors."""
+    """Schedule the next poll and retain the regular wait on cycle errors."""
     settings = Settings()
     stop = asyncio.Event()
-    sibling = asyncio.Event()
     waits = []
 
     async def dispatch_batch(*_args: object, **_kwargs: object) -> int:
         if dispatch.await_count == 1:
-            asyncio.get_running_loop().call_soon(sibling.set)
             return settings.notification_outbox.batch_size
-        assert sibling.is_set()
         return 0
 
     async def wait_for_stop(
@@ -77,7 +74,8 @@ async def test_full_batch_yields_before_polling_again(
     ) -> None:
         waiter.close()
         waits.append(kwargs["timeout"])
-        stop.set()
+        if maintenance_fails or dispatch.await_count != 1:
+            stop.set()
 
     dispatch = AsyncMock(side_effect=dispatch_batch)
     maintenance = AsyncMock(
@@ -94,7 +92,8 @@ async def test_full_batch_yields_before_polling_again(
     )
 
     assert dispatch.await_count == (1 if maintenance_fails else 2)
-    assert waits == [settings.notification_outbox.poll_interval_seconds]
+    poll_interval = settings.notification_outbox.poll_interval_seconds
+    assert waits == ([poll_interval] if maintenance_fails else [0.1, poll_interval])
     maintenance.assert_awaited_once()
 
 
