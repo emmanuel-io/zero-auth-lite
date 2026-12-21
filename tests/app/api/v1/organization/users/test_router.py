@@ -142,7 +142,6 @@ async def test_user_collection_routes_call_service() -> None:
     service = FakeOrganizationUsersService()
 
     create_response = await create_organization_user(
-        _admin_ctx=None,  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
         payload=OrganizationUserCreateRequest(
             email="new@example.com", password=TEST_PASSWORD
         ),
@@ -150,7 +149,6 @@ async def test_user_collection_routes_call_service() -> None:
     )
     list_response = await list_users(
         users_service=service,  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
-        _admin_ctx=None,  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
         query=OrganizationUserSearchQuery(
             offset=TEST_LIST_OFFSET,
             limit=TEST_LIST_LIMIT,
@@ -173,7 +171,6 @@ async def test_user_list_filters_by_active_and_verified() -> None:
 
     await list_users(
         users_service=service,  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
-        _admin_ctx=None,  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
         query=OrganizationUserSearchQuery(active=True, email_verified=False),
     )
 
@@ -195,7 +192,6 @@ async def test_user_list_sorts_by_active_and_verified() -> None:
 
         await list_users(
             users_service=service,  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
-            _admin_ctx=None,  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
             query=OrganizationUserSearchQuery(sort=sort_key),
         )
 
@@ -212,11 +208,9 @@ async def test_user_item_routes_parse_public_ids() -> None:
     get_response = await get_user(
         users_service=service,  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
         user_id=path_id,
-        _admin_ctx=None,  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
     )
     replace_response = await replace_user(
         user_id=path_id,
-        _admin_ctx=None,  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
         payload=OrganizationUserReplaceRequest(
             email="updated@example.com",
             first_name="Updated",
@@ -228,13 +222,11 @@ async def test_user_item_routes_parse_public_ids() -> None:
     )
     patch_response = await patch_user(
         user_id=path_id,
-        _admin_ctx=None,  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
         payload=OrganizationUserPatchRequest(email="patched@example.com"),
         users_service=service,  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
     )
     delete_response = await delete_user(
         user_id=path_id,
-        _admin_ctx=None,  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
         users_service=service,  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
     )
 

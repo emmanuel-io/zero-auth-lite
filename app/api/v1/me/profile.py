@@ -2,7 +2,7 @@
 
 from typing import Annotated
 
-from fastapi import APIRouter, Request, Response, Security, status
+from fastapi import APIRouter, Depends, Request, Response, Security, status
 
 from app.api.v1.me.mapping import current_user_profile_response
 from app.api.v1.me.openapi_responses import (
@@ -19,7 +19,9 @@ from app.api.v1.me.schemas import (
 from app.browser_sessions.response_transport import (
     request_session_cookie_clear_on_success,
 )
-from app.identity.dependencies import BrowserUserSelfServiceDep, UserSelfServiceDep
+from app.db.dependencies import DbSessionDep
+from app.identity.dependencies import BrowserUserSelfServiceDep, UserLifecycleServiceDep
+from app.identity.services.self import UserSelfService
 from app.identity.users.dtos import (
     UserPasswordChangeDTO,
     UserSelfPatchDTO,
@@ -34,6 +36,60 @@ router = APIRouter(tags=[IDENTITY_PROFILE_V1_TAG])
 browser_account_router = APIRouter(tags=[IDENTITY_PROFILE_V1_TAG])
 
 
+UserProfileReadDep = Annotated[
+    UserPrincipalContext,
+    Security(
+        require_permission(Permission.PROFILE_READ),
+        scopes=[Permission.PROFILE_READ.value],
+    ),
+]
+
+
+def get_user_profile_read_service(
+    actor: UserProfileReadDep,
+    db_session: DbSessionDep,
+    lifecycle: UserLifecycleServiceDep,
+) -> UserSelfService:
+    """Bind the service to the authorized read actor."""
+    return UserSelfService(
+        db_session=db_session,
+        user_ctx=actor,
+        lifecycle=lifecycle,
+    )
+
+
+UserProfileReadServiceDep = Annotated[
+    UserSelfService, Depends(get_user_profile_read_service)
+]
+
+
+UserProfileWriteDep = Annotated[
+    UserPrincipalContext,
+    Security(
+        require_permission(Permission.PROFILE_WRITE),
+        scopes=[Permission.PROFILE_WRITE.value],
+    ),
+]
+
+
+def get_user_profile_write_service(
+    actor: UserProfileWriteDep,
+    db_session: DbSessionDep,
+    lifecycle: UserLifecycleServiceDep,
+) -> UserSelfService:
+    """Bind the service to the authorized write actor."""
+    return UserSelfService(
+        db_session=db_session,
+        user_ctx=actor,
+        lifecycle=lifecycle,
+    )
+
+
+UserProfileWriteServiceDep = Annotated[
+    UserSelfService, Depends(get_user_profile_write_service)
+]
+
+
 @router.get(
     "",
     status_code=status.HTTP_200_OK,
@@ -42,14 +98,7 @@ browser_account_router = APIRouter(tags=[IDENTITY_PROFILE_V1_TAG])
     responses=PROFILE_AUTH_ERROR_RESPONSES,
 )
 async def get_me(
-    _principal: Annotated[
-        UserPrincipalContext,
-        Security(
-            require_permission(Permission.PROFILE_READ),
-            scopes=[Permission.PROFILE_READ.value],
-        ),
-    ],
-    user_service: UserSelfServiceDep,
+    user_service: UserProfileReadServiceDep,
 ) -> CurrentUserProfileResponse:
     """Retrieve the authenticated user's identity profile."""
     dto = await user_service.read()
@@ -64,15 +113,8 @@ async def get_me(
     responses=PROFILE_WRITE_ERROR_RESPONSES,
 )
 async def patch_me(
-    _principal: Annotated[
-        UserPrincipalContext,
-        Security(
-            require_permission(Permission.PROFILE_WRITE),
-            scopes=[Permission.PROFILE_WRITE.value],
-        ),
-    ],
     payload: CurrentUserProfilePatchRequest,
-    user_service: UserSelfServiceDep,
+    user_service: UserProfileWriteServiceDep,
 ) -> CurrentUserProfileResponse:
     """Patch the authenticated user's identity profile."""
     dto = UserSelfPatchDTO(**payload.model_dump(exclude_unset=True))

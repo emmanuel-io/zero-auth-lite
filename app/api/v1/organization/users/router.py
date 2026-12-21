@@ -2,7 +2,7 @@
 
 from typing import Annotated
 
-from fastapi import APIRouter, Response, Security, status
+from fastapi import APIRouter, Depends, Response, Security, status
 
 from app.api.dependencies.ids import UserIdPath
 from app.api.schemas import PaginatedResponse
@@ -24,7 +24,9 @@ from app.api.v1.organization.users.schemas import (
     OrganizationUserResponse,
     OrganizationUserSearchQueryDep,
 )
-from app.identity.dependencies import OrganizationUsersServiceDep
+from app.db.dependencies import DbSessionDep
+from app.identity.dependencies import UserLifecycleServiceDep
+from app.identity.services.organization_users import OrganizationUsersService
 from app.identity.users.criteria import (
     OrganizationUserSearchCriteriaDTO,
 )
@@ -57,6 +59,42 @@ OrganizationUsersWriteDep = Annotated[
 ]
 
 
+def get_organization_users_read_service(
+    actor: OrganizationUsersReadDep,
+    db_session: DbSessionDep,
+    lifecycle: UserLifecycleServiceDep,
+) -> OrganizationUsersService:
+    """Bind the service to the authorized read actor."""
+    return OrganizationUsersService(
+        db_session=db_session,
+        actor_ctx=actor,
+        lifecycle=lifecycle,
+    )
+
+
+OrganizationUsersReadServiceDep = Annotated[
+    OrganizationUsersService, Depends(get_organization_users_read_service)
+]
+
+
+def get_organization_users_write_service(
+    actor: OrganizationUsersWriteDep,
+    db_session: DbSessionDep,
+    lifecycle: UserLifecycleServiceDep,
+) -> OrganizationUsersService:
+    """Bind the service to the authorized write actor."""
+    return OrganizationUsersService(
+        db_session=db_session,
+        actor_ctx=actor,
+        lifecycle=lifecycle,
+    )
+
+
+OrganizationUsersWriteServiceDep = Annotated[
+    OrganizationUsersService, Depends(get_organization_users_write_service)
+]
+
+
 @router.post(
     "",
     status_code=status.HTTP_201_CREATED,
@@ -68,8 +106,7 @@ OrganizationUsersWriteDep = Annotated[
 )
 async def create_organization_user(
     payload: OrganizationUserCreateRequest,
-    users_service: OrganizationUsersServiceDep,
-    _admin_ctx: OrganizationUsersWriteDep,
+    users_service: OrganizationUsersWriteServiceDep,
 ) -> OrganizationUserResponse:
     """Create a user in the authenticated administrator's organization."""
     dto = OrganizationUserCreateDTO(
@@ -91,8 +128,7 @@ async def create_organization_user(
 )
 async def list_users(
     *,
-    users_service: OrganizationUsersServiceDep,
-    _admin_ctx: OrganizationUsersReadDep,
+    users_service: OrganizationUsersReadServiceDep,
     query: OrganizationUserSearchQueryDep,
 ) -> OrganizationUserListResponse:
     """List only users in the authenticated administrator's organization."""
@@ -127,8 +163,7 @@ async def list_users(
 )
 async def get_user(
     user_id: UserIdPath,
-    users_service: OrganizationUsersServiceDep,
-    _admin_ctx: OrganizationUsersReadDep,
+    users_service: OrganizationUsersReadServiceDep,
 ) -> OrganizationUserResponse:
     """Retrieve a user using an organization-constrained query."""
     dto = await users_service.get(user_id=user_id)
@@ -147,8 +182,7 @@ async def get_user(
 )
 async def resend_user_invitation(
     user_id: UserIdPath,
-    users_service: OrganizationUsersServiceDep,
-    _admin_ctx: OrganizationUsersWriteDep,
+    users_service: OrganizationUsersWriteServiceDep,
 ) -> None:
     """Resend an invitation without changing user lifecycle state."""
     await users_service.resend_invitation(user_id=user_id)
@@ -166,8 +200,7 @@ async def resend_user_invitation(
 async def patch_user(
     user_id: UserIdPath,
     payload: OrganizationUserPatchRequest,
-    users_service: OrganizationUsersServiceDep,
-    _admin_ctx: OrganizationUsersWriteDep,
+    users_service: OrganizationUsersWriteServiceDep,
 ) -> OrganizationUserResponse:
     """Patch supported lifecycle and administrative fields."""
     dto = OrganizationUserPatchDTO(**payload.model_dump(exclude_unset=True))
@@ -190,8 +223,7 @@ async def patch_user(
 async def replace_user(
     user_id: UserIdPath,
     payload: OrganizationUserReplaceRequest,
-    users_service: OrganizationUsersServiceDep,
-    _admin_ctx: OrganizationUsersWriteDep,
+    users_service: OrganizationUsersWriteServiceDep,
 ) -> OrganizationUserResponse:
     """Replace the organization-admin-managed representation within the organization."""
     dto = OrganizationUserReplaceDTO(
@@ -220,8 +252,7 @@ async def replace_user(
 )
 async def delete_user(
     user_id: UserIdPath,
-    users_service: OrganizationUsersServiceDep,
-    _admin_ctx: OrganizationUsersWriteDep,
+    users_service: OrganizationUsersWriteServiceDep,
 ) -> Response:
     """Delete a user using the existing organization-scoped behavior."""
     await users_service.delete(user_id=user_id)

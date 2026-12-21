@@ -15,7 +15,6 @@ from app.api.v1.server.users.schemas import (
     ServerUserReplaceRequest,
     ServerUserSearchQuery,
 )
-from app.security.principals import BrowserUserPrincipalContext
 from fastapi import status
 
 from tests.fixtures.api import (
@@ -37,19 +36,11 @@ pytestmark = pytest.mark.unit
 async def test_operator_user_routes_call_service() -> None:
     """Assert operator user handlers return direct response models."""
     service = FakeServerUsersService()
-    operator_ctx = BrowserUserPrincipalContext(
-        user_id=1,
-        organization_id=1,
-        raw_session_id="session",
-        user_public_id=PublicId(1),
-        organization_public_id=PublicId(1),
-    )
     user_path_id = PublicId(TEST_USER_PUBLIC_ID)
     organization_path_id = PublicId(TEST_ORGANIZATION_PUBLIC_ID)
 
     list_response = await list_users(
         users_service=service,  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
-        _operator_ctx=operator_ctx,
         query=ServerUserSearchQuery(
             offset=TEST_LIST_OFFSET,
             limit=TEST_LIST_LIMIT,
@@ -62,18 +53,15 @@ async def test_operator_user_routes_call_service() -> None:
             email="new@example.com",
         ),
         users_service=service,  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
-        _operator_ctx=operator_ctx,
     )
     get_response = await get_user(
         user_id=user_path_id,
         users_service=service,  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
-        _operator_ctx=operator_ctx,
     )
     patch_response = await patch_user(
         user_id=user_path_id,
         payload=ServerUserPatchRequest(email="patched@example.com", is_operator=True),
         users_service=service,  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
-        _operator_ctx=operator_ctx,
     )
     replace_response = await replace_user(
         user_id=user_path_id,
@@ -88,12 +76,10 @@ async def test_operator_user_routes_call_service() -> None:
             email_verified=True,
         ),
         users_service=service,  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
-        _operator_ctx=operator_ctx,
     )
     delete_response = await delete_user(
         user_id=user_path_id,
         users_service=service,  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
-        _operator_ctx=operator_ctx,
     )
 
     assert list_response.total == 1

@@ -2,7 +2,7 @@
 
 from typing import Annotated
 
-from fastapi import APIRouter, Response, Security, status
+from fastapi import APIRouter, Depends, Response, Security, status
 
 from app.api.dependencies.ids import (
     UserIdPath,
@@ -26,7 +26,9 @@ from app.api.v1.server.users.schemas import (
     ServerUserResponse,
     ServerUserSearchQueryDep,
 )
-from app.identity.dependencies import ServerUsersServiceDep
+from app.db.dependencies import DbSessionDep
+from app.identity.dependencies import UserLifecycleServiceDep
+from app.identity.services.server_users import ServerUsersService
 from app.identity.users.criteria import ServerUserSearchCriteriaDTO
 from app.identity.users.dtos import (
     ServerUserCreateDTO,
@@ -56,6 +58,42 @@ OperatorUsersWriteDep = Annotated[
 ]
 
 
+def get_operator_users_read_service(
+    actor: OperatorUsersReadDep,
+    db_session: DbSessionDep,
+    lifecycle: UserLifecycleServiceDep,
+) -> ServerUsersService:
+    """Bind the service to the authorized read actor."""
+    return ServerUsersService(
+        db_session=db_session,
+        actor_ctx=actor,
+        lifecycle=lifecycle,
+    )
+
+
+OperatorUsersReadServiceDep = Annotated[
+    ServerUsersService, Depends(get_operator_users_read_service)
+]
+
+
+def get_operator_users_write_service(
+    actor: OperatorUsersWriteDep,
+    db_session: DbSessionDep,
+    lifecycle: UserLifecycleServiceDep,
+) -> ServerUsersService:
+    """Bind the service to the authorized write actor."""
+    return ServerUsersService(
+        db_session=db_session,
+        actor_ctx=actor,
+        lifecycle=lifecycle,
+    )
+
+
+OperatorUsersWriteServiceDep = Annotated[
+    ServerUsersService, Depends(get_operator_users_write_service)
+]
+
+
 @router.get(
     "",
     status_code=status.HTTP_200_OK,
@@ -64,8 +102,7 @@ OperatorUsersWriteDep = Annotated[
 )
 async def list_users(
     *,
-    users_service: ServerUsersServiceDep,
-    _operator_ctx: OperatorUsersReadDep,
+    users_service: OperatorUsersReadServiceDep,
     query: ServerUserSearchQueryDep,
 ) -> ServerUserListResponse:
     """List users through the server control plane."""
@@ -110,8 +147,7 @@ async def list_users(
 )
 async def create_user(
     payload: ServerUserCreateRequest,
-    users_service: ServerUsersServiceDep,
-    _operator_ctx: OperatorUsersWriteDep,
+    users_service: OperatorUsersWriteServiceDep,
 ) -> ServerUserResponse:
     """Invite a user through the server control plane."""
     dto = ServerUserCreateDTO(
@@ -134,8 +170,7 @@ async def create_user(
 )
 async def get_user(
     user_id: UserIdPath,
-    users_service: ServerUsersServiceDep,
-    _operator_ctx: OperatorUsersReadDep,
+    users_service: OperatorUsersReadServiceDep,
 ) -> ServerUserResponse:
     """Retrieve a user through the server control plane."""
     dto = await users_service.get(user_id=user_id)
@@ -152,8 +187,7 @@ async def get_user(
 )
 async def resend_user_invitation(
     user_id: UserIdPath,
-    users_service: ServerUsersServiceDep,
-    _operator_ctx: OperatorUsersWriteDep,
+    users_service: OperatorUsersWriteServiceDep,
 ) -> None:
     """Resend an invitation through the server control plane."""
     await users_service.resend_invitation(user_id=user_id)
@@ -170,8 +204,7 @@ async def resend_user_invitation(
 async def patch_user(
     user_id: UserIdPath,
     payload: ServerUserPatchRequest,
-    users_service: ServerUsersServiceDep,
-    _operator_ctx: OperatorUsersWriteDep,
+    users_service: OperatorUsersWriteServiceDep,
 ) -> ServerUserResponse:
     """Patch a user through the server control plane."""
     values = payload.model_dump(exclude_unset=True, exclude={"organization_id"})
@@ -196,8 +229,7 @@ async def patch_user(
 async def replace_user(
     user_id: UserIdPath,
     payload: ServerUserReplaceRequest,
-    users_service: ServerUsersServiceDep,
-    _operator_ctx: OperatorUsersWriteDep,
+    users_service: OperatorUsersWriteServiceDep,
 ) -> ServerUserResponse:
     """Replace a user through the server control plane."""
     dto = ServerUserReplaceDTO(
@@ -227,8 +259,7 @@ async def replace_user(
 )
 async def delete_user(
     user_id: UserIdPath,
-    users_service: ServerUsersServiceDep,
-    _operator_ctx: OperatorUsersWriteDep,
+    users_service: OperatorUsersWriteServiceDep,
 ) -> Response:
     """Delete a user through the server control plane."""
     await users_service.delete(user_id=user_id)
