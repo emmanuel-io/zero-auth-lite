@@ -22,7 +22,6 @@ from app.notifications.event import NotificationEvent
 from app.notifications.events import NOTIFICATION_EVENT_REGISTRY
 from app.notifications.lease import (
     _claim_pending,
-    _claimed_correlation_id,
     _finalize_claim,
     _record_permanent_failure,
     _renew_lease,
@@ -152,25 +151,20 @@ async def dispatch_pending_once(
         if stop_event is not None and stop_event.is_set():
             break
         async with session_factory() as session:
-            event_ids = await _claim_pending(
+            claims = await _claim_pending(
                 session,
                 worker_id=resolved_worker_id,
                 now=datetime.now(UTC),
                 settings=settings.notification_outbox,
                 limit=1,
             )
-        if not event_ids:
+        if not claims:
             break
         if settings.mail.enabled and mail_service is None:
             mail_service = await asyncio.to_thread(
                 build_mail_service, settings.mail, session_factory=session_factory
             )
-        event_db_id = event_ids[0]
-        event_correlation_id = await _claimed_correlation_id(
-            session_factory,
-            event_db_id=event_db_id,
-            worker_id=resolved_worker_id,
-        )
+        event_db_id, event_correlation_id = claims[0]
         correlation_token = correlation_id_context.set(event_correlation_id)
         try:
             lease_stop = asyncio.Event()

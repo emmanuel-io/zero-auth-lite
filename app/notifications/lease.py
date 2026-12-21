@@ -28,8 +28,8 @@ async def _claim_pending(
     now: datetime,
     settings: NotificationOutboxSettings,
     limit: int | None = None,
-) -> list[int]:
-    """Claim a bounded batch of deliverable rows with lease-aware CAS updates."""
+) -> list[tuple[int, str | None]]:
+    """Claim deliverable rows and return their IDs and request correlation."""
     lease_expired_at = now - timedelta(seconds=settings.lease_seconds)
     candidate_ids = list(
         await session.scalars(
@@ -46,41 +46,28 @@ async def _claim_pending(
             .limit(limit or settings.batch_size)
         )
     )
-    claimed: list[int] = []
+    claimed: list[tuple[int, str | None]] = []
     for event_id in candidate_ids:
-        claimed_id = await session.scalar(
-            update(NotificationOutboxDB)
-            .where(NotificationOutboxDB.id == event_id)
-            .where(NotificationOutboxDB.processed_at.is_(None))
-            .where(
-                or_(
-                    NotificationOutboxDB.claimed_at.is_(None),
-                    NotificationOutboxDB.claimed_at <= lease_expired_at,
+        row = (
+            await session.execute(
+                update(NotificationOutboxDB)
+                .where(NotificationOutboxDB.id == event_id)
+                .where(NotificationOutboxDB.processed_at.is_(None))
+                .where(
+                    or_(
+                        NotificationOutboxDB.claimed_at.is_(None),
+                        NotificationOutboxDB.claimed_at <= lease_expired_at,
+                    )
                 )
+                .values(claimed_at=now, claimed_by=worker_id)
+                .returning(NotificationOutboxDB.id, NotificationOutboxDB.correlation_id)
             )
-            .values(claimed_at=now, claimed_by=worker_id)
-            .returning(NotificationOutboxDB.id)
-        )
-        if claimed_id is not None:
-            claimed.append(claimed_id)
+        ).one_or_none()
+        if row is not None:
+            claimed_id, correlation_id = row
+            claimed.append((claimed_id, correlation_id))
     await session.commit()
     return claimed
-
-
-async def _claimed_correlation_id(
-    session_factory: async_sessionmaker[AsyncSession],
-    *,
-    event_db_id: int,
-    worker_id: str,
-) -> str | None:
-    """Load causal request context only for an event owned by this worker."""
-    async with session_factory() as session:
-        return await session.scalar(
-            select(NotificationOutboxDB.correlation_id)
-            .where(NotificationOutboxDB.id == event_db_id)
-            .where(NotificationOutboxDB.claimed_by == worker_id)
-            .where(NotificationOutboxDB.processed_at.is_(None))
-        )
 
 
 async def _reschedule(

@@ -31,6 +31,7 @@ async def test_claim_is_exclusive_and_expired_lease_is_recoverable(
     """Only one worker owns a live lease, while a crashed lease is reclaimed."""
     now = datetime.now(UTC)
     event_id = uuid4().hex
+    correlation_id = uuid4().hex
     async with app.state.core_session_factory() as seed_session:
         seed_session.add(
             NotificationOutboxDB(
@@ -39,6 +40,7 @@ async def test_claim_is_exclusive_and_expired_lease_is_recoverable(
                 payload={},
                 occurred_at=now,
                 available_at=now,
+                correlation_id=correlation_id,
             )
         )
         await seed_session.commit()
@@ -77,5 +79,6 @@ async def test_claim_is_exclusive_and_expired_lease_is_recoverable(
         )
 
     assert len(first) == 1
+    assert first[0][1] == correlation_id
     assert second == []
     assert recovered == first

@@ -223,7 +223,7 @@ async def test_signal_during_smtp_preserves_delivery_or_recoverable_claim(  # no
                     ),
                     settings=worker_settings.notification_outbox,
                 )
-            assert recovered == [row_id]
+            assert [event_db_id for event_db_id, _ in recovered] == [row_id]
 
 
 @pytest.mark.parametrize("failure", ["return", "exception"])
