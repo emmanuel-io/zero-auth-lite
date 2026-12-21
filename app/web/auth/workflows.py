@@ -32,7 +32,6 @@ from app.settings.dependencies import (
     CSRFSettingsDep,
     SettingsDep,
 )
-from app.settings.root import Settings
 from app.settings.ui import BUILTIN_LOGOUT_PATH
 from app.web.auth.inputs import EmailRequestForm, RegistrationForm
 from app.web.navigation import prepare_browser_navigation
@@ -80,9 +79,15 @@ def _request_page(  # noqa: PLR0913
     return response
 
 
-router = APIRouter(tags=[BUILTIN_AUTH_UI_TAG], route_class=BrowserPageRoute)
+router = APIRouter(
+    tags=[BUILTIN_AUTH_UI_TAG],
+    route_class=BrowserPageRoute,
+    dependencies=[Depends(prepare_browser_navigation)],
+)
 registration_router = APIRouter(
-    tags=[BUILTIN_AUTH_UI_TAG], route_class=BrowserPageRoute
+    tags=[BUILTIN_AUTH_UI_TAG],
+    route_class=BrowserPageRoute,
+    dependencies=[Depends(prepare_browser_navigation)],
 )
 session_router = APIRouter(tags=[BUILTIN_AUTH_UI_TAG], route_class=BrowserPageRoute)
 
@@ -260,12 +265,3 @@ async def submit_logout(
     )
     request_session_cookie_clear_on_success(request)
     return _redirect(workflow_completion_url(settings, notice="signed-out"))
-
-
-def create_identity_workflow_router(settings: Settings) -> APIRouter:
-    """Compose built-in form workflows according to feature flags."""
-    composed = APIRouter(dependencies=[Depends(prepare_browser_navigation)])
-    composed.include_router(router)
-    if settings.identity_workflow.registration_enabled:
-        composed.include_router(registration_router)
-    return composed
