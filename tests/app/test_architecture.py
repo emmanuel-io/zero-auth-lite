@@ -85,13 +85,13 @@ def test_oauth2_service_returns_framework_light_authorization_results() -> None:
 def test_non_api_features_do_not_import_the_api_transport_layer() -> None:
     """Keep versioned HTTP contracts inside their owning API package."""
     api_root = APP / "api"
-    main_module = APP / "main.py"
+    registration_module = APP / "route_registration.py"
     assert APP.is_dir(), APP
     assert api_root.is_dir(), api_root
-    assert main_module.is_file(), main_module
+    assert registration_module.is_file(), registration_module
 
     for module_path in APP.rglob("*.py"):
-        if module_path == main_module or module_path.is_relative_to(api_root):
+        if module_path == registration_module or module_path.is_relative_to(api_root):
             continue
         imported_modules = _imported_modules(module_path)
         assert not any(
