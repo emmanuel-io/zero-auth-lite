@@ -307,7 +307,7 @@ async def run_outbox_dispatcher(
     cleanup_after = 0.0
     while not stop_event.is_set():
         try:
-            await dispatch_pending_once(
+            finalized = await dispatch_pending_once(
                 session_factory,
                 settings,
                 worker_id=worker_id,
@@ -336,6 +336,11 @@ async def run_outbox_dispatcher(
         except Exception:
             # A database outage must not permanently kill the worker.
             logger.exception("Outbox polling failed worker_id=%s", worker_id)
+        else:
+            if finalized == settings.notification_outbox.batch_size:
+                # Let sibling tasks and shutdown signals run between batches.
+                await asyncio.sleep(0)
+                continue
         try:
             await asyncio.wait_for(
                 stop_event.wait(),
