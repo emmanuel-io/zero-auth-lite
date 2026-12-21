@@ -1,6 +1,6 @@
 ---
 description: >-
-  Understand how create_app composes the FastAPI authentication server, immutable settings, feature routers, request transactions, and worker lifecycles.
+  Understand how create_app composes the FastAPI authentication server, immutable settings, route registration, request transactions, and worker lifecycles.
 ---
 
 # Composition Reference
@@ -64,14 +64,12 @@ The route reference owns the complete
 The built-in authentication UI is enabled by default so a fresh server is
 usable without developing or deploying a separate frontend.
 
-`main.py` mounts only the top-level server surfaces: `/oauth2`, `/api`,
-`/health/*`, and the settings-driven web router. The web router keeps native
-authentication forms on their protocol and workflow paths and groups all
-session-backed HTML management pages below `/management`. Versioned application-owned
-API contracts, including browser-session transport, are assembled by
-`app/api/router.py`, which owns the inclusion of `/v1` and future API versions.
-Standardized OAuth2 and OIDC endpoints remain outside that application API
-boundary.
+`app/main.py` builds the application and delegates route declarations to
+`app/route_registration.py`. The registry maintains the order of the
+protocol, health, browser, and versioned API surfaces. Handler implementations
+remain in their owning features. Browser-session JSON transport lives under
+`/api/v1/sessions`, management HTML lives below `/management`, and standardized
+OAuth2 and OIDC endpoints stay at their protocol and issuer-derived paths.
 
 `app/openapi.py` is the global OpenAPI composition boundary invoked by
 `create_app()`. It applies generic response transformations from
