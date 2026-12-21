@@ -102,18 +102,17 @@ and machine-organization access. Their URLs remain under
 
 Route ownership follows a simple mount rule:
 
-- `app/main.py` mounts only top-level server surfaces such as `/oauth2`,
-  `/api`, `/health/*`, and the settings-driven built-in web UI.
+- `app/main.py` owns the factory and delegates registration to
+  `app/route_registration.py`, which declares the server surfaces in order.
 - `app/web/` owns HTML adapters and assets, while authentication and protocol
   services continue to own validation and business behavior.
 - `app/api/v1/` contains only versioned API modules.
 - App-owned auth workflows that may evolve belong under `/api/v1/auth`.
-- Current-organization administration routes are grouped in `app/api/v1/organization/`;
-  its router composes metadata, user, and optional OAuth2 session administration
-  from explicitly named subpackages.
+- Current-organization administration handlers live in
+  `app/api/v1/organization/` alongside their request and response models.
 - Browser-session behavior stays in `app/browser_sessions/`; its JSON transport
-  adapter lives in `app/api/v1/browser_sessions/`, and the versioned route
-  composition belongs to `app/api/v1/router.py`.
+  adapter lives in `app/api/v1/browser_sessions/` and is registered under
+  `/api/v1/sessions`.
 - External OAuth2 interaction adapters live in
   `app/api/v1/oauth2_interactions/`; OAuth2 protocol validation and persisted
   interaction state remain in `app/oauth2/`.

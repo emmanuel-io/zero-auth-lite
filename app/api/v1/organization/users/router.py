@@ -2,21 +2,11 @@
 
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Response, Security, status
+from fastapi import Depends, Response, Security, status
 
 from app.api.dependencies.ids import UserIdPath
 from app.api.schemas import PaginatedResponse
 from app.api.v1.organization.users.mapping import organization_user_response
-from app.api.v1.organization.users.openapi_responses import (
-    ORGANIZATION_USER_CREATE_CONFLICT_RESPONSES,
-    ORGANIZATION_USER_DELETE_CONFLICT_RESPONSES,
-    ORGANIZATION_USER_INVITATION_CONFLICT_RESPONSES,
-    ORGANIZATION_USER_LIST_RESPONSES,
-    ORGANIZATION_USER_NOT_FOUND_RESPONSE,
-    ORGANIZATION_USER_READ_AUTH_RESPONSES,
-    ORGANIZATION_USER_UPDATE_CONFLICT_RESPONSES,
-    ORGANIZATION_USER_WRITE_AUTH_RESPONSES,
-)
 from app.api.v1.organization.users.schemas import (
     OrganizationUserCreateRequest,
     OrganizationUserPatchRequest,
@@ -35,13 +25,11 @@ from app.identity.users.dtos import (
     OrganizationUserPatchDTO,
     OrganizationUserReplaceDTO,
 )
-from app.openapi_tags import ORGANIZATION_ADMINISTRATION_V1_TAG
 from app.security.authorization import require_organization_admin_permission
 from app.security.permissions import Permission
 from app.security.principals import UserPrincipalContext
 
 
-router = APIRouter(prefix="/users", tags=[ORGANIZATION_ADMINISTRATION_V1_TAG])
 OrganizationUserListResponse = PaginatedResponse[OrganizationUserResponse]
 OrganizationUsersReadDep = Annotated[
     UserPrincipalContext,
@@ -95,15 +83,6 @@ OrganizationUsersWriteServiceDep = Annotated[
 ]
 
 
-@router.post(
-    "",
-    status_code=status.HTTP_201_CREATED,
-    summary="Create or invite an organization user",
-    responses={
-        **ORGANIZATION_USER_WRITE_AUTH_RESPONSES,
-        **ORGANIZATION_USER_CREATE_CONFLICT_RESPONSES,
-    },
-)
 async def create_organization_user(
     payload: OrganizationUserCreateRequest,
     users_service: OrganizationUsersWriteServiceDep,
@@ -121,11 +100,6 @@ async def create_organization_user(
     return organization_user_response(result)
 
 
-@router.get(
-    "",
-    summary="List users in the authenticated organization",
-    responses=ORGANIZATION_USER_LIST_RESPONSES,
-)
 async def list_users(
     *,
     users_service: OrganizationUsersReadServiceDep,
@@ -153,14 +127,6 @@ async def list_users(
     )
 
 
-@router.get(
-    "/{user_id}",
-    summary="Get a user in the authenticated organization",
-    responses={
-        **ORGANIZATION_USER_READ_AUTH_RESPONSES,
-        **ORGANIZATION_USER_NOT_FOUND_RESPONSE,
-    },
-)
 async def get_user(
     user_id: UserIdPath,
     users_service: OrganizationUsersReadServiceDep,
@@ -170,16 +136,6 @@ async def get_user(
     return organization_user_response(dto)
 
 
-@router.post(
-    "/{user_id}/invitation",
-    status_code=status.HTTP_204_NO_CONTENT,
-    summary="Resend an organization user invitation",
-    responses={
-        **ORGANIZATION_USER_WRITE_AUTH_RESPONSES,
-        **ORGANIZATION_USER_NOT_FOUND_RESPONSE,
-        **ORGANIZATION_USER_INVITATION_CONFLICT_RESPONSES,
-    },
-)
 async def resend_user_invitation(
     user_id: UserIdPath,
     users_service: OrganizationUsersWriteServiceDep,
@@ -188,15 +144,6 @@ async def resend_user_invitation(
     await users_service.resend_invitation(user_id=user_id)
 
 
-@router.patch(
-    "/{user_id}",
-    summary="Patch a user in the authenticated organization",
-    responses={
-        **ORGANIZATION_USER_WRITE_AUTH_RESPONSES,
-        **ORGANIZATION_USER_NOT_FOUND_RESPONSE,
-        **ORGANIZATION_USER_UPDATE_CONFLICT_RESPONSES,
-    },
-)
 async def patch_user(
     user_id: UserIdPath,
     payload: OrganizationUserPatchRequest,
@@ -211,15 +158,6 @@ async def patch_user(
     return organization_user_response(result)
 
 
-@router.put(
-    "/{user_id}",
-    summary="Replace a user in the authenticated organization",
-    responses={
-        **ORGANIZATION_USER_WRITE_AUTH_RESPONSES,
-        **ORGANIZATION_USER_NOT_FOUND_RESPONSE,
-        **ORGANIZATION_USER_UPDATE_CONFLICT_RESPONSES,
-    },
-)
 async def replace_user(
     user_id: UserIdPath,
     payload: OrganizationUserReplaceRequest,
@@ -240,16 +178,6 @@ async def replace_user(
     return organization_user_response(result)
 
 
-@router.delete(
-    "/{user_id}",
-    status_code=status.HTTP_204_NO_CONTENT,
-    summary="Delete a user in the authenticated organization",
-    responses={
-        **ORGANIZATION_USER_WRITE_AUTH_RESPONSES,
-        **ORGANIZATION_USER_NOT_FOUND_RESPONSE,
-        **ORGANIZATION_USER_DELETE_CONFLICT_RESPONSES,
-    },
-)
 async def delete_user(
     user_id: UserIdPath,
     users_service: OrganizationUsersWriteServiceDep,

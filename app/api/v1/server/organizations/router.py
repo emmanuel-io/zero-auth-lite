@@ -2,7 +2,7 @@
 
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Security, status
+from fastapi import Depends, Security
 
 from app.api.dependencies.ids import OrganizationIdPath
 from app.api.error_responses import app_error_responses
@@ -32,7 +32,6 @@ from app.security.permissions import Permission
 from app.security.principals import UserPrincipalContext
 
 
-router = APIRouter(prefix="/organizations")
 OrganizationListResponse = PaginatedResponse[ServerOrganizationResponse]
 AUTH_ERROR_RESPONSES = app_error_responses(
     UnauthorizedError,
@@ -112,12 +111,6 @@ ServerOrganizationsWriteServiceDep = Annotated[
 ]
 
 
-@router.get(
-    "",
-    status_code=status.HTTP_200_OK,
-    summary="List organizations across the server",
-    responses=AUTH_ERROR_RESPONSES,
-)
 async def list_organizations(
     organizations_service: ServerOrganizationsReadServiceDep,
     query: ServerOrganizationListQueryDep,
@@ -133,12 +126,6 @@ async def list_organizations(
     )
 
 
-@router.post(
-    "",
-    status_code=status.HTTP_201_CREATED,
-    summary="Create an organization across the server",
-    responses=WRITE_AUTH_ERROR_RESPONSES | ORGANIZATION_CONFLICT_RESPONSE,
-)
 async def create_organization(
     payload: ServerOrganizationCreateRequest,
     organizations_service: ServerOrganizationsWriteServiceDep,
@@ -149,12 +136,6 @@ async def create_organization(
     return server_organization_response(result)
 
 
-@router.get(
-    "/{organization_id}",
-    status_code=status.HTTP_200_OK,
-    summary="Get an organization across the server",
-    responses=AUTH_ERROR_RESPONSES | ORGANIZATION_NOT_FOUND_RESPONSE,
-)
 async def get_organization(
     organization_id: OrganizationIdPath,
     organizations_service: ServerOrganizationsReadServiceDep,
@@ -164,16 +145,6 @@ async def get_organization(
     return server_organization_response(result)
 
 
-@router.patch(
-    "/{organization_id}",
-    status_code=status.HTTP_200_OK,
-    summary="Patch an organization across the server",
-    responses=(
-        WRITE_AUTH_ERROR_RESPONSES
-        | ORGANIZATION_NOT_FOUND_RESPONSE
-        | ORGANIZATION_CONFLICT_RESPONSE
-    ),
-)
 async def patch_organization(
     organization_id: OrganizationIdPath,
     payload: ServerOrganizationPatchRequest,

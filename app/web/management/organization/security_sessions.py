@@ -1,6 +1,6 @@
 """Current-organization security-session browser routes."""
 
-from fastapi import APIRouter, Request, Response
+from fastapi import Request, Response
 
 from app.browser_sessions.enums import BrowserSessionRevocationReason
 from app.browser_sessions.response_transport import (
@@ -22,13 +22,8 @@ from app.web.management.responses import (
     mutation_success,
     render_management_page,
 )
-from app.web.routes import ManagementPageRoute
 
 
-router = APIRouter(route_class=ManagementPageRoute)
-
-
-@router.get("/sessions/browser/delete")
 async def confirm_delete_browser_sessions(
     request: Request,
     lifecycle_service: BrowserSessionLifecycleServiceDep,
@@ -52,7 +47,6 @@ async def confirm_delete_browser_sessions(
     )
 
 
-@router.post("/sessions/browser/delete")
 async def delete_browser_sessions(
     request: Request,
     service: BrowserSessionRevocationServiceDep,
@@ -69,7 +63,6 @@ async def delete_browser_sessions(
     )
 
 
-@router.get("/sessions/oauth2/delete")
 async def confirm_delete_oauth2_sessions(
     request: Request,
     lifecycle_service: BrowserSessionLifecycleServiceDep,
@@ -92,7 +85,6 @@ async def confirm_delete_oauth2_sessions(
     )
 
 
-@router.post("/sessions/oauth2/delete")
 async def delete_oauth2_sessions(
     request: Request,
     service: SecuritySessionRevocationDep,
@@ -110,7 +102,6 @@ async def delete_oauth2_sessions(
     )
 
 
-@router.get("/sessions/revoke")
 async def confirm_revoke_all_sessions(
     request: Request,
     lifecycle_service: BrowserSessionLifecycleServiceDep,
@@ -134,7 +125,6 @@ async def confirm_revoke_all_sessions(
     )
 
 
-@router.post("/sessions/revoke")
 async def revoke_all_sessions(
     request: Request,
     service: SecuritySessionRevocationDep,

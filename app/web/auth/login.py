@@ -2,7 +2,7 @@
 
 from typing import Annotated
 
-from fastapi import APIRouter, Form, Query, Request, Response, status
+from fastapi import Form, Query, Request, Response, status
 from starlette.responses import HTMLResponse
 
 from app.browser_sessions.dependencies import (
@@ -19,13 +19,11 @@ from app.browser_sessions.service_dependencies import (
 )
 from app.browser_sessions.transport import apply_login_transport
 from app.core.request_ip import get_source_ip
-from app.openapi_tags import BUILTIN_AUTH_UI_TAG
 from app.settings.dependencies import (
     BrowserSessionSettingsDep,
     CSRFSettingsDep,
     SettingsDep,
 )
-from app.settings.ui import BUILTIN_LOGIN_PATH
 from app.web.auth.inputs import (
     LoginContinuationForm,
     LoginContinuationQuery,
@@ -33,10 +31,6 @@ from app.web.auth.inputs import (
 )
 from app.web.redirects import login_destination, validated_internal_return_target
 from app.web.rendering import no_store_redirect, render_page
-from app.web.routes import BrowserPageRoute
-
-
-router = APIRouter(tags=[BUILTIN_AUTH_UI_TAG], route_class=BrowserPageRoute)
 
 
 def _render_login(  # noqa: PLR0913
@@ -69,7 +63,6 @@ def _render_login(  # noqa: PLR0913
     return response
 
 
-@router.get(BUILTIN_LOGIN_PATH)
 async def login_page(  # noqa: PLR0913
     *,
     request: Request,
@@ -102,7 +95,6 @@ async def login_page(  # noqa: PLR0913
     )
 
 
-@router.post(BUILTIN_LOGIN_PATH)
 async def submit_login(  # noqa: PLR0913
     *,
     request: Request,

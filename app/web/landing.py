@@ -1,19 +1,13 @@
 """Minimal landing page for standalone interactive authentication."""
 
-from fastapi import APIRouter, Request, Response
+from fastapi import Request, Response
 
 from app.browser_sessions.dependencies import PublicOptionalBrowserUserContextDep
-from app.openapi_tags import BUILTIN_AUTH_UI_TAG
 from app.settings.dependencies import SettingsDep
 from app.web.redirects import management_authentication_entry_url
 from app.web.rendering import no_store_redirect, render_page
-from app.web.routes import BrowserPageRoute
 
 
-router = APIRouter(tags=[BUILTIN_AUTH_UI_TAG], route_class=BrowserPageRoute)
-
-
-@router.get("/")
 async def landing_page(
     request: Request,
     user_ctx: PublicOptionalBrowserUserContextDep,

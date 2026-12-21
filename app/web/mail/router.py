@@ -3,28 +3,19 @@
 from typing import Annotated
 from urllib.parse import urlencode
 
-from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request, Response
+from fastapi import HTTPException, Path, Query, Request, Response
 
 from app.settings.dependencies import SettingsDep
 from app.web.mail.dependencies import CaptureMailboxDep
 from app.web.mail.links import workflow_links
-from app.web.mail.route import MailPageRoute
 from app.web.management.responses import is_htmx
-from app.web.navigation import prepare_browser_navigation
 from app.web.rendering import render_page
 
 
 PAGE_SIZE = 25
 MAX_MESSAGE_ID = (1 << 63) - 1
-router = APIRouter(
-    prefix="/mail",
-    route_class=MailPageRoute,
-    include_in_schema=False,
-    dependencies=[Depends(prepare_browser_navigation)],
-)
 
 
-@router.get("/")
 async def inbox(
     request: Request,
     mailbox: CaptureMailboxDep,
@@ -49,7 +40,6 @@ async def inbox(
     return response
 
 
-@router.get("/{message_id}")
 async def message_detail(
     request: Request,
     mailbox: CaptureMailboxDep,
@@ -71,7 +61,6 @@ async def message_detail(
     )
 
 
-@router.get("/{unmatched_path:path}")
 async def mail_page_not_found(unmatched_path: str) -> None:
     """Render unmatched mail URLs with the same safe browser error boundary."""
     del unmatched_path

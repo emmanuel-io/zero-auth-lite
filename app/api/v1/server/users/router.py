@@ -2,23 +2,13 @@
 
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Response, Security, status
+from fastapi import Depends, Response, Security, status
 
 from app.api.dependencies.ids import (
     UserIdPath,
 )
 from app.api.schemas import PaginatedResponse
 from app.api.v1.server.users.mapping import server_user_response
-from app.api.v1.server.users.openapi_responses import (
-    AUTH_ERROR_RESPONSES,
-    USER_CREATE_CONFLICT_RESPONSES,
-    USER_DELETE_CONFLICT_RESPONSES,
-    USER_INVITATION_CONFLICT_RESPONSES,
-    USER_LIST_ERROR_RESPONSES,
-    USER_NOT_FOUND_RESPONSE,
-    USER_UPDATE_CONFLICT_RESPONSES,
-    WRITE_AUTH_ERROR_RESPONSES,
-)
 from app.api.v1.server.users.schemas import (
     ServerUserCreateRequest,
     ServerUserPatchRequest,
@@ -40,7 +30,6 @@ from app.security.permissions import Permission
 from app.security.principals import UserPrincipalContext
 
 
-router = APIRouter(prefix="/users")
 ServerUserListResponse = PaginatedResponse[ServerUserResponse]
 OperatorUsersReadDep = Annotated[
     UserPrincipalContext,
@@ -94,12 +83,6 @@ OperatorUsersWriteServiceDep = Annotated[
 ]
 
 
-@router.get(
-    "",
-    status_code=status.HTTP_200_OK,
-    summary="List users across organizations",
-    responses=USER_LIST_ERROR_RESPONSES,
-)
 async def list_users(
     *,
     users_service: OperatorUsersReadServiceDep,
@@ -131,20 +114,6 @@ async def list_users(
     )
 
 
-@router.post(
-    "",
-    status_code=status.HTTP_201_CREATED,
-    summary="Invite a user to any organization",
-    description=(
-        "Create an active, unverified user with an unusable generated credential "
-        "and start the invitation workflow. The user sets their password and "
-        "verifies their email by accepting the invitation. Email delivery depends "
-        "on the configured notification provider."
-    ),
-    responses=WRITE_AUTH_ERROR_RESPONSES
-    | USER_NOT_FOUND_RESPONSE
-    | USER_CREATE_CONFLICT_RESPONSES,
-)
 async def create_user(
     payload: ServerUserCreateRequest,
     users_service: OperatorUsersWriteServiceDep,
@@ -162,12 +131,6 @@ async def create_user(
     return server_user_response(result)
 
 
-@router.get(
-    "/{user_id}",
-    status_code=status.HTTP_200_OK,
-    summary="Get a user across organizations",
-    responses=AUTH_ERROR_RESPONSES | USER_NOT_FOUND_RESPONSE,
-)
 async def get_user(
     user_id: UserIdPath,
     users_service: OperatorUsersReadServiceDep,
@@ -177,14 +140,6 @@ async def get_user(
     return server_user_response(dto)
 
 
-@router.post(
-    "/{user_id}/invitation",
-    status_code=status.HTTP_204_NO_CONTENT,
-    summary="Resend a user invitation",
-    responses=WRITE_AUTH_ERROR_RESPONSES
-    | USER_NOT_FOUND_RESPONSE
-    | USER_INVITATION_CONFLICT_RESPONSES,
-)
 async def resend_user_invitation(
     user_id: UserIdPath,
     users_service: OperatorUsersWriteServiceDep,
@@ -193,14 +148,6 @@ async def resend_user_invitation(
     await users_service.resend_invitation(user_id=user_id)
 
 
-@router.patch(
-    "/{user_id}",
-    status_code=status.HTTP_200_OK,
-    summary="Patch a user across organizations",
-    responses=WRITE_AUTH_ERROR_RESPONSES
-    | USER_NOT_FOUND_RESPONSE
-    | USER_UPDATE_CONFLICT_RESPONSES,
-)
 async def patch_user(
     user_id: UserIdPath,
     payload: ServerUserPatchRequest,
@@ -218,14 +165,6 @@ async def patch_user(
     return server_user_response(result)
 
 
-@router.put(
-    "/{user_id}",
-    status_code=status.HTTP_200_OK,
-    summary="Replace a user across organizations",
-    responses=WRITE_AUTH_ERROR_RESPONSES
-    | USER_NOT_FOUND_RESPONSE
-    | USER_UPDATE_CONFLICT_RESPONSES,
-)
 async def replace_user(
     user_id: UserIdPath,
     payload: ServerUserReplaceRequest,
@@ -249,14 +188,6 @@ async def replace_user(
     return server_user_response(result)
 
 
-@router.delete(
-    "/{user_id}",
-    status_code=status.HTTP_204_NO_CONTENT,
-    summary="Delete a user across organizations",
-    responses=WRITE_AUTH_ERROR_RESPONSES
-    | USER_NOT_FOUND_RESPONSE
-    | USER_DELETE_CONFLICT_RESPONSES,
-)
 async def delete_user(
     user_id: UserIdPath,
     users_service: OperatorUsersWriteServiceDep,

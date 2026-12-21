@@ -2,7 +2,7 @@
 
 from typing import Annotated
 
-from fastapi import APIRouter, Path, Security, status
+from fastapi import Path, Security, status
 from pydantic import UUID4
 
 from app.api.error_responses import app_error_responses
@@ -26,13 +26,11 @@ from app.oauth2.organization_oauth2_sessions.dependencies import (
 from app.oauth2.organization_oauth2_sessions.service import (
     OrganizationOAuth2SessionNotFoundError,
 )
-from app.openapi_tags import ORGANIZATION_ADMINISTRATION_V1_TAG
 from app.security.authorization import require_organization_admin_permission
 from app.security.permissions import Permission
 from app.security.principals import UserPrincipalContext
 
 
-router = APIRouter(prefix="/oauth2", tags=[ORGANIZATION_ADMINISTRATION_V1_TAG])
 OrganizationOAuth2SessionListResponse = PaginatedResponse[
     OrganizationOAuth2SessionResponse
 ]
@@ -97,23 +95,6 @@ OrganizationOAuth2SessionsWriteDep = Annotated[
 ]
 
 
-@router.get(
-    "/sessions",
-    status_code=status.HTTP_200_OK,
-    summary="List retained organization OAuth2 token families",
-    responses={
-        200: {
-            "description": "Retained OAuth2 token families retrieved successfully.",
-            "headers": {
-                "Cache-Control": {
-                    "description": "Prevents storage of sensitive session data.",
-                    "schema": {"type": "string", "const": "no-store"},
-                }
-            },
-        },
-        **OAUTH2_SESSION_READ_AUTH_RESPONSES,
-    },
-)
 async def list_oauth2_sessions(
     *,
     service: OrganizationOAuth2SessionServiceDep,
@@ -138,12 +119,6 @@ async def list_oauth2_sessions(
     )
 
 
-@router.delete(
-    "/clients/{client_id}/tokens",
-    status_code=status.HTTP_200_OK,
-    summary="Revoke a client's tokens in the current organization",
-    responses=OAUTH2_SESSION_WRITE_AUTH_RESPONSES,
-)
 async def revoke_oauth2_client_token_families(
     client_id: Annotated[
         UUID4,
@@ -160,12 +135,6 @@ async def revoke_oauth2_client_token_families(
     return OAuth2RevocationResponse.model_validate(dto, from_attributes=True)
 
 
-@router.delete(
-    "/sessions/{session_id}",
-    status_code=status.HTTP_200_OK,
-    summary="Revoke one OAuth2 session in the current organization",
-    responses=OAUTH2_SESSION_REVOCATION_RESPONSES,
-)
 async def revoke_oauth2_session(
     session_id: Annotated[
         UUID4,

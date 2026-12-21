@@ -1,16 +1,12 @@
 """OAuth2 client credential rotation administration route."""
 
-from fastapi import APIRouter, Response, status
+from fastapi import Response
 
 from app.api.v1.server.oauth2_clients.dependencies import (
     OperatorOAuth2ClientsWriteDep,
 )
 from app.api.v1.server.oauth2_clients.mapping import client_secret_response
-from app.api.v1.server.oauth2_clients.openapi_responses import (
-    ROTATE_SECRET_RESPONSES,
-)
 from app.api.v1.server.oauth2_clients.paths import (
-    OAUTH2_CLIENTS_PREFIX,
     OAuth2ClientIdPath,
 )
 from app.api.v1.server.oauth2_clients.schemas import (
@@ -25,20 +21,6 @@ from app.oauth2.clients.management.dependencies import (
 from app.oauth2.clients.management.errors import OAuth2ClientServiceError
 
 
-router = APIRouter(prefix=OAUTH2_CLIENTS_PREFIX)
-
-
-@router.post(
-    "/{client_id}/secrets",
-    status_code=status.HTTP_200_OK,
-    summary="Rotate a global OAuth2 client secret",
-    description=(
-        "Replace a confidential client's secret. The raw replacement is returned only "
-        "once and cannot be retrieved later. Existing OAuth2 sessions and tokens "
-        "remain valid until expiry or explicit revocation."
-    ),
-    responses=ROTATE_SECRET_RESPONSES,
-)
 async def create_oauth2_client_secret(
     response: Response,
     client_id: OAuth2ClientIdPath,

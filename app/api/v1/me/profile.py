@@ -2,13 +2,9 @@
 
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Request, Response, Security, status
+from fastapi import Depends, Request, Response, Security, status
 
 from app.api.v1.me.mapping import current_user_profile_response
-from app.api.v1.me.openapi_responses import (
-    ACCOUNT_DELETE_ERROR_RESPONSES,
-    PASSWORD_CHANGE_ERROR_RESPONSES,
-)
 from app.api.v1.me.schemas import (
     CurrentUserPasswordChangeRequest,
     CurrentUserProfilePatchRequest,
@@ -24,13 +20,9 @@ from app.identity.users.dtos import (
     UserPasswordChangeDTO,
     UserSelfPatchDTO,
 )
-from app.openapi_tags import IDENTITY_PROFILE_V1_TAG
 from app.security.authorization import require_permission
 from app.security.permissions import Permission
 from app.security.principals import UserPrincipalContext
-
-
-browser_account_router = APIRouter(tags=[IDENTITY_PROFILE_V1_TAG])
 
 
 UserProfileReadDep = Annotated[
@@ -105,14 +97,6 @@ async def patch_me(
     return current_user_profile_response(result)
 
 
-@browser_account_router.post(
-    "/password",
-    status_code=status.HTTP_204_NO_CONTENT,
-    summary="Change current user password",
-    operation_id="changeMePassword",
-    responses=PASSWORD_CHANGE_ERROR_RESPONSES
-    | {204: {"description": "Password changed and security sessions revoked."}},
-)
 async def change_password(
     request: Request,
     response: Response,
@@ -130,13 +114,6 @@ async def change_password(
     return response
 
 
-@browser_account_router.delete(
-    "",
-    status_code=status.HTTP_204_NO_CONTENT,
-    summary="Delete current identity profile",
-    operation_id="deleteMe",
-    responses=ACCOUNT_DELETE_ERROR_RESPONSES,
-)
 async def delete_me(
     request: Request,
     response: Response,

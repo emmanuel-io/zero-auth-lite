@@ -1,6 +1,6 @@
 ---
 description: >-
-  Compose FastAPI routers by feature ownership, keep versioned application APIs separate from OAuth2, and select conditional surfaces at startup.
+  Declare HTTP routes in matching order and keep handler behavior in the owning feature.
 ---
 
 # Compose Routers
@@ -25,31 +25,19 @@ Place the handler in the feature that owns its behavior:
 
 Do not move standardized OAuth2 or issuer-derived OIDC routes under `/api/v1`.
 
-## Choose the Composition Layer
+## Declare the Route
 
-Route composition has three layers:
+`app/route_registration.py` declares paths, methods, route classes, and
+startup feature rules in matching order. The factory includes one application-level router after registration.
+The factory also owns middleware and exception handlers.
 
-1. A leaf module defines handlers and exports a plain `router` when its route
-   surface is static.
-2. A feature composer exposes `create_*_router(settings)` when settings or
-   issuer-derived paths determine which leaf routers are present.
-3. `app.main.create_app()` mounts only top-level feature routers, middleware,
-   exception handlers, `/health/*`, and optional static assets.
-
-`app/api/v1/router.py` composes every v1 subrouter before `/v1` is mounted once
-by the API version boundary. Keep settings-driven route selection in the
-feature composer. Do not read
-settings again inside leaf modules to decide whether a route exists.
-
-## Add the Route
-
-1. Define one handler for each HTTP operation in the owning leaf module.
-2. Preserve typed FastAPI `Query`, `Form`, `Header`, `Cookie`, `Security`, and
-   dependency parameters so runtime validation and OpenAPI stay aligned.
-3. Include the leaf router through its feature composer.
-4. Change `app/main.py` only when adding or removing a top-level surface.
-5. Add route-level behavior tests and an OpenAPI contract test when the
-   transport contract changes.
+1. Define the handler in its owning feature module.
+2. Keep typed inputs and dependency parameters on that handler so request
+   validation and OpenAPI use the same declaration.
+3. Add the operation to the matching section of `app/route_registration.py`.
+   Preserve priority for overlapping paths and place fallback routes after
+   the operations they cover.
+4. Check the route's behavior and any OpenAPI changes.
 
 Feature flags are evaluated when `create_app()` builds the application.
 Changing environment variables or replacing `app.state.settings` afterward
