@@ -2,39 +2,25 @@
 
 from typing import Annotated
 
-from fastapi import APIRouter, Path, status
+from fastapi import Path
 from pydantic import UUID4
 
-from app.api.error_responses import app_error_responses
 from app.api.schemas import PaginatedResponse
 from app.api.v1.me.errors import OAuth2SessionNotFoundError
 from app.api.v1.me.mapping import current_user_oauth2_session_response
-from app.api.v1.me.openapi_responses import (
-    BROWSER_SESSION_AUTH_ERROR_RESPONSES,
-    BROWSER_SESSION_WRITE_AUTH_ERROR_RESPONSES,
-)
 from app.api.v1.me.schemas import (
     CurrentUserOAuth2SessionListQueryDep,
     CurrentUserOAuth2SessionResponse,
 )
 from app.browser_sessions.dependencies import CurrentBrowserUserContextDep
 from app.oauth2.user_oauth2_sessions.dependencies import UserOAuth2SessionServiceDep
-from app.openapi_tags import IDENTITY_PROFILE_V1_TAG
 
 
-router = APIRouter(tags=[IDENTITY_PROFILE_V1_TAG])
 CurrentUserOAuth2SessionListResponse = PaginatedResponse[
     CurrentUserOAuth2SessionResponse
 ]
 
 
-@router.get(
-    "/oauth2/sessions",
-    status_code=status.HTTP_200_OK,
-    summary="List current user's OAuth2 sessions",
-    operation_id="listMeOAuth2Sessions",
-    responses=BROWSER_SESSION_AUTH_ERROR_RESPONSES,
-)
 async def list_oauth2_sessions(
     service: UserOAuth2SessionServiceDep,
     user_ctx: CurrentBrowserUserContextDep,
@@ -54,18 +40,6 @@ async def list_oauth2_sessions(
     )
 
 
-@router.delete(
-    "/oauth2/sessions/{session_id}",
-    status_code=status.HTTP_204_NO_CONTENT,
-    summary="Revoke one OAuth2 session owned by the current user",
-    operation_id="deleteMeOAuth2Session",
-    responses=BROWSER_SESSION_WRITE_AUTH_ERROR_RESPONSES
-    | app_error_responses(
-        OAuth2SessionNotFoundError,
-        descriptions={404: "OAuth2 session not found."},
-    )
-    | {204: {"description": "OAuth2 session revoked."}},
-)
 async def revoke_oauth2_session(
     session_id: Annotated[
         UUID4,

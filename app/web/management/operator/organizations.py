@@ -2,7 +2,7 @@
 
 from typing import Annotated
 
-from fastapi import APIRouter, Form, Query, Request, Response
+from fastapi import Form, Query, Request, Response
 
 from app.browser_sessions.service_dependencies import BrowserSessionLifecycleServiceDep
 from app.identity.organizations.dtos import OrganizationCreateDTO, OrganizationUpdateDTO
@@ -22,13 +22,8 @@ from app.web.management.operator.views import OrganizationView
 from app.web.management.pagination import page_url
 from app.web.management.queries import ManagementPagination
 from app.web.management.responses import mutation_success, render_management_page
-from app.web.routes import ManagementPageRoute
 
 
-router = APIRouter(route_class=ManagementPageRoute)
-
-
-@router.get("/organizations")
 async def organizations(  # noqa: PLR0913, PLR0917
     request: Request,
     service: OperatorUIOrganizationsServiceDep,
@@ -71,7 +66,6 @@ async def organizations(  # noqa: PLR0913, PLR0917
     )
 
 
-@router.post("/organizations")
 async def create_organization(
     request: Request,
     service: OperatorFormOrganizationsServiceDep,
@@ -88,7 +82,6 @@ async def create_organization(
     )
 
 
-@router.get("/organizations/new")
 async def new_organization(
     request: Request,
     lifecycle_service: BrowserSessionLifecycleServiceDep,
@@ -103,7 +96,6 @@ async def new_organization(
     )
 
 
-@router.get("/organizations/{organization_id}")
 async def organization_detail(  # noqa: PLR0913, PLR0917
     organization_id: OrganizationIdPath,
     request: Request,
@@ -124,7 +116,6 @@ async def organization_detail(  # noqa: PLR0913, PLR0917
     )
 
 
-@router.post("/organizations/{organization_id}")
 async def update_organization(
     organization_id: OrganizationIdPath,
     request: Request,

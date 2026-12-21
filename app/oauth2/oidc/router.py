@@ -3,7 +3,6 @@
 from typing import Annotated, Any
 
 from fastapi import (
-    APIRouter,
     Depends,
     Request,
     Response,
@@ -12,7 +11,6 @@ from fastapi import (
 )
 from fastapi.security import HTTPAuthorizationCredentials
 
-from app.http_paths import OAUTH2_USERINFO_PATH
 from app.identity.dtos import IdentityDTO
 from app.oauth2.error_codes import OAuth2ErrorCode
 from app.oauth2.errors import (
@@ -34,15 +32,12 @@ from app.oauth2.oidc.claims import (
 from app.oauth2.oidc.dependencies import OIDCUserInfoServiceDep
 from app.oauth2.oidc.schemas import OpenIDProviderMetadata, UserInfoResponse
 from app.oauth2.principal_dependencies import OAuth2BearerPrincipalServiceDep
-from app.oauth2.protocol_route import OAuth2ProtocolRoute
 from app.oauth2.schemas import OAuth2ErrorResponse
 from app.oauth2.signing.keys import get_verify_keys
-from app.oauth2.urls import openid_configuration_path, public_route_url
-from app.openapi_tags import OIDC_TAG
+from app.oauth2.urls import public_route_url
 from app.security.openapi import bearer
 from app.security.principals import OAuth2UserPrincipalContext
 from app.settings.dependencies import SettingsDep
-from app.settings.root import Settings
 
 
 async def get_userinfo_context(
@@ -79,7 +74,6 @@ UserInfoContextDep = Annotated[
 ]
 
 
-router = APIRouter(tags=[OIDC_TAG], route_class=OAuth2ProtocolRoute)
 USERINFO_ERROR_RESPONSES: dict[int | str, dict[str, Any]] = {
     401: {
         "description": "Bearer token missing or invalid.",
@@ -146,20 +140,6 @@ async def openid_configuration(
     )
 
 
-def create_oidc_discovery_router(settings: Settings) -> APIRouter:
-    """Create the issuer-derived OIDC discovery route."""
-    discovery_router = APIRouter(tags=[OIDC_TAG], route_class=OAuth2ProtocolRoute)
-    discovery_router.add_api_route(
-        openid_configuration_path(settings.oauth2.issuer),
-        openid_configuration,
-        methods=["GET"],
-        response_model=OpenIDProviderMetadata,
-        response_model_exclude_none=True,
-        name="openid_configuration",
-    )
-    return discovery_router
-
-
 def _userinfo_headers(response: Response) -> None:
     """Apply cache headers for UserInfo responses."""
     response.headers["Cache-Control"] = "no-store"
@@ -192,12 +172,6 @@ async def _userinfo_response(
         ) from exc
 
 
-@router.get(
-    OAUTH2_USERINFO_PATH,
-    response_model_exclude_none=True,
-    name="userinfo_get",
-    responses=USERINFO_ERROR_RESPONSES,
-)
 async def userinfo_get(
     response: Response,
     userinfo_service: OIDCUserInfoServiceDep,
@@ -211,12 +185,6 @@ async def userinfo_get(
     )
 
 
-@router.post(
-    OAUTH2_USERINFO_PATH,
-    response_model_exclude_none=True,
-    name="userinfo",
-    responses=USERINFO_ERROR_RESPONSES,
-)
 async def userinfo_post(
     response: Response,
     userinfo_service: OIDCUserInfoServiceDep,

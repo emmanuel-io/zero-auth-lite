@@ -3,8 +3,8 @@
 from contextlib import suppress
 
 import pytest
-from app.oauth2.router import create_oauth2_router
 from app.oauth2.settings import OAuth2Settings
+from app.route_registration import register_oauth2_routes
 from app.settings.root import Settings
 from fastapi import FastAPI
 from starlette.routing import NoMatchFound
@@ -16,14 +16,14 @@ pytestmark = pytest.mark.unit
 def _route_paths(settings: Settings) -> set[str]:
     """Collect mounted paths from one composed OAuth2 router."""
     app = FastAPI()
-    app.include_router(create_oauth2_router(settings))
+    register_oauth2_routes(app.router, settings)
     return set(app.openapi()["paths"])
 
 
 def _route_names(settings: Settings) -> set[str]:
     """Collect route names from one composed OAuth2 router."""
     app = FastAPI()
-    app.include_router(create_oauth2_router(settings))
+    register_oauth2_routes(app.router, settings)
     names = set()
     for name in (
         "oauth_authorization_server_metadata",

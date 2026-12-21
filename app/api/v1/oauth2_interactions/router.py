@@ -2,7 +2,7 @@
 
 from typing import Annotated
 
-from fastapi import APIRouter, Path, Response, status
+from fastapi import Path, Response
 
 from app.api.error_responses import app_error_responses
 from app.api.v1.oauth2_interactions.errors import OAuth2InteractionInvalidError
@@ -22,7 +22,6 @@ from app.oauth2.authorization.interaction import AuthorizationInteractionService
 from app.oauth2.authorization.result import AuthorizationConsentPage
 from app.oauth2.devices.dependencies import DeviceAuthorizationServiceDep
 from app.oauth2.specs import OAuth2Specs
-from app.openapi_tags import OAUTH2_INTERACTION_V1_TAG
 
 
 INTERACTION_ERROR_RESPONSES = app_error_responses(
@@ -47,14 +46,6 @@ def _no_store(response: Response) -> None:
     response.headers["Pragma"] = "no-cache"
 
 
-authorization_router = APIRouter(tags=[OAUTH2_INTERACTION_V1_TAG])
-device_router = APIRouter(tags=[OAUTH2_INTERACTION_V1_TAG])
-
-
-@authorization_router.post(
-    "/authorization-interactions/{transaction_id}",
-    responses=INTERACTION_MUTATION_ERROR_RESPONSES,
-)
 async def continue_authorization_interaction(
     transaction_id: Annotated[
         str, Path(min_length=1, max_length=OAuth2Specs.PROTOCOL_VALUE_LENGTH_MAX)
@@ -79,10 +70,6 @@ async def continue_authorization_interaction(
     return AuthorizationRedirectResponse(redirect_url=result.url)
 
 
-@authorization_router.post(
-    "/authorization-interactions/{transaction_id}/decision",
-    responses=INTERACTION_MUTATION_ERROR_RESPONSES,
-)
 async def decide_authorization_interaction(
     transaction_id: Annotated[
         str, Path(min_length=1, max_length=OAuth2Specs.PROTOCOL_VALUE_LENGTH_MAX)
@@ -104,10 +91,6 @@ async def decide_authorization_interaction(
     return AuthorizationRedirectResponse(redirect_url=result.url)
 
 
-@device_router.get(
-    "/device-interactions/{user_code}",
-    responses=INTERACTION_ERROR_RESPONSES,
-)
 async def get_device_interaction(
     user_code: Annotated[
         str, Path(min_length=1, max_length=OAuth2Specs.PROTOCOL_VALUE_LENGTH_MAX)
@@ -130,12 +113,6 @@ async def get_device_interaction(
     )
 
 
-@device_router.post(
-    "/device-interactions/{user_code}/decision",
-    status_code=status.HTTP_204_NO_CONTENT,
-    responses=INTERACTION_MUTATION_ERROR_RESPONSES
-    | {204: {"description": "Device authorization decision recorded."}},
-)
 async def decide_device_interaction(
     user_code: Annotated[
         str, Path(min_length=1, max_length=OAuth2Specs.PROTOCOL_VALUE_LENGTH_MAX)
@@ -154,15 +131,3 @@ async def decide_device_interaction(
     )
     if not decided:
         raise OAuth2InteractionInvalidError
-
-
-def create_oauth2_interaction_router(
-    *, authorization_code_enabled: bool, device_code_enabled: bool
-) -> APIRouter:
-    """Compose only the JSON interaction contracts backed by enabled grants."""
-    router = APIRouter()
-    if authorization_code_enabled:
-        router.include_router(authorization_router)
-    if device_code_enabled:
-        router.include_router(device_router)
-    return router

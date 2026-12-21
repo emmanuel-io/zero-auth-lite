@@ -2,7 +2,7 @@
 
 from typing import Annotated
 
-from fastapi import APIRouter, Form, Query, Request, Response
+from fastapi import Form, Query, Request, Response
 
 from app.browser_sessions.dependencies import (
     CurrentBrowserUserContextDep,
@@ -14,11 +14,9 @@ from app.identity.dependencies import (
 )
 from app.identity.users.dtos import UserSelfPatchDTO
 from app.identity.users.types import UserEmail, UserFirstName, UserLastName
-from app.openapi_tags import ACCOUNT_UI_TAG
 from app.web.management.forms import ManagementForm
 from app.web.management.notices import ManagementNotice
 from app.web.management.responses import mutation_success, render_management_page
-from app.web.routes import ManagementPageRoute
 from app.web.validation import validated_model
 
 
@@ -30,10 +28,6 @@ class AccountProfileForm(ManagementForm):
     last_name: UserLastName
 
 
-router = APIRouter(tags=[ACCOUNT_UI_TAG], route_class=ManagementPageRoute)
-
-
-@router.get("")
 async def account_page(
     request: Request,
     user_service: BrowserUserSelfServiceDep,
@@ -53,7 +47,6 @@ async def account_page(
     )
 
 
-@router.post("")
 async def update_account(
     request: Request,
     user_service: BrowserFormUserSelfServiceDep,

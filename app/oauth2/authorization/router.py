@@ -4,14 +4,13 @@ from datetime import datetime, UTC
 from typing import Annotated
 from urllib.parse import urlencode
 
-from fastapi import APIRouter, Depends, Form, Query, Response, Security, status
+from fastapi import Form, Query, Response
 
 from app.browser_sessions.dependencies import (
     CurrentBrowserFormUserContextDep,
     CurrentBrowserUserContextDep,
     PublicOptionalBrowserUserContextDep,
 )
-from app.http_paths import OAUTH2_AUTHORIZE_DECISION_PATH, OAUTH2_AUTHORIZE_PATH
 from app.oauth2.authorization.dependencies import AuthorizationRequestServiceDep
 from app.oauth2.authorization.dtos import (
     AuthorizationTransactionCreateDTO,
@@ -37,19 +36,7 @@ from app.oauth2.authorization.transaction import (
 )
 from app.oauth2.error_codes import OAuth2ErrorCode
 from app.oauth2.errors import OAuth2ProtocolError
-from app.oauth2.protocol_parameters import reject_repeated_protocol_parameters
-from app.oauth2.protocol_route import OAuth2ProtocolRoute
-from app.oauth2.schemas import OAuth2ErrorResponse
-from app.openapi_tags import OAUTH2_AUTHORIZATION_CODE_FLOW_TAG
-from app.security.openapi import cookie_sid
 from app.settings.dependencies import SettingsDep
-
-
-router = APIRouter(
-    tags=[OAUTH2_AUTHORIZATION_CODE_FLOW_TAG],
-    route_class=OAuth2ProtocolRoute,
-    dependencies=[Depends(reject_repeated_protocol_parameters)],
-)
 
 
 def _authorization_request_input(
@@ -68,22 +55,6 @@ def _authorization_request_input(
     )
 
 
-@router.get(
-    OAUTH2_AUTHORIZE_PATH,
-    status_code=status.HTTP_302_FOUND,
-    responses={
-        302: {
-            "description": (
-                "Redirect to the validated client. Success carries code and optional "
-                "state; errors carry error, optional error_description/error_uri, "
-                "and the original state."
-            )
-        },
-        303: {"description": "Redirect to the browser login or consent interaction."},
-        400: {"description": "Invalid request.", "model": OAuth2ErrorResponse},
-        401: {"description": "Browser authentication required."},
-    },
-)
 async def authorize(
     params: Annotated[AuthorizationRequestFields, Query()],
     authorization_service: AuthorizationRequestServiceDep,
@@ -102,24 +73,6 @@ async def authorize(
     return authorization_response(result)
 
 
-@router.post(
-    OAUTH2_AUTHORIZE_PATH,
-    status_code=status.HTTP_302_FOUND,
-    responses={
-        302: {
-            "description": (
-                "Redirect to the validated client. Success carries code and optional "
-                "state; errors carry error and the original state."
-            )
-        },
-        303: {"description": "Redirect to the browser login or consent interaction."},
-        400: {
-            "description": "Untrusted or malformed request.",
-            "model": OAuth2ErrorResponse,
-        },
-        401: {"description": "Browser authentication required."},
-    },
-)
 async def authorize_form_post(
     params: Annotated[AuthorizationRequestFields, Form()],
     authorization_service: AuthorizationRequestServiceDep,
@@ -230,28 +183,6 @@ async def _create_authorization_transaction(
     return transaction_id
 
 
-@router.post(
-    OAUTH2_AUTHORIZE_DECISION_PATH,
-    status_code=status.HTTP_302_FOUND,
-    dependencies=[Security(cookie_sid)],
-    responses={
-        302: {
-            "description": (
-                "Redirect to the validated client with code or access_denied and "
-                "the original state."
-            )
-        },
-        400: {"description": "Invalid request.", "model": OAuth2ErrorResponse},
-        401: {"description": "Browser authentication required."},
-        403: {
-            "description": (
-                "CSRF validation failed. Send the browser session's CSRF value "
-                "in the optional csrf_token form field or the configured "
-                "X-CSRF-Token header."
-            )
-        },
-    },
-)
 async def authorize_decision(
     decision: Annotated[AuthorizationDecisionForm, Form()],
     authorization_service: AuthorizationRequestServiceDep,

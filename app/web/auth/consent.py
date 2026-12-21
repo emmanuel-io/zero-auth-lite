@@ -3,7 +3,7 @@
 from typing import Annotated
 from urllib.parse import quote
 
-from fastapi import APIRouter, Query, Request, Response, status
+from fastapi import Query, Request, Response, status
 from pydantic import HttpUrl
 from starlette.responses import HTMLResponse
 
@@ -19,16 +19,8 @@ from app.oauth2.authorization.interaction import (
     AuthorizationInteractionServiceDep,
 )
 from app.oauth2.authorization.result import AuthorizationRedirect
-from app.openapi_tags import OAUTH2_AUTHORIZATION_CODE_FLOW_TAG
 from app.settings.dependencies import SettingsDep
-from app.settings.ui import BUILTIN_AUTHORIZATION_CONSENT_PATH
 from app.web.rendering import CONTENT_SECURITY_POLICY, no_store_redirect, render_page
-from app.web.routes import BrowserPageRoute
-
-
-router = APIRouter(
-    tags=[OAUTH2_AUTHORIZATION_CODE_FLOW_TAG], route_class=BrowserPageRoute
-)
 
 
 def _invalid_interaction(request: Request) -> HTMLResponse:
@@ -44,7 +36,6 @@ def _invalid_interaction(request: Request) -> HTMLResponse:
     )
 
 
-@router.get(BUILTIN_AUTHORIZATION_CONSENT_PATH)
 async def consent_page(  # noqa: PLR0913
     *,
     request: Request,

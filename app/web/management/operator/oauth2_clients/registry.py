@@ -2,7 +2,7 @@
 
 from typing import Annotated
 
-from fastapi import APIRouter, Form, Query, Request, Response
+from fastapi import Form, Query, Request, Response
 
 from app.browser_sessions.service_dependencies import BrowserSessionLifecycleServiceDep
 from app.oauth2.clients.dtos import (
@@ -29,14 +29,9 @@ from app.web.management.operator.views import OAuth2ClientView
 from app.web.management.pagination import page_url
 from app.web.management.queries import ManagementPagination
 from app.web.management.responses import mutation_success, render_management_page
-from app.web.routes import ManagementPageRoute
 from app.web.validation import validated_model
 
 
-router = APIRouter(route_class=ManagementPageRoute)
-
-
-@router.get("/oauth2/clients")
 async def clients(  # noqa: PLR0913, PLR0917
     request: Request,
     service: OAuth2ClientRegistryServiceDep,
@@ -82,7 +77,6 @@ async def clients(  # noqa: PLR0913, PLR0917
     )
 
 
-@router.get("/oauth2/clients/new")
 async def new_client(
     request: Request,
     lifecycle_service: BrowserSessionLifecycleServiceDep,
@@ -100,7 +94,6 @@ async def new_client(
     )
 
 
-@router.post("/oauth2/clients")
 async def create_client(
     request: Request,
     service: OAuth2ClientRegistrationServiceDep,
@@ -139,7 +132,6 @@ async def create_client(
     )
 
 
-@router.get("/oauth2/clients/{client_id}")
 async def client_detail(  # noqa: PLR0913, PLR0917
     client_id: OAuth2ClientIdPath,
     request: Request,
@@ -177,7 +169,6 @@ async def client_detail(  # noqa: PLR0913, PLR0917
     )
 
 
-@router.post("/oauth2/clients/{client_id}")
 async def update_client(
     client_id: OAuth2ClientIdPath,
     request: Request,

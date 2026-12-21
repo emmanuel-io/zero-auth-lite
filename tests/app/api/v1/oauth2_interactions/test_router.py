@@ -6,7 +6,6 @@ import pytest
 from app.api.v1.oauth2_interactions.errors import OAuth2InteractionInvalidError
 from app.api.v1.oauth2_interactions.router import (
     continue_authorization_interaction,
-    create_oauth2_interaction_router,
     decide_authorization_interaction,
     decide_device_interaction,
     get_device_interaction,
@@ -19,6 +18,7 @@ from app.oauth2.authorization.result import (
 )
 from app.oauth2.devices.authorization import DeviceAuthorizationService
 from app.oauth2.devices.dtos import DeviceInteractionDTO
+from app.route_registration import register_oauth2_interactions
 from fastapi import FastAPI, Response
 
 from tests.fixtures.oauth2_state import browser_principal
@@ -173,14 +173,17 @@ def test_interaction_mounts_and_typed_openapi_follow_grant_flags(
 ) -> None:
     """Expose typed request bodies exactly when the backing flow is mounted."""
     app = FastAPI()
-    app.include_router(
-        create_oauth2_interaction_router(
-            authorization_code_enabled=authorization, device_code_enabled=device
-        )
+    register_oauth2_interactions(
+        app.router,
+        {},
+        authorization_code_enabled=authorization,
+        device_code_enabled=device,
     )
     paths = app.openapi()["paths"]
-    authorization_path = "/authorization-interactions/{transaction_id}/decision"
-    device_path = "/device-interactions/{user_code}/decision"
+    authorization_path = (
+        "/api/v1/oauth2/authorization-interactions/{transaction_id}/decision"
+    )
+    device_path = "/api/v1/oauth2/device-interactions/{user_code}/decision"
     assert (authorization_path in paths) is authorization
     assert (device_path in paths) is device
     for path in (authorization_path, device_path):

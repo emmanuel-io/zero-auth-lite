@@ -2,7 +2,7 @@
 
 from typing import Annotated
 
-from fastapi import APIRouter, Query, Request, Response
+from fastapi import Query, Request, Response
 
 from app.browser_sessions.enums import BrowserSessionRevocationReason
 from app.browser_sessions.response_transport import (
@@ -30,13 +30,8 @@ from app.web.management.responses import (
     mutation_success,
     render_management_page,
 )
-from app.web.routes import ManagementPageRoute
 
 
-router = APIRouter(route_class=ManagementPageRoute)
-
-
-@router.get("/organizations/{organization_id}/sessions")
 async def organization_sessions(  # noqa: PLR0913, PLR0917
     organization_id: OrganizationIdPath,
     request: Request,
@@ -57,7 +52,6 @@ async def organization_sessions(  # noqa: PLR0913, PLR0917
     )
 
 
-@router.get("/organizations/{organization_id}/sessions/revoke")
 async def confirm_revoke_organization_sessions(
     organization_id: OrganizationIdPath,
     request: Request,
@@ -84,7 +78,6 @@ async def confirm_revoke_organization_sessions(
     )
 
 
-@router.get("/organizations/{organization_id}/sessions/browser/delete")
 async def confirm_delete_organization_browser_sessions(
     organization_id: OrganizationIdPath,
     request: Request,
@@ -110,7 +103,6 @@ async def confirm_delete_organization_browser_sessions(
     )
 
 
-@router.post("/organizations/{organization_id}/sessions/browser/delete")
 async def delete_organization_browser_sessions(
     organization_id: OrganizationIdPath,
     request: Request,
@@ -139,7 +131,6 @@ async def delete_organization_browser_sessions(
     )
 
 
-@router.get("/organizations/{organization_id}/sessions/oauth2/delete")
 async def confirm_delete_organization_oauth2_sessions(
     organization_id: OrganizationIdPath,
     request: Request,
@@ -165,7 +156,6 @@ async def confirm_delete_organization_oauth2_sessions(
     )
 
 
-@router.post("/organizations/{organization_id}/sessions/oauth2/delete")
 async def delete_organization_oauth2_sessions(
     organization_id: OrganizationIdPath,
     request: Request,
@@ -189,7 +179,6 @@ async def delete_organization_oauth2_sessions(
     )
 
 
-@router.post("/organizations/{organization_id}/sessions/revoke")
 async def revoke_organization_sessions(
     organization_id: OrganizationIdPath,
     request: Request,

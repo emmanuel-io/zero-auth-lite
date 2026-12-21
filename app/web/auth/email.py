@@ -3,7 +3,7 @@
 from typing import Annotated
 from urllib.parse import urlencode
 
-from fastapi import APIRouter, Depends, Form, Query, Request, status
+from fastapi import Form, Query, Request, status
 from starlette.responses import HTMLResponse, RedirectResponse
 
 from app.browser_sessions.form_csrf import (
@@ -13,31 +13,20 @@ from app.browser_sessions.form_csrf import (
 )
 from app.core.errors.base import AppError
 from app.db.dependencies import DbSessionDep
-from app.openapi_tags import BUILTIN_AUTH_UI_TAG
 from app.password.validation import validate_password_value
 from app.settings.dependencies import CSRFSettingsDep, SettingsDep
 from app.settings.ui import (
     BUILTIN_INVITATION_PATH,
     BUILTIN_PASSWORD_RESET_PATH,
-    BUILTIN_VERIFICATION_PATH,
 )
 from app.web.auth.inputs import (
     PasswordWorkflowForm,
     WorkflowTokenForm,
     WorkflowTokenQuery,
 )
-from app.web.navigation import prepare_browser_navigation
 from app.web.redirects import workflow_completion_url
 from app.web.rendering import no_store_redirect, render_page
-from app.web.routes import BrowserPageRoute
 from app.workflow_tokens.dependencies import WorkflowTokenConfirmationServiceDep
-
-
-router = APIRouter(
-    tags=[BUILTIN_AUTH_UI_TAG],
-    route_class=BrowserPageRoute,
-    dependencies=[Depends(prepare_browser_navigation)],
-)
 
 
 def _attach_page_csrf(
@@ -95,7 +84,6 @@ def _invalid_token_page(request: Request) -> HTMLResponse:
     )
 
 
-@router.get(BUILTIN_VERIFICATION_PATH)
 async def verification_page(
     request: Request,
     csrf_settings: CSRFSettingsDep,
@@ -116,13 +104,11 @@ async def verification_page(
     )
 
 
-@router.get("/auth-link-unavailable")
 async def invalid_auth_link_page(request: Request) -> HTMLResponse:
     """Render the generic token failure after a PRG redirect."""
     return _invalid_token_page(request)
 
 
-@router.post(BUILTIN_VERIFICATION_PATH)
 async def submit_verification(  # noqa: PLR0913
     *,
     request: Request,
@@ -151,7 +137,6 @@ async def submit_verification(  # noqa: PLR0913
     )
 
 
-@router.get(BUILTIN_PASSWORD_RESET_PATH)
 async def reset_password_page(
     request: Request,
     csrf_settings: CSRFSettingsDep,
@@ -170,7 +155,6 @@ async def reset_password_page(
     )
 
 
-@router.post(BUILTIN_PASSWORD_RESET_PATH)
 async def submit_password_reset(  # noqa: PLR0913
     *,
     request: Request,
@@ -207,7 +191,6 @@ async def submit_password_reset(  # noqa: PLR0913
     )
 
 
-@router.get(BUILTIN_INVITATION_PATH)
 async def accept_invite_page(
     request: Request,
     csrf_settings: CSRFSettingsDep,
@@ -226,7 +209,6 @@ async def accept_invite_page(
     )
 
 
-@router.post(BUILTIN_INVITATION_PATH)
 async def submit_invite_acceptance(  # noqa: PLR0913
     *,
     request: Request,

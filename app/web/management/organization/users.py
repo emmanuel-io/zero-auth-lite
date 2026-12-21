@@ -2,7 +2,7 @@
 
 from typing import Annotated
 
-from fastapi import APIRouter, Form, Query, Request, Response
+from fastapi import Form, Query, Request, Response
 
 from app.browser_sessions.service_dependencies import BrowserSessionLifecycleServiceDep
 from app.identity.users.criteria import OrganizationUserSearchCriteriaDTO
@@ -33,14 +33,9 @@ from app.web.management.responses import (
     render_user_delete_confirmation,
     UserDeleteConfirmation,
 )
-from app.web.routes import ManagementPageRoute
 from app.web.validation import validated_model
 
 
-router = APIRouter(route_class=ManagementPageRoute)
-
-
-@router.get("/users")
 async def users(  # noqa: PLR0913, PLR0917
     request: Request,
     users_service: OrganizationUIUsersServiceDep,
@@ -94,7 +89,6 @@ async def users(  # noqa: PLR0913, PLR0917
     )
 
 
-@router.get("/users/new")
 async def new_user(
     request: Request,
     lifecycle_service: BrowserSessionLifecycleServiceDep,
@@ -113,7 +107,6 @@ async def new_user(
     )
 
 
-@router.post("/users")
 async def create_user(
     request: Request,
     users_service: OrganizationFormUsersServiceDep,
@@ -138,7 +131,6 @@ async def create_user(
     )
 
 
-@router.get("/users/{user_id}")
 async def user_detail(  # noqa: PLR0913, PLR0917
     user_id: UserIdPath,
     request: Request,
@@ -162,7 +154,6 @@ async def user_detail(  # noqa: PLR0913, PLR0917
     )
 
 
-@router.post("/users/{user_id}")
 async def update_user(
     user_id: UserIdPath,
     request: Request,
@@ -186,7 +177,6 @@ async def update_user(
     )
 
 
-@router.post("/users/{user_id}/invitation")
 async def resend_user_invitation(
     user_id: UserIdPath,
     request: Request,
@@ -202,7 +192,6 @@ async def resend_user_invitation(
     )
 
 
-@router.get("/users/{user_id}/delete")
 async def confirm_delete_user(
     user_id: UserIdPath,
     request: Request,
@@ -225,7 +214,6 @@ async def confirm_delete_user(
     )
 
 
-@router.post("/users/{user_id}/delete")
 async def delete_user(
     user_id: UserIdPath,
     request: Request,
