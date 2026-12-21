@@ -6,7 +6,7 @@ import logging
 from typing import cast, TYPE_CHECKING
 
 from asgi_correlation_id import CorrelationIdMiddleware
-from fastapi import APIRouter, FastAPI
+from fastapi import FastAPI
 from starlette.middleware.cors import CORSMiddleware
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 from starlette.staticfiles import StaticFiles
@@ -126,7 +126,7 @@ def create_app(
     )
 
     add_exception_handlers(app)
-    http_router = APIRouter()
+    http_router = app.router
 
     if settings.oauth2.protocol_enabled:
         app.add_exception_handler(
@@ -155,7 +155,6 @@ def create_app(
     logger.info("Including versioned canonical server API routes")
     register_profile(http_router)
     http_router.include_router(create_api_router(settings), prefix=API_PREFIX)
-    app.include_router(http_router)
     configure_openapi(app)
 
     return app
