@@ -6,7 +6,7 @@ import logging
 from typing import cast, TYPE_CHECKING
 
 from asgi_correlation_id import CorrelationIdMiddleware
-from fastapi import FastAPI
+from fastapi import APIRouter, FastAPI
 from starlette.middleware.cors import CORSMiddleware
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 from starlette.staticfiles import StaticFiles
@@ -27,10 +27,11 @@ from app.http_paths import API_PREFIX
 from app.lifespan import lifespan
 from app.oauth2.error_handler import oauth2_protocol_error_handler
 from app.oauth2.errors import OAuth2ProtocolError
-from app.oauth2.router import create_oauth2_router
+from app.oauth2.router import include_oauth2_routes
 from app.openapi import configure_openapi
 from app.openapi_tags import create_openapi_tags
 from app.password.pwdlib_hasher import PwdlibPasswordHasher
+from app.route_registration import register_profile
 from app.settings.root import load_settings, Settings
 from app.settings.state import set_settings_snapshot
 from app.version import get_application_version
@@ -125,6 +126,7 @@ def create_app(
     )
 
     add_exception_handlers(app)
+    http_router = APIRouter()
 
     if settings.oauth2.protocol_enabled:
         app.add_exception_handler(
@@ -132,9 +134,9 @@ def create_app(
             cast("ExceptionHandler", oauth2_protocol_error_handler),
         )
         logger.info("Including OAuth2/OIDC routes")
-        app.include_router(create_oauth2_router(settings))
+        include_oauth2_routes(http_router, settings)
 
-    app.include_router(health_router)
+    http_router.include_router(health_router)
 
     has_authentication_ui = authentication_ui_enabled(settings)
     has_management_ui = management_ui_enabled(settings)
@@ -142,14 +144,18 @@ def create_app(
     if has_mail_reader:
         app.add_middleware(MailReaderSecurityMiddleware)
     if has_authentication_ui or has_management_ui or has_mail_reader:
-        app.mount("/static", StaticFiles(directory=STATIC_DIR), name="web-static")
+        http_router.mount(
+            "/static", StaticFiles(directory=STATIC_DIR), name="web-static"
+        )
         if has_authentication_ui:
             logger.info("Including Authentication UI routes")
         if has_management_ui:
             logger.info("Including Management UI routes")
-        include_web_routes(app.router, settings)
+        include_web_routes(http_router, settings)
     logger.info("Including versioned canonical server API routes")
-    app.include_router(create_api_router(settings), prefix=API_PREFIX)
+    register_profile(http_router)
+    http_router.include_router(create_api_router(settings), prefix=API_PREFIX)
+    app.include_router(http_router)
     configure_openapi(app)
 
     return app

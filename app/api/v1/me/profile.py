@@ -8,8 +8,6 @@ from app.api.v1.me.mapping import current_user_profile_response
 from app.api.v1.me.openapi_responses import (
     ACCOUNT_DELETE_ERROR_RESPONSES,
     PASSWORD_CHANGE_ERROR_RESPONSES,
-    PROFILE_AUTH_ERROR_RESPONSES,
-    PROFILE_WRITE_ERROR_RESPONSES,
 )
 from app.api.v1.me.schemas import (
     CurrentUserPasswordChangeRequest,
@@ -32,7 +30,6 @@ from app.security.permissions import Permission
 from app.security.principals import UserPrincipalContext
 
 
-router = APIRouter(tags=[IDENTITY_PROFILE_V1_TAG])
 browser_account_router = APIRouter(tags=[IDENTITY_PROFILE_V1_TAG])
 
 
@@ -90,13 +87,6 @@ UserProfileWriteServiceDep = Annotated[
 ]
 
 
-@router.get(
-    "",
-    status_code=status.HTTP_200_OK,
-    summary="Get current identity profile",
-    operation_id="getMe",
-    responses=PROFILE_AUTH_ERROR_RESPONSES,
-)
 async def get_me(
     user_service: UserProfileReadServiceDep,
 ) -> CurrentUserProfileResponse:
@@ -105,13 +95,6 @@ async def get_me(
     return current_user_profile_response(dto)
 
 
-@router.patch(
-    "",
-    status_code=status.HTTP_200_OK,
-    summary="Partially update current identity profile",
-    operation_id="patchMe",
-    responses=PROFILE_WRITE_ERROR_RESPONSES,
-)
 async def patch_me(
     payload: CurrentUserProfilePatchRequest,
     user_service: UserProfileWriteServiceDep,
