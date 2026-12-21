@@ -56,10 +56,10 @@ async def test_outbox_polling_recovers_and_cleans_up_before_shutdown(
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("maintenance_fails", [False, True])
-async def test_full_batch_yields_before_polling_again(
+async def test_two_full_batches_yield_then_wait(
     monkeypatch: pytest.MonkeyPatch, *, maintenance_fails: bool
 ) -> None:
-    """Continue after terminal progress and retain the wait on cycle errors."""
+    """Yield between full batches and pause before a third batch."""
     settings = Settings()
     stop = asyncio.Event()
     sibling = asyncio.Event()
@@ -70,7 +70,7 @@ async def test_full_batch_yields_before_polling_again(
             asyncio.get_running_loop().call_soon(sibling.set)
             return settings.notification_outbox.batch_size
         assert sibling.is_set()
-        return 0
+        return settings.notification_outbox.batch_size
 
     async def wait_for_stop(
         waiter: Coroutine[Any, Any, object], **kwargs: float

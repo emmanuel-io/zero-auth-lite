@@ -35,6 +35,7 @@ from app.workflow_tokens.service import WorkflowTokenService
 
 
 logger = getLogger(__name__)
+_MAX_CONSECUTIVE_FULL_BATCHES = 2
 
 
 class PermanentOutboxError(Exception):
@@ -305,6 +306,7 @@ async def run_outbox_dispatcher(
     """Poll the outbox until worker shutdown is requested."""
     worker_id = uuid4().hex
     cleanup_after = 0.0
+    consecutive_full_batches = 0
     while not stop_event.is_set():
         try:
             finalized = await dispatch_pending_once(
@@ -338,9 +340,11 @@ async def run_outbox_dispatcher(
             logger.exception("Outbox polling failed worker_id=%s", worker_id)
         else:
             if finalized == settings.notification_outbox.batch_size:
-                # Let sibling tasks and shutdown signals run between batches.
-                await asyncio.sleep(0)
-                continue
+                consecutive_full_batches += 1
+                if consecutive_full_batches < _MAX_CONSECUTIVE_FULL_BATCHES:
+                    await asyncio.sleep(0)
+                    continue
+        consecutive_full_batches = 0
         try:
             await asyncio.wait_for(
                 stop_event.wait(),
