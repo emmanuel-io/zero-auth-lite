@@ -1,6 +1,6 @@
 """Organization-administrator browser administration."""
 
-from app.web.management.organization.router import create_organization_ui_router
+from app.web.management.organization.router import include_organization_ui_routes
 
 
-__all__ = ["create_organization_ui_router"]
+__all__ = ["include_organization_ui_routes"]

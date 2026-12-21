@@ -13,18 +13,19 @@ from app.web.management.operator.organizations import router as organizations_ro
 from app.web.management.operator.sessions import router as sessions_router
 from app.web.management.operator.user_sessions import router as user_sessions_router
 from app.web.management.operator.users import router as users_router
-from app.web.routes import ManagementPageRoute
 
 
-def create_operator_ui_router(settings: Settings) -> APIRouter:
-    """Compose operator routes for the server's enabled capabilities."""
-    router = APIRouter(tags=[OPERATOR_UI_TAG], route_class=ManagementPageRoute)
-    router.include_router(create_dashboard_router(settings), prefix="/operator")
-    router.include_router(organizations_router, prefix="/operator")
-    router.include_router(organization_sessions_router, prefix="/operator")
-    router.include_router(users_router, prefix="/operator")
-    router.include_router(user_sessions_router, prefix="/operator")
-    router.include_router(sessions_router, prefix="/operator")
+def include_operator_ui_routes(router: APIRouter, settings: Settings) -> None:
+    """Include operator routes in the enclosing management router."""
+    tags = [OPERATOR_UI_TAG]
+    for feature_router in (
+        create_dashboard_router(settings),
+        organizations_router,
+        organization_sessions_router,
+        users_router,
+        user_sessions_router,
+        sessions_router,
+    ):
+        router.include_router(feature_router, prefix="/operator", tags=tags)
     if settings.oauth2.has_enabled_grants:
-        router.include_router(oauth2_clients_router, prefix="/operator")
-    return router
+        router.include_router(oauth2_clients_router, prefix="/operator", tags=tags)
