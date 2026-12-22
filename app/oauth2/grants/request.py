@@ -1,149 +1,57 @@
-"""Pydantic models for all OAuth2 token grant types."""
+"""Validated inputs grouped by the token grant that consumes them."""
 
-from typing import Annotated, Literal
-
-from pydantic import BaseModel, ConfigDict, Field
+from dataclasses import dataclass
+from typing import ClassVar
 
 from app.oauth2.grants.types import OAuth2GrantType
-from app.oauth2.specs import OAuth2Specs
 
 
-class RefreshTokenGrantRequest(BaseModel):
-    """Grant type for refreshing access tokens."""
+@dataclass(frozen=True, slots=True, kw_only=True)
+class RefreshTokenGrantRequest:
+    """Refresh token and any requested scope or client credentials."""
 
-    grant_type: Literal[OAuth2GrantType.REFRESH_TOKEN]
-    refresh_token: Annotated[
-        str,
-        Field(
-            description="Refresh token",
-            max_length=OAuth2Specs.PROTOCOL_VALUE_LENGTH_MAX,
-        ),
-    ]
-    client_id: Annotated[
-        str | None,
-        Field(
-            description="Optional client ID",
-            max_length=OAuth2Specs.CLIENT_ID_LENGTH_MAX,
-        ),
-    ] = None
-    client_secret: Annotated[
-        str | None,
-        Field(
-            description="Optional client secret",
-            max_length=OAuth2Specs.PROTOCOL_VALUE_LENGTH_MAX,
-        ),
-    ] = None
-    scope: Annotated[
-        str | None,
-        Field(
-            description="Requested scopes", max_length=OAuth2Specs.SCOPE_LIST_LENGTH_MAX
-        ),
-    ] = None
-
-    model_config = ConfigDict(
-        extra="forbid",
-    )
+    grant_type: ClassVar[OAuth2GrantType] = OAuth2GrantType.REFRESH_TOKEN
+    refresh_token: str
+    client_id: str | None = None
+    client_secret: str | None = None
+    scope: str | None = None
 
 
-class AuthorizationCodeGrantRequest(BaseModel):
-    """Grant type for exchanging authorization code for tokens."""
+@dataclass(frozen=True, slots=True, kw_only=True)
+class AuthorizationCodeGrantRequest:
+    """Authorization code, callback URI, verifier and client credentials."""
 
-    grant_type: Literal[OAuth2GrantType.AUTHORIZATION_CODE]
-    code: Annotated[
-        str,
-        Field(
-            description="Authorization code",
-            max_length=OAuth2Specs.PROTOCOL_VALUE_LENGTH_MAX,
-        ),
-    ]
-    redirect_uri: Annotated[
-        str,
-        Field(
-            description="Redirect URI", max_length=OAuth2Specs.REDIRECT_URI_LENGTH_MAX
-        ),
-    ]
-    client_id: Annotated[
-        str | None,
-        Field(description="Client ID", max_length=OAuth2Specs.CLIENT_ID_LENGTH_MAX),
-    ] = None
-    code_verifier: Annotated[
-        str,
-        Field(
-            description="PKCE code verifier",
-            max_length=OAuth2Specs.CODE_VERIFIER_LENGTH_MAX,
-        ),
-    ]
-    client_secret: Annotated[
-        str | None,
-        Field(
-            description="Optional client secret",
-            max_length=OAuth2Specs.PROTOCOL_VALUE_LENGTH_MAX,
-        ),
-    ] = None
-
-    model_config = ConfigDict(
-        extra="forbid",
-    )
+    grant_type: ClassVar[OAuth2GrantType] = OAuth2GrantType.AUTHORIZATION_CODE
+    code: str
+    redirect_uri: str
+    code_verifier: str
+    client_id: str | None = None
+    client_secret: str | None = None
 
 
-class ClientCredentialsGrantRequest(BaseModel):
-    """Grant type for client credentials flow."""
+@dataclass(frozen=True, slots=True, kw_only=True)
+class ClientCredentialsGrantRequest:
+    """Client credentials and the requested scope."""
 
-    grant_type: Literal[OAuth2GrantType.CLIENT_CREDENTIALS]
-    client_id: Annotated[
-        str | None,
-        Field(description="Client ID", max_length=OAuth2Specs.CLIENT_ID_LENGTH_MAX),
-    ] = None
-    client_secret: Annotated[
-        str | None,
-        Field(
-            description="Optional client secret",
-            max_length=OAuth2Specs.PROTOCOL_VALUE_LENGTH_MAX,
-        ),
-    ] = None
-    scope: Annotated[
-        str | None,
-        Field(
-            description="Requested scopes", max_length=OAuth2Specs.SCOPE_LIST_LENGTH_MAX
-        ),
-    ] = None
-
-    model_config = ConfigDict(
-        extra="forbid",
-    )
+    grant_type: ClassVar[OAuth2GrantType] = OAuth2GrantType.CLIENT_CREDENTIALS
+    client_id: str | None = None
+    client_secret: str | None = None
+    scope: str | None = None
 
 
-class DeviceCodeGrantRequest(BaseModel):
-    """Grant type for device code polling."""
+@dataclass(frozen=True, slots=True, kw_only=True)
+class DeviceCodeGrantRequest:
+    """Device code and any client credentials supplied by the device."""
 
-    grant_type: Literal[OAuth2GrantType.DEVICE_CODE]
-    device_code: Annotated[
-        str,
-        Field(
-            description="Device code", max_length=OAuth2Specs.PROTOCOL_VALUE_LENGTH_MAX
-        ),
-    ]
-    client_id: Annotated[
-        str | None,
-        Field(description="Client ID", max_length=OAuth2Specs.CLIENT_ID_LENGTH_MAX),
-    ] = None
-    client_secret: Annotated[
-        str | None,
-        Field(
-            description="Optional client secret",
-            max_length=OAuth2Specs.PROTOCOL_VALUE_LENGTH_MAX,
-        ),
-    ] = None
-
-    model_config = ConfigDict(
-        extra="forbid",
-    )
+    grant_type: ClassVar[OAuth2GrantType] = OAuth2GrantType.DEVICE_CODE
+    device_code: str
+    client_id: str | None = None
+    client_secret: str | None = None
 
 
-GrantRequest = Annotated[
+type GrantRequest = (
     RefreshTokenGrantRequest
     | AuthorizationCodeGrantRequest
     | ClientCredentialsGrantRequest
-    | DeviceCodeGrantRequest,
-    Field(discriminator="grant_type"),
-]
+    | DeviceCodeGrantRequest
+)

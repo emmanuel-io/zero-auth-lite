@@ -61,18 +61,6 @@ class IssuedTokenSessionDTO:
     session_public_id: UUID
 
 
-class OAuth2TokenStateUpdateDTO(BaseModel):
-    """Replacement values for a persisted OAuth2 token state."""
-
-    model_config = ConfigDict(extra="forbid")
-
-    access_expires_at: datetime
-    access_jti: str
-    access_token: str
-    refresh_expires_at: datetime
-    refresh_token: str
-
-
 class OAuth2TokenStateReadDTO(BaseModel):
     """Current persisted token state used by services on read."""
 

@@ -4,8 +4,8 @@ from datetime import datetime, timedelta, UTC
 
 import pytest
 from app.oauth2.authorization.dtos import (
-    AuthorizationCodeCreateDTO,
-    AuthorizationTransactionCreateDTO,
+    AuthorizationCodeReadDTO,
+    AuthorizationTransactionReadDTO,
 )
 from pydantic import ValidationError
 
@@ -19,8 +19,9 @@ pytestmark = pytest.mark.unit
     ("dto", "values"),
     [
         (
-            AuthorizationCodeCreateDTO,
+            AuthorizationCodeReadDTO,
             {
+                "id": 1,
                 "code_hash": "code-hash",
                 "client_id": deterministic_uuid("client"),
                 "redirect_uri": "https://client.example/callback",
@@ -35,8 +36,9 @@ pytestmark = pytest.mark.unit
             },
         ),
         (
-            AuthorizationTransactionCreateDTO,
+            AuthorizationTransactionReadDTO,
             {
+                "id": 1,
                 "transaction_hash": "transaction-hash",
                 "response_type": "code",
                 "client_id": deterministic_uuid("client"),
@@ -51,8 +53,8 @@ pytestmark = pytest.mark.unit
         ),
     ],
 )
-def test_authorization_create_dtos_reject_unknown_fields(
-    dto: type[AuthorizationCodeCreateDTO | AuthorizationTransactionCreateDTO],
+def test_authorization_read_dtos_reject_unknown_fields(
+    dto: type[AuthorizationCodeReadDTO | AuthorizationTransactionReadDTO],
     values: dict[str, object],
 ) -> None:
     """Reject misspelled persistence data instead of silently dropping it."""

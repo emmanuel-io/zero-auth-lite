@@ -15,9 +15,6 @@ from app.oauth2.authorization.code import (
     create_authorization_code,
     hash_authorization_code,
 )
-from app.oauth2.authorization.dtos import (
-    AuthorizationCodeCreateDTO,
-)
 from app.oauth2.authorization.result import (
     AuthorizationConsentPage,
     AuthorizationRedirect,
@@ -213,21 +210,21 @@ class AuthorizationRequestService:
             code=raw_code,
             secret=self.settings.authorization_code_hash_secret.get_secret_value(),
         )
-        data = AuthorizationCodeCreateDTO(
-            code_hash=code_hash,
-            client_id=client.client_id,
-            redirect_uri=redirect_uri,
-            scope=requested_scope,
-            nonce=request.nonce,
-            code_challenge=request.code_challenge,
-            code_challenge_method="S256",
-            expires_at=datetime.now(UTC) + self.settings.authorization_code_ttl_delta,
-            authenticated_at=authenticated_at,
-            user_id=user_ctx.user_id,
-            organization_id=user_ctx.organization_id,
-        )
         await self.db_session.execute(
-            insert(OAuth2AuthorizationCodeDB).values(**data.model_dump())
+            insert(OAuth2AuthorizationCodeDB).values(
+                code_hash=code_hash,
+                client_id=client.client_id,
+                redirect_uri=redirect_uri,
+                scope=requested_scope,
+                nonce=request.nonce,
+                code_challenge=request.code_challenge,
+                code_challenge_method="S256",
+                expires_at=datetime.now(UTC)
+                + self.settings.authorization_code_ttl_delta,
+                authenticated_at=authenticated_at,
+                user_id=user_ctx.user_id,
+                organization_id=user_ctx.organization_id,
+            )
         )
         await self.db_session.flush()
         logger.info(

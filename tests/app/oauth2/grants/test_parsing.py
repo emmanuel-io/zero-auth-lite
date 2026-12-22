@@ -2,7 +2,6 @@
 
 import pytest
 from app.oauth2.errors import OAuth2ProtocolError
-from app.oauth2.specs import OAuth2Specs
 
 from app.oauth2.grants import parsing
 
@@ -10,15 +9,10 @@ from app.oauth2.grants import parsing
 pytestmark = pytest.mark.unit
 
 
-def test_token_grant_validation_error_becomes_invalid_request() -> None:
-    """Translate invalid client input into the OAuth2 protocol boundary."""
-    fields: dict[str, object] = {
-        "grant_type": "refresh_token",
-        "refresh_token": "x" * (OAuth2Specs.PROTOCOL_VALUE_LENGTH_MAX + 1),
-    }
-
+def test_token_grant_missing_required_field_becomes_invalid_request() -> None:
+    """Require the refresh token once the transport has selected the grant."""
     with pytest.raises(OAuth2ProtocolError) as exc_info:
-        parsing.parse_token_grant(fields)
+        parsing.parse_token_grant(parsing.TokenRequestForm(grant_type="refresh_token"))
 
     assert exc_info.value.error == "invalid_request"
 
@@ -34,7 +28,8 @@ def test_token_grant_unexpected_error_propagates(
 
     monkeypatch.setattr(parsing, "RefreshTokenGrantRequest", fail)
 
+    sample = "refresh-token"
     with pytest.raises(RuntimeError, match="grant parser regression"):
         parsing.parse_token_grant(
-            {"grant_type": "refresh_token", "refresh_token": "refresh-token"}
+            parsing.TokenRequestForm(grant_type="refresh_token", refresh_token=sample)
         )

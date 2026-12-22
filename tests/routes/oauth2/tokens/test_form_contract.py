@@ -64,3 +64,21 @@ async def test_token_management_accepts_advisory_hint_and_extensions(
         assert response.json() == {"active": False}
     else:
         assert response.content == b""
+
+
+@pytest.mark.asyncio
+@pytest.mark.negative
+async def test_token_grant_rejects_overlength_refresh_token(
+    client: httpx.AsyncClient,
+) -> None:
+    """Apply the shared transport length bound before dispatching the grant."""
+    response = await client.post(
+        "/oauth2/token",
+        data={
+            "grant_type": "refresh_token",
+            "refresh_token": "x" * (OAuth2Specs.PROTOCOL_VALUE_LENGTH_MAX + 1),
+        },
+    )
+
+    assert response.status_code == status.HTTP_400_BAD_REQUEST
+    assert response.json() == {"error": "invalid_request"}

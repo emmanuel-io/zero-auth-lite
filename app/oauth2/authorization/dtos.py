@@ -10,10 +10,8 @@ from app.core.time import as_utc_aware
 from app.oauth2.specs import OAuth2Specs
 
 
-class AuthorizationCodeCreateDTO(BaseModel):
-    """Authorization code creation payload."""
-
-    model_config = ConfigDict(extra="forbid")
+class AuthorizationCodeReadDTO(BaseModel):
+    """Validated row read from SQLite."""
 
     code_hash: str
     client_id: UUID
@@ -27,14 +25,10 @@ class AuthorizationCodeCreateDTO(BaseModel):
     user_id: int
     organization_id: int
 
-
-class AuthorizationCodeReadDTO(AuthorizationCodeCreateDTO):
-    """Authorization code read payload."""
-
     id: int
     used_at: datetime | None = None
 
-    model_config = ConfigDict(from_attributes=True)
+    model_config = ConfigDict(extra="forbid", from_attributes=True)
 
     @field_validator("expires_at", "authenticated_at", "used_at")
     @classmethod
@@ -43,10 +37,8 @@ class AuthorizationCodeReadDTO(AuthorizationCodeCreateDTO):
         return as_utc_aware(value) if value is not None else None
 
 
-class AuthorizationTransactionCreateDTO(BaseModel):
-    """Authorization request state persisted before browser consent."""
-
-    model_config = ConfigDict(extra="forbid")
+class AuthorizationTransactionReadDTO(BaseModel):
+    """Validated row read from SQLite."""
 
     transaction_hash: Annotated[str, Field(max_length=OAuth2Specs.HASH_LENGTH)]
     response_type: Annotated[
@@ -67,14 +59,10 @@ class AuthorizationTransactionCreateDTO(BaseModel):
     organization_id: int | None = None
     expires_at: datetime
 
-
-class AuthorizationTransactionReadDTO(AuthorizationTransactionCreateDTO):
-    """Persisted authorization transaction."""
-
     id: int
     used_at: datetime | None = None
 
-    model_config = ConfigDict(from_attributes=True)
+    model_config = ConfigDict(extra="forbid", from_attributes=True)
 
     @field_validator("expires_at", "used_at")
     @classmethod

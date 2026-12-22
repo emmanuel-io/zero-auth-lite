@@ -13,9 +13,9 @@ from app.db.models.oauth2_authorization_transaction import (
     OAuth2AuthorizationTransactionDB,
 )
 from app.oauth2.authorization.dtos import (
-    AuthorizationTransactionCreateDTO,
     AuthorizationTransactionReadDTO,
 )
+from app.oauth2.authorization.request import ValidatedAuthorizationRequest
 from app.oauth2.specs import OAuth2Specs
 from app.oauth2.tokens.hash import hash_oauth2_token
 
@@ -38,18 +38,37 @@ class AuthorizationTransactionService:
         self.db_session = db_session
 
     async def create(
-        self, *, data: AuthorizationTransactionCreateDTO
-    ) -> AuthorizationTransactionReadDTO:
+        self,
+        *,
+        transaction_hash: str,
+        validated: ValidatedAuthorizationRequest,
+        user_id: int | None,
+        organization_id: int | None,
+        expires_at: datetime,
+    ) -> None:
         """Create one pending browser authorization transaction."""
-        row = (
+        request = validated.request
+        (
             await self.db_session.execute(
                 insert(OAuth2AuthorizationTransactionDB)
-                .values(**data.model_dump())
+                .values(
+                    transaction_hash=transaction_hash,
+                    response_type=request.response_type,
+                    client_id=validated.client.client_id,
+                    redirect_uri=request.redirect_uri,
+                    scope=request.scope,
+                    state=request.state,
+                    nonce=request.nonce,
+                    code_challenge=request.code_challenge,
+                    code_challenge_method=request.code_challenge_method,
+                    user_id=user_id,
+                    organization_id=organization_id,
+                    expires_at=expires_at,
+                )
                 .returning(OAuth2AuthorizationTransactionDB)
             )
         ).scalar_one()
         await self.db_session.flush()
-        return AuthorizationTransactionReadDTO.model_validate(row)
 
     async def consume(
         self, *, transaction_hash: str, user_id: int, organization_id: int

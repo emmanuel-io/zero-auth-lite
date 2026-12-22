@@ -12,9 +12,6 @@ from app.browser_sessions.dependencies import (
     PublicOptionalBrowserUserContextDep,
 )
 from app.oauth2.authorization.dependencies import AuthorizationRequestServiceDep
-from app.oauth2.authorization.dtos import (
-    AuthorizationTransactionCreateDTO,
-)
 from app.oauth2.authorization.forms import (
     AuthorizationDecisionForm,
     AuthorizationRequestFields,
@@ -24,7 +21,10 @@ from app.oauth2.authorization.http import (
     authorization_response,
     map_authorization_error,
 )
-from app.oauth2.authorization.request import AuthorizationRequestInput
+from app.oauth2.authorization.request import (
+    AuthorizationRequestInput,
+    ValidatedAuthorizationRequest,
+)
 from app.oauth2.authorization.result import (
     AuthorizationConsentPage,
     AuthorizationRedirect,
@@ -110,7 +110,7 @@ async def _handle_authorization_request(
         if settings.ui.oauth2_interaction_is_disabled:
             return authorization_service.deny_interaction(validated)
         transaction_id = await _create_authorization_transaction(
-            request_input=request_input,
+            validated=validated,
             authorization_service=authorization_service,
             transaction_service=transaction_service,
             user_ctx=None,
@@ -132,7 +132,7 @@ async def _handle_authorization_request(
         if settings.ui.oauth2_interaction_is_disabled:
             return authorization_service.deny_interaction(validated)
         transaction_id = await _create_authorization_transaction(
-            request_input=request_input,
+            validated=validated,
             authorization_service=authorization_service,
             transaction_service=transaction_service,
             user_ctx=user_ctx,
@@ -151,7 +151,7 @@ async def _handle_authorization_request(
 
 async def _create_authorization_transaction(
     *,
-    request_input: AuthorizationRequestInput,
+    validated: ValidatedAuthorizationRequest,
     authorization_service: AuthorizationRequestServiceDep,
     transaction_service: AuthorizationTransactionServiceDep,
     user_ctx: CurrentBrowserUserContextDep | None,
@@ -159,26 +159,17 @@ async def _create_authorization_transaction(
     """Persist trusted browser interaction state behind an opaque handle."""
     transaction_id = create_authorization_transaction_id()
     await transaction_service.create(
-        data=AuthorizationTransactionCreateDTO(
-            transaction_hash=hash_authorization_transaction_id(
-                transaction_id=transaction_id,
-                secret=(
-                    authorization_service.settings.authorization_code_hash_secret.get_secret_value()
-                ),
+        transaction_hash=hash_authorization_transaction_id(
+            transaction_id=transaction_id,
+            secret=(
+                authorization_service.settings.authorization_code_hash_secret.get_secret_value()
             ),
-            response_type=request_input.response_type,
-            client_id=request_input.client_id,
-            redirect_uri=request_input.redirect_uri,
-            scope=request_input.scope,
-            state=request_input.state,
-            nonce=request_input.nonce,
-            code_challenge=request_input.code_challenge,
-            code_challenge_method=request_input.code_challenge_method,
-            user_id=user_ctx.user_id if user_ctx is not None else None,
-            organization_id=user_ctx.organization_id if user_ctx is not None else None,
-            expires_at=datetime.now(UTC)
-            + authorization_service.settings.authorization_code_ttl_delta,
-        )
+        ),
+        validated=validated,
+        user_id=user_ctx.user_id if user_ctx is not None else None,
+        organization_id=user_ctx.organization_id if user_ctx is not None else None,
+        expires_at=datetime.now(UTC)
+        + authorization_service.settings.authorization_code_ttl_delta,
     )
     return transaction_id
 
@@ -205,27 +196,16 @@ async def authorize_decision(
             error=OAuth2ErrorCode.INVALID_REQUEST,
             error_description="Invalid or expired authorization transaction.",
         )
-    request_input = AuthorizationRequestInput(
-        response_type=transaction.response_type,
-        client_id=str(transaction.client_id),
-        redirect_uri=transaction.redirect_uri,
-        code_challenge=transaction.code_challenge,
-        code_challenge_method=transaction.code_challenge_method,
-        scope=transaction.scope,
-        state=transaction.state,
-        nonce=transaction.nonce,
-    )
     try:
         result = await authorization_service.authorize_code(
             user_ctx=user_ctx,
-            response_type=request_input.response_type,
-            client_id=request_input.client_id,
-            redirect_uri=request_input.redirect_uri,
-            scope=request_input.scope,
-            state=request_input.state,
-            nonce=request_input.nonce,
-            code_challenge=request_input.code_challenge,
-            code_challenge_method=request_input.code_challenge_method,
+            response_type=transaction.response_type,
+            client_id=str(transaction.client_id),
+            redirect_uri=transaction.redirect_uri,
+            scope=transaction.scope,
+            state=transaction.state,
+            code_challenge=transaction.code_challenge,
+            code_challenge_method=transaction.code_challenge_method,
             consent=decision.decision,
         )
     except ValueError as exc:

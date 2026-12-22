@@ -86,7 +86,6 @@ async def test_invalid_code_snapshot_never_reaches_consumption(
     await db_session.refresh(row)
     used_at = row.used_at
     request = AuthorizationCodeGrantRequest(
-        grant_type="authorization_code",
         code="raw-code",
         redirect_uri="https://client.example/callback",
         code_verifier=CODE_VERIFIER,

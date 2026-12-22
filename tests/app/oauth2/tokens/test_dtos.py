@@ -10,11 +10,11 @@ from app.oauth2.principal_types import PrincipalType, session_principal_type
 from app.oauth2.tokens.access import (
     AccessTokenPayload,
     create_client_access_token_payload,
+    IssuedTokens,
 )
 from app.oauth2.tokens.dtos import (
     NewTokenSessionDTO,
     OAuth2TokenStateReadDTO,
-    OAuth2TokenStateUpdateDTO,
 )
 from pydantic import ValidationError
 
@@ -29,17 +29,17 @@ def test_token_state_update_rejects_unknown_fields() -> None:
     """Reject misspelled token persistence data instead of silently dropping it."""
 
     now = datetime.now(UTC)
-    with pytest.raises(ValidationError, match="unexpected"):
-        OAuth2TokenStateUpdateDTO.model_validate(
-            {
-                "access_expires_at": now + timedelta(minutes=5),
-                "access_jti": "access-jti",
-                "access_token": "access-token",
-                "refresh_expires_at": now + timedelta(days=1),
-                "refresh_token": "refresh-token",
-                "unexpected": "value",
-            }
-        )
+    values: dict[str, Any] = {
+        "access_expires_at": now + timedelta(minutes=5),
+        "access_jti": "access-jti",
+        "access_token": "access-token",
+        "access_token_lifetime_seconds": 300,
+        "refresh_expires_at": now + timedelta(days=1),
+        "refresh_token": "refresh-token",
+        "unexpected": "value",
+    }
+    with pytest.raises(TypeError, match="unexpected"):
+        IssuedTokens(**values)
 
 
 @pytest.mark.parametrize("missing_field", ["created_at", "updated_at"])

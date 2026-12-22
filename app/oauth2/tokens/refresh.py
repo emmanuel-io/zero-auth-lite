@@ -30,10 +30,10 @@ from app.oauth2.sessions.mapping import to_oauth2_token_family_dto
 from app.oauth2.settings import OAuth2Settings
 from app.oauth2.tokens.access import (
     create_access_token_payload,
+    IssuedTokens,
 )
 from app.oauth2.tokens.dtos import (
     OAuth2TokenFamilyReadDTO,
-    OAuth2TokenStateUpdateDTO,
 )
 from app.oauth2.tokens.hash import hash_oauth2_token
 from app.oauth2.tokens.issuance import TokenIssuanceService
@@ -60,9 +60,11 @@ async def rotate_token_state(
     settings: OAuth2Settings,
     session_id: int,
     current_refresh_hash: str,
-    data: OAuth2TokenStateUpdateDTO,
+    tokens: IssuedTokens,
 ) -> bool:
     """Atomically replace token state only if its refresh token is current."""
+    if tokens.refresh_token is None or tokens.refresh_expires_at is None:
+        raise OAuth2InvalidGrantError
     result = cast(
         "CursorResult[object]",
         await db_session.execute(
@@ -70,15 +72,15 @@ async def rotate_token_state(
             .where(OAuth2TokenStateDB.session_id == session_id)
             .where(OAuth2TokenStateDB.refresh_token_hash == current_refresh_hash)
             .values(
-                access_expires_at=data.access_expires_at,
-                access_jti=data.access_jti,
+                access_expires_at=tokens.access_expires_at,
+                access_jti=tokens.access_jti,
                 access_token_hash=hash_oauth2_token(
-                    token=data.access_token,
+                    token=tokens.access_token,
                     secret=settings.token_hash_secret.get_secret_value(),
                 ),
-                refresh_expires_at=data.refresh_expires_at,
+                refresh_expires_at=tokens.refresh_expires_at,
                 refresh_token_hash=hash_oauth2_token(
-                    token=data.refresh_token,
+                    token=tokens.refresh_token,
                     secret=settings.token_hash_secret.get_secret_value(),
                 ),
             )
@@ -301,20 +303,12 @@ async def _rotate_refresh_family(  # noqa: PLR0913
         ),
         refresh_deadline=refresh_deadline,
     )
-    if tokens.refresh_token is None or tokens.refresh_expires_at is None:
-        raise OAuth2InvalidGrantError
     rotated = await rotate_token_state(
         db_session=db_session,
         settings=settings,
         session_id=token_state.session_id,
         current_refresh_hash=refresh_hash,
-        data=OAuth2TokenStateUpdateDTO(
-            access_expires_at=tokens.access_expires_at,
-            access_jti=tokens.access_jti,
-            access_token=tokens.access_token,
-            refresh_expires_at=tokens.refresh_expires_at,
-            refresh_token=tokens.refresh_token,
-        ),
+        tokens=tokens,
     )
     if not rotated:
         logger.info(
