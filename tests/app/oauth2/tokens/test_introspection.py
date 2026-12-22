@@ -9,7 +9,6 @@ from app.oauth2.errors import OAuth2AccessTokenInvalidError
 from app.oauth2.grants.types import OAuth2SessionGrantType
 from app.oauth2.principal_types import PrincipalType
 from app.oauth2.settings import OAuth2Settings
-from app.oauth2.tokens.introspection import TokenIntrospectionService
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.oauth2.tokens import introspection
@@ -53,9 +52,8 @@ async def test_access_introspection_never_discloses_invalid_authority(
     result.one_or_none.return_value = (family.session, family.token_state)
     session = AsyncMock(spec=AsyncSession)
     session.execute.return_value = result
-    service = TokenIntrospectionService(db_session=session, settings=OAuth2Settings())
     monkeypatch.setattr(
-        service,
+        introspection,
         "_load_active_token_family_principal",
         AsyncMock(return_value=None if invalid == "identity" else user_identity()),
     )
@@ -63,8 +61,12 @@ async def test_access_introspection_never_discloses_invalid_authority(
     if invalid == "signature":
         verification.side_effect = OAuth2AccessTokenInvalidError
     monkeypatch.setattr(introspection, "verify_access_token", verification)
-    response = await service.introspect_token(
-        token=deterministic_uuid("opaque").hex, client_id=client_id, key="unused"
+    response = await introspection.introspect_token(
+        session,
+        OAuth2Settings(),
+        token=deterministic_uuid("opaque").hex,
+        client_id=client_id,
+        key="unused",
     )
     assert response.active is (invalid == "valid")
     if invalid != "valid":
@@ -91,13 +93,14 @@ async def test_refresh_introspection_requires_live_identity_and_deadline(
     refresh_result.one_or_none.return_value = (family.session, family.token_state)
     session = AsyncMock(spec=AsyncSession)
     session.execute.side_effect = [access_result, refresh_result]
-    service = TokenIntrospectionService(db_session=session, settings=OAuth2Settings())
     monkeypatch.setattr(
-        service,
+        introspection,
         "_load_active_token_family_principal",
         AsyncMock(return_value=None if invalid == "identity" else user_identity()),
     )
-    response = await service.introspect_token(
+    response = await introspection.introspect_token(
+        session,
+        OAuth2Settings(),
         token=deterministic_uuid("opaque").hex,
         client_id=family.session.client_id,
         key="unused",
@@ -120,8 +123,9 @@ async def test_introspection_checks_current_principal_eligibility(invalid: str) 
         if invalid == "missing-client"
         else oauth2_client().model_copy(update={"is_active": False})
     )
-    service = TokenIntrospectionService(db_session=session, settings=OAuth2Settings())
-    assert await service._load_active_token_family_principal(family) is None  # noqa: SLF001
+    assert (
+        await introspection._load_active_token_family_principal(session, family) is None  # noqa: SLF001
+    )
 
 
 @pytest.mark.parametrize("machine", [False, True])
@@ -163,6 +167,6 @@ def test_introspection_claim_binding_for_both_principal_kinds(
             payload,
             principal_type=PrincipalType.USER if machine else PrincipalType.CLIENT,
         )
-    assert TokenIntrospectionService._access_token_matches_session(  # noqa: SLF001
+    assert introspection._access_token_matches_session(  # noqa: SLF001
         family=family, token_payload=payload, principal=principal
     ) is (mismatch == "valid")

@@ -29,12 +29,9 @@ from app.oauth2.schemas import (
     TokenIntrospectionResponse,
 )
 from app.oauth2.signing.keys import get_signing_key, get_verify_keys
-from app.oauth2.tokens.dependencies import (
-    TokenIntrospectionServiceDep,
-)
+from app.oauth2.tokens import introspection, revocation
 from app.oauth2.tokens.forms import TokenManagementForm
 from app.oauth2.tokens.refresh import handle_refresh_token_grant
-from app.oauth2.tokens.revocation import TokenRevocationServiceDep
 from app.settings.dependencies import OAuth2SettingsDep
 
 
@@ -118,12 +115,15 @@ async def issue_token(  # noqa: PLR0913
 
 async def revoke_token(
     response: Response,
-    revocation_service: TokenRevocationServiceDep,
+    db_session: DbSessionDep,
+    oauth2_settings: OAuth2SettingsDep,
     client_auth: Annotated[ClientAuth, Depends(authenticate_revoke_client)],
     form: Annotated[TokenManagementForm, Form()],
 ) -> Response:
     """Revoke an access or refresh token without revealing token validity."""
-    revoked = await revocation_service.revoke(
+    revoked = await revocation.revoke_token(
+        db_session,
+        oauth2_settings,
         token=form.token,
         client_id=client_auth.client_id,
         token_type_hint=form.token_type_hint,
@@ -148,14 +148,16 @@ async def revoke_token(
 async def introspect_token(
     *,
     response: Response,
-    introspection_service: TokenIntrospectionServiceDep,
     oauth2_settings: OAuth2SettingsDep,
+    db_session: DbSessionDep,
     client_auth: Annotated[ClientAuth, Depends(authenticate_introspection_client)],
     form: Annotated[TokenManagementForm, Form()],
 ) -> TokenIntrospectionResponse:
     """Inspect a token for the authenticated OAuth2 client."""
     _prevent_token_response_caching(response)
-    return await introspection_service.introspect_token(
+    return await introspection.introspect_token(
+        db_session,
+        oauth2_settings,
         token=form.token,
         client_id=client_auth.client_id,
         key=get_verify_keys(oauth2_settings),

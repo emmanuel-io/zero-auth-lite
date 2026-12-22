@@ -10,7 +10,9 @@ from fastapi import (
     status,
 )
 from fastapi.security import HTTPAuthorizationCredentials
+from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.db.dependencies import DbSessionDep
 from app.identity.dtos import IdentityDTO
 from app.oauth2.error_codes import OAuth2ErrorCode
 from app.oauth2.errors import (
@@ -29,15 +31,16 @@ from app.oauth2.oidc.claims import (
     OIDC_SUPPORTED_CLAIMS,
     OIDC_SUPPORTED_SCOPES,
 )
-from app.oauth2.oidc.dependencies import OIDCUserInfoServiceDep
 from app.oauth2.oidc.schemas import OpenIDProviderMetadata, UserInfoResponse
+from app.oauth2.oidc.userinfo import get_userinfo
 from app.oauth2.principal_dependencies import OAuth2BearerPrincipalServiceDep
 from app.oauth2.schemas import OAuth2ErrorResponse
+from app.oauth2.settings import OAuth2Settings
 from app.oauth2.signing.keys import get_verify_keys
 from app.oauth2.urls import public_route_url
 from app.security.openapi import bearer
 from app.security.principals import OAuth2UserPrincipalContext
-from app.settings.dependencies import SettingsDep
+from app.settings.dependencies import OAuth2SettingsDep, SettingsDep
 
 
 async def get_userinfo_context(
@@ -148,15 +151,16 @@ def _userinfo_headers(response: Response) -> None:
 async def _userinfo_response(
     *,
     response: Response,
-    userinfo_service: OIDCUserInfoServiceDep,
+    db_session: AsyncSession,
+    oauth2_settings: OAuth2Settings,
     userinfo_ctx: tuple[OAuth2UserPrincipalContext, IdentityDTO],
 ) -> UserInfoResponse:
     """Return UserInfo while preserving Bearer error semantics."""
     _userinfo_headers(response)
     try:
         principal_ctx, identity = userinfo_ctx
-        return await userinfo_service.get_userinfo(
-            principal_ctx=principal_ctx, identity=identity
+        return await get_userinfo(
+            db_session, oauth2_settings, principal_ctx=principal_ctx, identity=identity
         )
     except OIDCOpenIDScopeRequiredError as exc:
         raise OAuth2ProtocolError(
@@ -174,25 +178,29 @@ async def _userinfo_response(
 
 async def userinfo_get(
     response: Response,
-    userinfo_service: OIDCUserInfoServiceDep,
+    db_session: DbSessionDep,
+    oauth2_settings: OAuth2SettingsDep,
     userinfo_ctx: UserInfoContextDep,
 ) -> UserInfoResponse:
     """Return OIDC userinfo claims for the bearer access token."""
     return await _userinfo_response(
         response=response,
-        userinfo_service=userinfo_service,
+        db_session=db_session,
+        oauth2_settings=oauth2_settings,
         userinfo_ctx=userinfo_ctx,
     )
 
 
 async def userinfo_post(
     response: Response,
-    userinfo_service: OIDCUserInfoServiceDep,
+    db_session: DbSessionDep,
+    oauth2_settings: OAuth2SettingsDep,
     userinfo_ctx: UserInfoContextDep,
 ) -> UserInfoResponse:
     """Return OIDC userinfo claims for POST callers."""
     return await _userinfo_response(
         response=response,
-        userinfo_service=userinfo_service,
+        db_session=db_session,
+        oauth2_settings=oauth2_settings,
         userinfo_ctx=userinfo_ctx,
     )
