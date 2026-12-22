@@ -25,6 +25,7 @@ from sqlalchemy import insert
 
 from tests.fixtures.app import _raw_oauth2_key_pair_b64, _with_model_updates
 from tests.fixtures.auth import UserCredentials
+from tests.fixtures.database import require_closed_template
 
 
 PROJECT_ROOT = Path(__file__).parents[2]
@@ -47,12 +48,15 @@ def migrated_database_template(tmp_path_factory: pytest.TempPathFactory) -> Path
     )
 
     with pytest.MonkeyPatch.context() as monkeypatch:
+        monkeypatch.chdir(template_directory)
+        monkeypatch.delenv("ZA_CONFIG_FILE", raising=False)
         monkeypatch.setenv(
             "ZA_DB_PATH",
             str(template_path),
         )
         command.upgrade(alembic_config, "head")
 
+    require_closed_template(template_path)
     return template_path
 
 
