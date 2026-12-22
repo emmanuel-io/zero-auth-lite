@@ -2,7 +2,7 @@
 
 from uuid import UUID
 
-from sqlalchemy import delete, insert, select, update
+from sqlalchemy import delete, insert, select, Update, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.sql.selectable import ScalarSelect
 
@@ -14,10 +14,11 @@ from app.db.models.oauth2_client import (
 from app.db.models.organization import OrganizationDB
 from app.identity.dtos import IdentityOrganizationDTO
 from app.identity.mapping import to_organization
-from app.oauth2.clients.dtos import (
-    OAuth2ClientPersistenceUpdateDTO,
-    OAuth2ClientReadDTO,
+from app.oauth2.clients.access import (
+    OAuth2ClientMachineOrganizationAccess,
+    OAuth2ClientUserOrganizationAccess,
 )
+from app.oauth2.clients.dtos import OAuth2ClientReadDTO
 from app.oauth2.clients.management.errors import (
     InvalidOAuth2ClientPayloadError,
     OAuth2ClientManagementErrorReason,
@@ -174,15 +175,38 @@ class OAuth2ClientManagementSupport:
             assignment_model=OAuth2ClientMachineOrganizationDB,
         )
 
+    async def _update_client_access(
+        self,
+        *,
+        client: OAuth2ClientReadDTO,
+        user_mode: OAuth2ClientUserOrganizationAccess,
+        machine_mode: OAuth2ClientMachineOrganizationAccess,
+    ) -> OAuth2ClientReadDTO:
+        """Write access modes with the rest of the validated persisted client."""
+        return await self._update_client(
+            client_id=client.client_id,
+            statement=update(OAuth2ClientDB).values(
+                client_secret=client.client_secret,
+                name=client.name,
+                grant_types=client.grant_types,
+                scopes=client.scopes,
+                redirect_uris=client.redirect_uris,
+                is_confidential=client.is_confidential,
+                requires_consent=client.requires_consent,
+                is_active=client.is_active,
+                user_organization_access=user_mode,
+                machine_organization_access=machine_mode,
+            ),
+        )
+
     async def _update_client(
-        self, *, client_id: UUID, data: OAuth2ClientPersistenceUpdateDTO
+        self, *, client_id: UUID, statement: Update
     ) -> OAuth2ClientReadDTO:
         """Persist and return one complete mutable client representation."""
         row = await self.db_session.scalar(
-            update(OAuth2ClientDB)
-            .where(OAuth2ClientDB.client_id == client_id)
-            .values(**data.model_dump())
-            .returning(OAuth2ClientDB)
+            statement.where(OAuth2ClientDB.client_id == client_id).returning(
+                OAuth2ClientDB
+            )
         )
         if row is None:
             raise OAuth2ClientManagementNotFoundError

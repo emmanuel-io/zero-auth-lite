@@ -3,13 +3,12 @@
 from logging import getLogger
 from uuid import UUID
 
-from sqlalchemy import delete, func, select
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.models.oauth2_client import OAuth2ClientDB
 from app.oauth2.clients.access import OAuth2ClientMachineOrganizationAccess
 from app.oauth2.clients.dtos import (
-    OAuth2ClientPersistenceUpdateDTO,
     OAuth2ClientReadDTO,
     OAuth2ClientRegistryReplaceDTO,
 )
@@ -128,7 +127,7 @@ class OAuth2ClientRegistryService(OAuth2ClientManagementSupport):
             )
         client = await self._update_client(
             client_id=client_id,
-            data=OAuth2ClientPersistenceUpdateDTO(
+            statement=update(OAuth2ClientDB).values(
                 client_secret=existing.client_secret,
                 name=dto.name,
                 grant_types=dto.grant_types,

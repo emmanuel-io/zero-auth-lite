@@ -5,7 +5,6 @@ from uuid import UUID
 
 from app.oauth2.clients.dtos import (
     OAuth2ClientOrganizationDTO,
-    OAuth2ClientPersistenceUpdateDTO,
     OAuth2ClientUserOrganizationsDTO,
     OAuth2ClientUserOrganizationUpdateDTO,
 )
@@ -73,20 +72,10 @@ class OAuth2ClientUserOrganizationAccessService(OAuth2ClientManagementSupport):
             client_id=client_id,
             organization_ids=[organization.id for organization in resolved],
         )
-        await self._update_client(
-            client_id=client_id,
-            data=OAuth2ClientPersistenceUpdateDTO(
-                client_secret=client.client_secret,
-                name=client.name,
-                grant_types=client.grant_types,
-                scopes=client.scopes,
-                redirect_uris=client.redirect_uris,
-                is_confidential=client.is_confidential,
-                requires_consent=client.requires_consent,
-                is_active=client.is_active,
-                user_organization_access=dto.user_organization_access,
-                machine_organization_access=client.machine_organization_access,
-            ),
+        await self._update_client_access(
+            client=client,
+            user_mode=dto.user_organization_access,
+            machine_mode=client.machine_organization_access,
         )
         previous_ids = {organization.id for organization in previous}
         current_ids = {organization.id for organization in resolved}

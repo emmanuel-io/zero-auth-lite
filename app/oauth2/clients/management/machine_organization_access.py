@@ -10,7 +10,6 @@ from app.oauth2.clients.access import (
 from app.oauth2.clients.dtos import (
     OAuth2ClientMachineOrganizationsDTO,
     OAuth2ClientMachineOrganizationUpdateDTO,
-    OAuth2ClientPersistenceUpdateDTO,
 )
 from app.oauth2.clients.management.authorization import require_operator
 from app.oauth2.clients.management.errors import (
@@ -128,20 +127,10 @@ class OAuth2ClientMachineOrganizationAccessService(OAuth2ClientManagementSupport
             client_id=client_id,
             organization_ids=[organization.id for organization in target],
         )
-        updated = await self._update_client(
-            client_id=client_id,
-            data=OAuth2ClientPersistenceUpdateDTO(
-                client_secret=client.client_secret,
-                name=client.name,
-                grant_types=client.grant_types,
-                scopes=client.scopes,
-                redirect_uris=client.redirect_uris,
-                is_confidential=client.is_confidential,
-                requires_consent=client.requires_consent,
-                is_active=client.is_active,
-                user_organization_access=client.user_organization_access,
-                machine_organization_access=mode,
-            ),
+        updated = await self._update_client_access(
+            client=client,
+            user_mode=client.user_organization_access,
+            machine_mode=mode,
         )
         if self._policy_narrowed(
             previous_mode=client.machine_organization_access,

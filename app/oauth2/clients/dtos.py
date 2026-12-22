@@ -27,26 +27,6 @@ class _StrictDTO(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
 
-class OAuth2ClientPersistenceCreateDTO(_StrictDTO):
-    """OAuth2 client creation data."""
-
-    client_id: UUID
-    client_secret: str | None
-    name: OAuth2ClientName
-    grant_types: list[str]
-    scopes: list[ScopeName]
-    redirect_uris: list[RedirectUriString] | None
-    is_confidential: bool = True
-    requires_consent: bool = True
-    is_active: bool = True
-    user_organization_access: OAuth2ClientUserOrganizationAccess = (
-        OAuth2ClientUserOrganizationAccess.UNRESTRICTED
-    )
-    machine_organization_access: OAuth2ClientMachineOrganizationAccess = (
-        OAuth2ClientMachineOrganizationAccess.NONE
-    )
-
-
 class OAuth2ClientRegistrationDTO(_StrictDTO):
     """Validated client registration input accepted by the service."""
 
@@ -63,25 +43,6 @@ class OAuth2ClientRegistrationDTO(_StrictDTO):
     user_organization_ids: list[UUID] = Field(
         default_factory=list,
         max_length=OAuth2Specs.CLIENT_ORGANIZATION_ASSIGNMENTS_MAX,
-    )
-
-
-class OAuth2ClientPersistenceUpdateDTO(_StrictDTO):
-    """OAuth2 client update data."""
-
-    client_secret: str | None
-    name: OAuth2ClientName
-    grant_types: list[str]
-    scopes: list[ScopeName]
-    redirect_uris: list[RedirectUriString] | None
-    is_confidential: bool
-    requires_consent: bool
-    is_active: bool
-    user_organization_access: OAuth2ClientUserOrganizationAccess = (
-        OAuth2ClientUserOrganizationAccess.UNRESTRICTED
-    )
-    machine_organization_access: OAuth2ClientMachineOrganizationAccess = (
-        OAuth2ClientMachineOrganizationAccess.NONE
     )
 
 

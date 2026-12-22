@@ -7,13 +7,13 @@ from sqlalchemy import insert
 from sqlalchemy.exc import IntegrityError
 
 from app.db.models.oauth2_client import OAuth2ClientDB
+from app.oauth2.clients.access import OAuth2ClientMachineOrganizationAccess
 from app.oauth2.clients.credential_generation import (
     generate_oauth2_client_id,
     generate_oauth2_client_secret,
 )
 from app.oauth2.clients.dtos import (
     OAuth2ClientCreateResultDTO,
-    OAuth2ClientPersistenceCreateDTO,
     OAuth2ClientReadDTO,
     OAuth2ClientRegistrationDTO,
 )
@@ -81,15 +81,22 @@ class OAuth2ClientRegistrationService(OAuth2ClientManagementSupport):
         )
         organizations = await self._resolve_organizations(dto.user_organization_ids)
         try:
-            data = OAuth2ClientPersistenceCreateDTO(
-                client_id=generate_oauth2_client_id(),
-                client_secret=hashed_secret,
-                **dto.model_dump(exclude={"user_organization_ids"}),
-            )
             row = (
                 await self.db_session.execute(
                     insert(OAuth2ClientDB)
-                    .values(**data.model_dump())
+                    .values(
+                        client_id=generate_oauth2_client_id(),
+                        client_secret=hashed_secret,
+                        name=dto.name,
+                        grant_types=dto.grant_types,
+                        scopes=dto.scopes,
+                        redirect_uris=dto.redirect_uris,
+                        is_confidential=dto.is_confidential,
+                        requires_consent=dto.requires_consent,
+                        is_active=dto.is_active,
+                        user_organization_access=dto.user_organization_access,
+                        machine_organization_access=OAuth2ClientMachineOrganizationAccess.NONE,
+                    )
                     .returning(OAuth2ClientDB)
                 )
             ).scalar_one()
