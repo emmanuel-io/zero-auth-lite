@@ -78,26 +78,24 @@ class UserAccessInvariantService:
         command: UserUpdateCommand,
     ) -> None:
         """Reject an update that removes the final accessible admin role."""
-        changes = command.changes()
         accessible = target.is_active and target.email_verified
         removes_organization_admin = (
             membership.role is OrganizationMembershipRole.ADMIN
             and accessible
             and (
-                changes.get("role") is OrganizationMembershipRole.MEMBER
-                or changes.get("is_active") is False
-                or changes.get("email_verified") is False
-                or changes.get("organization_id")
-                not in {None, membership.organization_id}
+                command.role is OrganizationMembershipRole.MEMBER
+                or command.is_active is False
+                or command.email_verified is False
+                or command.organization_id not in {None, membership.organization_id}
             )
         )
         removes_operator = (
             target.is_operator
             and accessible
             and (
-                changes.get("is_operator") is False
-                or changes.get("is_active") is False
-                or changes.get("email_verified") is False
+                command.is_operator is False
+                or command.is_active is False
+                or command.email_verified is False
             )
         )
         if removes_operator or removes_organization_admin:

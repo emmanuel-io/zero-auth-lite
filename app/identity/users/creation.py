@@ -20,22 +20,19 @@ async def create_user_identity(
     hashed_password: str,
 ) -> tuple[UserDB, OrganizationMembershipDB, UserEmailDB]:
     """Persist the identity's required rows without owning the transaction."""
-    user_values = command.model_dump(
-        exclude={
-            "email",
-            "email_verified",
-            "onboarding",
-            "organization_id",
-            "password",
-            "role",
-        }
-    )
-    user_values["hashed_password"] = hashed_password
-    user_values["invitation_pending"] = (
-        command.onboarding is UserOnboardingMode.INVITATION
-    )
     user = (
-        await db_session.execute(insert(UserDB).values(**user_values).returning(UserDB))
+        await db_session.execute(
+            insert(UserDB)
+            .values(
+                first_name=command.first_name,
+                last_name=command.last_name,
+                is_active=command.is_active,
+                is_operator=command.is_operator,
+                hashed_password=hashed_password,
+                invitation_pending=command.onboarding is UserOnboardingMode.INVITATION,
+            )
+            .returning(UserDB)
+        )
     ).scalar_one()
     membership = (
         await db_session.execute(

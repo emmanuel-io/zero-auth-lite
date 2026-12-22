@@ -195,7 +195,11 @@ class ServerUsersService:
             command=UserCreateCommand(
                 organization_id=internal_organization_id,
                 onboarding=UserOnboardingMode.INVITATION,
-                **dto.model_dump(exclude={"organization_id"}),
+                email=dto.email,
+                first_name=dto.first_name,
+                last_name=dto.last_name,
+                role=dto.role,
+                is_operator=dto.is_operator,
             ),
         )
         return to_user_read_dto(row, dto.organization_id, membership.role)
@@ -217,18 +221,29 @@ class ServerUsersService:
         target, membership, current_organization_public_id = await self._target(
             user_id=user_id
         )
-        values = dto.model_dump(exclude={"organization_id"}, exclude_unset=True)
+        internal_organization_id = None
         output_organization_public_id = current_organization_public_id
         if dto.organization_id is not None:
-            values["organization_id"] = await self._resolve_organization_id(
+            internal_organization_id = await self._resolve_organization_id(
                 public_id=dto.organization_id
             )
             output_organization_public_id = dto.organization_id
-        if not values:
+        if internal_organization_id is None and not (
+            dto.model_fields_set - {"organization_id"}
+        ):
             return to_user_read_dto(
                 target, current_organization_public_id, membership.role
             )
-        command = UserUpdateCommand.model_validate(values)
+        command = UserUpdateCommand(
+            email=dto.email,
+            first_name=dto.first_name,
+            last_name=dto.last_name,
+            is_active=dto.is_active,
+            role=dto.role,
+            is_operator=dto.is_operator,
+            email_verified=dto.email_verified,
+            organization_id=internal_organization_id,
+        )
         row, membership = await self.lifecycle.update(
             target=target,
             membership=membership,
@@ -247,14 +262,22 @@ class ServerUsersService:
         target, membership, _organization_public_id = await self._target(
             user_id=user_id
         )
-        values = dto.model_dump(exclude={"organization_id"})
-        values["organization_id"] = await self._resolve_organization_id(
+        internal_organization_id = await self._resolve_organization_id(
             public_id=dto.organization_id
         )
         row, membership = await self.lifecycle.update(
             target=target,
             membership=membership,
-            command=UserUpdateCommand.model_validate(values),
+            command=UserUpdateCommand(
+                email=dto.email,
+                first_name=dto.first_name,
+                last_name=dto.last_name,
+                is_active=dto.is_active,
+                role=dto.role,
+                is_operator=dto.is_operator,
+                email_verified=dto.email_verified,
+                organization_id=internal_organization_id,
+            ),
             email_policy=EmailUpdatePolicy.DIRECT_IF_UNVERIFIED,
         )
         return to_user_read_dto(row, dto.organization_id, membership.role)

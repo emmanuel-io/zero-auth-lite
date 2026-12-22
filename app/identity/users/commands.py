@@ -1,7 +1,6 @@
 """Typed commands consumed by the actor-neutral user lifecycle."""
 
 from enum import StrEnum
-from typing import cast
 
 from pydantic import BaseModel, ConfigDict, model_validator
 
@@ -58,6 +57,18 @@ class UserUpdateCommand(BaseModel):
     email_verified: bool | None = None
     organization_id: int | None = None
 
-    def changes(self) -> dict[str, object]:
-        """Return only explicitly selected non-null lifecycle changes."""
-        return cast("dict[str, object]", self.model_dump(exclude_none=True))
+    def has_changes(self) -> bool:
+        """Return whether the command selects any lifecycle field."""
+        return any(
+            value is not None
+            for value in (
+                self.email,
+                self.first_name,
+                self.last_name,
+                self.is_active,
+                self.role,
+                self.is_operator,
+                self.email_verified,
+                self.organization_id,
+            )
+        )

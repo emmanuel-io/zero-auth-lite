@@ -185,7 +185,12 @@ class OrganizationUsersService:
                     if dto.password is not None
                     else UserOnboardingMode.INVITATION
                 ),
-                **dto.model_dump(),
+                email=dto.email,
+                password=dto.password,
+                first_name=dto.first_name,
+                last_name=dto.last_name,
+                is_active=dto.is_active,
+                role=dto.role,
             ),
         )
         return to_organization_user_read_dto(row, membership.role)
@@ -200,8 +205,14 @@ class OrganizationUsersService:
         self, *, user_id: UUID, dto: OrganizationUserPatchDTO
     ) -> OrganizationUserReadDTO:
         """Patch an organization-managed user representation."""
-        command = UserUpdateCommand.model_validate(dto.model_dump(exclude_unset=True))
-        if not command.changes():
+        command = UserUpdateCommand(
+            email=dto.email,
+            first_name=dto.first_name,
+            last_name=dto.last_name,
+            is_active=dto.is_active,
+            role=dto.role,
+        )
+        if not command.has_changes():
             return await self.get(user_id=user_id)
         target, membership = await self._target(user_id=user_id)
         self._require_managed_target(target_is_operator=target.is_operator)
@@ -222,7 +233,13 @@ class OrganizationUsersService:
         row, membership = await self.lifecycle.update(
             target=target,
             membership=membership,
-            command=UserUpdateCommand.model_validate(dto.model_dump()),
+            command=UserUpdateCommand(
+                email=dto.email,
+                first_name=dto.first_name,
+                last_name=dto.last_name,
+                is_active=dto.is_active,
+                role=dto.role,
+            ),
             email_policy=EmailUpdatePolicy.DIRECT_IF_UNVERIFIED,
         )
         return to_organization_user_read_dto(row, membership.role)

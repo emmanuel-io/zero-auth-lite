@@ -40,17 +40,30 @@ with `AppError` under `app/core/errors/` because domain exceptions, FastAPI
 handlers, and OpenAPI adapters must serialize and document the same payload.
 Routes still declare explicitly which application error classes they expose.
 
-Service inputs and outputs live in feature-local `dtos.py` modules. Every
-service transfer object ends in `DTO`; supporting protocols, enums, and
-principal contexts keep names that describe their role. A versioned route
-converts its request schema to a DTO before calling a service and exposes a
-response schema rather than returning a service type as its public contract.
-Services do not import modules under `app/api/`.
+An HTTP handler passes validated values to a service through explicit typed
+arguments when the operation needs only a few related values. The current
+profile patch passes the email and names directly. Its transport schema
+rejects explicit nulls, and omitted fields arrive at the service as `None`.
+Organization creation and updates pass the normalized name. Services stay
+independent of `app/api/` and return feature-owned results that handlers convert
+to public response schemas.
 
-An actor-neutral lifecycle mutation may normalize several actor-specific DTOs
-into one feature-local command. These immutable `*Command` models live in a
-`commands.py` module and describe the complete instruction consumed by the
-mutation service; they are not transport schemas or general service DTOs.
+Feature-local `dtos.py` modules hold structured arguments and results used by
+services. Use `DTO` for transfer objects and domain-specific names for
+protocols, enums, principal contexts, and other domain state. Use frozen
+slotted dataclasses for related internal values once their producer has
+established the required guarantees. For example, each OAuth2 token grant
+groups the fields it needs after the shared HTTP form validates types and
+lengths and the parser checks required fields. Refresh rotation writes the
+already issued token record after checking that it contains refresh material.
+
+Use Pydantic for structured values that need runtime validation at their
+boundary, such as a persisted row converted to a shared read projection.
+An actor-neutral lifecycle mutation may combine actor-specific values into an
+immutable feature-local `*Command`. Its command can validate the complete
+instruction and enforce invariants such as the relationship between the
+onboarding mode and its credentials. Pass validated attributes directly
+between internal operations and name the columns written to SQLite.
 
 Standardized OAuth2 and OIDC protocol routes remain an explicit exception. Their
 transport models may stay with their protocol implementation because request
