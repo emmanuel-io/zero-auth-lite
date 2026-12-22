@@ -99,6 +99,11 @@ Open:
 - `http://localhost:8000/health/ready`
 - `http://localhost:8000/api/docs`
 - `http://localhost:8000/api/redocs`
+
+Set `ZA_APP__OPENAPI_ENABLED=false` or `app.openapi_enabled = false` in
+TOML to disable the OpenAPI JSON, Swagger UI, ReDoc, and the Swagger OAuth2
+callback. Development and deployment default to exposing documentation.
+The schema is generated on demand when exposure is enabled.
 - `http://localhost:8000/.well-known/oauth-authorization-server`
 - `http://localhost:8000/.well-known/openid-configuration`
 

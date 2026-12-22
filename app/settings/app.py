@@ -12,5 +12,6 @@ class AppSettings(BaseModel):
 
     environment: Literal["development", "deployment"] = "development"
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"] = "INFO"
+    openapi_enabled: bool = True
     trusted_proxy_ips: tuple[IPvAnyNetwork, ...] = ()
     trusted_hosts: tuple[str, ...] = ()

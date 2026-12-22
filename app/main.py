@@ -71,7 +71,7 @@ def create_app(
         title="ZeroAuthLite",
         summary="Self-hosted identity provider.",
         description=description,
-        openapi_url="/api/docs/openapi.json",
+        openapi_url="/api/docs/openapi.json" if settings.app.openapi_enabled else None,
         docs_url="/api/docs",
         redoc_url="/api/redocs",
         version=get_application_version(),
