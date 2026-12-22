@@ -10,6 +10,8 @@
 # default_redirect_url = "https://application.example"
 
 [app]
+# openapi_artifact_dir = "./openapi-artifacts"
+# openapi_root_path = ""
 # environment = "development"
 # log_level = "INFO"
 trusted_hosts = ["auth.zero-auth-lite.localhost", "api.zero-auth-lite.localhost", "localhost", "127.0.0.1"]

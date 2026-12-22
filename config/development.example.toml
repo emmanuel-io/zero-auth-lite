@@ -9,6 +9,8 @@
 default_redirect_url = "http://localhost:8000/"
 
 [app]
+# openapi_artifact_dir = "./openapi-artifacts"
+# openapi_root_path = ""
 # environment = "development"
 log_level = "DEBUG"
 # trusted_hosts = []
