@@ -15,10 +15,6 @@ class _OrganizationBase(BaseModel):
     name: OrganizationName
 
 
-class OrganizationCreateDTO(_OrganizationBase):
-    """Organization creation service input."""
-
-
 class OrganizationReadDTO(_OrganizationBase):
     """Organization service output."""
 
@@ -31,7 +27,3 @@ class OrganizationSelfReadDTO(_OrganizationBase):
     """Organization metadata embedded in the current-user profile."""
 
     model_config = ConfigDict(from_attributes=True)
-
-
-class OrganizationUpdateDTO(_OrganizationBase):
-    """Organization update service input."""

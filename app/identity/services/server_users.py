@@ -138,10 +138,6 @@ class ServerUsersService:
                 .limit(criteria.limit)
             )
         ).all()
-        rows = [
-            (user, membership, organization_public_id)
-            for user, membership, organization_public_id in result
-        ]
         total = int(
             (
                 await self.db_session.execute(
@@ -154,7 +150,7 @@ class ServerUsersService:
         return UserPageDTO(
             items=[
                 to_user_read_dto(user, organization_public_id, membership.role)
-                for user, membership, organization_public_id in rows
+                for user, membership, organization_public_id in result
             ],
             total=total,
         )

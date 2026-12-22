@@ -6,7 +6,6 @@ from typing import Annotated
 from fastapi import Form, Query, Request, Response
 
 from app.browser_sessions.service_dependencies import BrowserSessionLifecycleServiceDep
-from app.identity.organizations.dtos import OrganizationUpdateDTO
 from app.settings.root import Settings
 from app.web.management.dependencies import (
     OrganizationAdminFormDep,
@@ -67,8 +66,7 @@ async def update_organization(
     form: Annotated[OrganizationUpdateForm, Form()],
 ) -> Response:
     """Update the selected organization."""
-    dto = OrganizationUpdateDTO(name=form.name)
-    await organization_service.update(dto=dto)
+    await organization_service.update(name=form.name)
     return mutation_success(
         request,
         "/management/organization",

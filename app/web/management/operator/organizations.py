@@ -5,7 +5,6 @@ from typing import Annotated
 from fastapi import Form, Query, Request, Response
 
 from app.browser_sessions.service_dependencies import BrowserSessionLifecycleServiceDep
-from app.identity.organizations.dtos import OrganizationCreateDTO, OrganizationUpdateDTO
 from app.web.management.dependencies import (
     OperatorFormDep,
     OperatorFormOrganizationsServiceDep,
@@ -73,8 +72,7 @@ async def create_organization(
     form: Annotated[OperatorOrganizationCreateForm, Form()],
 ) -> Response:
     """Create an organization from the submitted form."""
-    dto = OrganizationCreateDTO(name=form.name)
-    result = await service.create(dto=dto)
+    result = await service.create(name=form.name)
     return mutation_success(
         request,
         f"/management/operator/organizations/{result.public_id!s}",
@@ -124,10 +122,9 @@ async def update_organization(
     form: Annotated[OperatorOrganizationUpdateForm, Form()],
 ) -> Response:
     """Update the selected organization."""
-    dto = OrganizationUpdateDTO(name=form.name)
     await service.update(
         organization_id=organization_id,
-        dto=dto,
+        name=form.name,
     )
     return mutation_success(
         request,

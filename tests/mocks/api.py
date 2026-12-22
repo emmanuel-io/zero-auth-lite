@@ -1,7 +1,5 @@
 """Fake API services for route handler tests."""
-# ruff: noqa: ANN401, ARG002
-
-from typing import Any
+# ruff: noqa: ARG002
 
 from app.identity.organizations.dtos import OrganizationReadDTO
 from app.identity.users.criteria import (
@@ -19,7 +17,6 @@ from app.identity.users.dtos import (
     ServerUserReplaceDTO,
     UserPasswordChangeDTO,
     UserReadDTO,
-    UserSelfPatchDTO,
     UserSelfReadDTO,
 )
 
@@ -44,9 +41,15 @@ class FakeUserSelfService:
         """Return a current-user profile."""
         return user_self_read()
 
-    async def patch(self, *, data: UserSelfPatchDTO) -> UserSelfReadDTO:
+    async def patch(
+        self,
+        *,
+        email: str | None = None,
+        first_name: str | None = None,
+        last_name: str | None = None,
+    ) -> UserSelfReadDTO:
         """Return a patched current-user profile."""
-        return user_self_read(email=str(data.email or "user@example.com"))
+        return user_self_read(email=email or "user@example.com")
 
     async def change_password(self, *, data: UserPasswordChangeDTO) -> None:
         """Record a password change."""
@@ -67,11 +70,11 @@ class FakeOrganizationMetadataService:
             name="Organization",
         )
 
-    async def update(self, *, dto: Any) -> OrganizationReadDTO:
+    async def update(self, *, name: str) -> OrganizationReadDTO:
         """Return the fake updated current organization."""
         return OrganizationReadDTO(
             public_id=TEST_ORGANIZATION_PUBLIC_ID,
-            name=dto.name,
+            name=name,
         )
 
 
@@ -150,9 +153,9 @@ class FakeServerOrganizationsService:
         """Return the global organization count."""
         return 1
 
-    async def create(self, *, dto: Any) -> OrganizationReadDTO:
+    async def create(self, *, name: str) -> OrganizationReadDTO:
         """Return a globally created organization."""
-        return OrganizationReadDTO(public_id=TEST_ORGANIZATION_PUBLIC_ID, name=dto.name)
+        return OrganizationReadDTO(public_id=TEST_ORGANIZATION_PUBLIC_ID, name=name)
 
     async def get(self, *, organization_id: PublicId) -> OrganizationReadDTO:
         """Return a globally fetched organization."""
@@ -160,11 +163,11 @@ class FakeServerOrganizationsService:
         return OrganizationReadDTO(public_id=organization_id, name="Organization")
 
     async def update(
-        self, *, organization_id: PublicId, dto: Any
+        self, *, organization_id: PublicId, name: str
     ) -> OrganizationReadDTO:
         """Return a globally patched organization."""
         self.organization_id = organization_id
-        return OrganizationReadDTO(public_id=organization_id, name=dto.name)
+        return OrganizationReadDTO(public_id=organization_id, name=name)
 
 
 class FakeServerUsersService:

@@ -25,7 +25,6 @@ from app.core.errors.common import (
 )
 from app.db.dependencies import DbSessionDep
 from app.db.errors import CheckViolationError
-from app.identity.organizations.dtos import OrganizationCreateDTO, OrganizationUpdateDTO
 from app.identity.services.server_organizations import ServerOrganizationsService
 from app.security.authorization import require_operator_permission
 from app.security.permissions import Permission
@@ -131,8 +130,7 @@ async def create_organization(
     organizations_service: ServerOrganizationsWriteServiceDep,
 ) -> ServerOrganizationResponse:
     """Create an organization through the server control plane."""
-    dto = OrganizationCreateDTO(name=payload.name)
-    result = await organizations_service.create(dto=dto)
+    result = await organizations_service.create(name=payload.name)
     return server_organization_response(result)
 
 
@@ -151,9 +149,8 @@ async def patch_organization(
     organizations_service: ServerOrganizationsWriteServiceDep,
 ) -> ServerOrganizationResponse:
     """Patch one organization through the server control plane."""
-    dto = OrganizationUpdateDTO(name=payload.name)
     result = await organizations_service.update(
         organization_id=organization_id,
-        dto=dto,
+        name=payload.name,
     )
     return server_organization_response(result)

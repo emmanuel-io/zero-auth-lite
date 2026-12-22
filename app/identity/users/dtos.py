@@ -118,16 +118,6 @@ class ServerUserReplaceDTO(BaseModel):
     email_verified: bool
 
 
-class UserSelfPatchDTO(BaseModel):
-    """User self patch data."""
-
-    model_config = ConfigDict(extra="forbid")
-
-    email: UserEmail | None = None
-    first_name: UserFirstName | None = None
-    last_name: UserLastName | None = None
-
-
 class UserSelfReadDTO(BaseModel):
     """Current-user profile without administration-only identifiers or roles."""
 

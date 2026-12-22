@@ -18,7 +18,6 @@ from app.identity.dependencies import BrowserUserSelfServiceDep, UserLifecycleSe
 from app.identity.services.self import UserSelfService
 from app.identity.users.dtos import (
     UserPasswordChangeDTO,
-    UserSelfPatchDTO,
 )
 from app.security.authorization import require_permission
 from app.security.permissions import Permission
@@ -92,8 +91,11 @@ async def patch_me(
     user_service: UserProfileWriteServiceDep,
 ) -> CurrentUserProfileResponse:
     """Patch the authenticated user's identity profile."""
-    dto = UserSelfPatchDTO(**payload.model_dump(exclude_unset=True))
-    result = await user_service.patch(data=dto)
+    result = await user_service.patch(
+        email=payload.email,
+        first_name=payload.first_name,
+        last_name=payload.last_name,
+    )
     return current_user_profile_response(result)
 
 

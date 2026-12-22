@@ -4,7 +4,6 @@ import pytest
 from app.core.errors.common import ForbiddenOperationError, ObjectNotFoundError
 from app.db.errors import CheckViolationError
 from app.db.models.organization import OrganizationDB
-from app.identity.organizations.dtos import OrganizationCreateDTO, OrganizationUpdateDTO
 from app.identity.services.organization_metadata import OrganizationMetadataService
 from app.identity.services.server_organizations import ServerOrganizationsService
 from app.security.principals import BrowserUserPrincipalContext
@@ -99,7 +98,7 @@ async def test_create_organization_leaves_commit_to_the_caller(app: FastAPI) -> 
     """Allow a caller-owned transaction to roll back organization creation."""
     async with app.state.core_session_factory() as db_session:
         service = operator_service(db_session, organization_id=1)
-        await service.create(dto=OrganizationCreateDTO(name="Composed Organization"))
+        await service.create(name="Composed Organization")
         await db_session.rollback()
 
     async with app.state.core_session_factory() as db_session:
@@ -128,7 +127,7 @@ async def test_organizations_can_share_the_same_name(app: FastAPI) -> None:
             db_session,
             organization_id=current_organization.id,
         )
-        updated = await service.update(dto=OrganizationUpdateDTO(name="Shared name"))
+        updated = await service.update(name="Shared name")
         await db_session.commit()
 
     assert updated.name == "Shared name"
@@ -160,10 +159,9 @@ async def test_organization_integrity_error_preserves_callers_transaction(
             organization_id=current_organization.id,
         )
         db_session.add(OrganizationDB(name="Caller-owned organization"))
-        invalid_update = OrganizationUpdateDTO.model_construct(name="   ")
 
         with pytest.raises(CheckViolationError):
-            await service.update(dto=invalid_update)
+            await service.update(name="   ")
         await db_session.commit()
 
     async with app.state.core_session_factory() as db_session:
@@ -201,16 +199,14 @@ async def test_organization_update_is_reversible_when_refresh_fails(
                 db_session,
                 organization_id=organization_id,
             )
-            update = metadata_service.update(
-                dto=OrganizationUpdateDTO(name="Updated organization")
-            )
+            update = metadata_service.update(name="Updated organization")
         else:
             organizations_service = operator_service(
                 db_session, organization_id=organization_id
             )
             update = organizations_service.update(
                 organization_id=organization_public_id,
-                dto=OrganizationUpdateDTO(name="Updated organization"),
+                name="Updated organization",
             )
         with pytest.raises(RefreshFailureError):
             await update
@@ -244,7 +240,7 @@ async def test_organization_metadata_requires_organization_admin_role(
         operation_call = (
             service.get()
             if operation == "read"
-            else service.update(dto=OrganizationUpdateDTO(name="Forbidden update"))
+            else service.update(name="Forbidden update")
         )
         with pytest.raises(ForbiddenOperationError):
             await operation_call

@@ -9,7 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.errors.common import ForbiddenOperationError, ObjectNotFoundError
 from app.db.helpers import map_integrity_error
 from app.db.models.organization import OrganizationDB
-from app.identity.organizations.dtos import OrganizationReadDTO, OrganizationUpdateDTO
+from app.identity.organizations.dtos import OrganizationReadDTO
 from app.security.principals import UserPrincipalContext
 from app.security.roles import Role
 
@@ -38,13 +38,13 @@ class OrganizationMetadataService:
         row = await self._get_row()
         return OrganizationReadDTO.model_validate(row)
 
-    async def update(self, *, dto: OrganizationUpdateDTO) -> OrganizationReadDTO:
+    async def update(self, *, name: str) -> OrganizationReadDTO:
         """Update the authenticated user's organization metadata."""
         self._require_actor()
         row = await self._get_row()
         try:
             async with self.db_session.begin_nested():
-                row.name = dto.name
+                row.name = name
                 await self.db_session.flush()
             await self.db_session.refresh(row)
         except IntegrityError as exc:

@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from datetime import datetime, UTC
 
 import pytest
+from app.api.v1.me.schemas import CurrentUserProfilePatchRequest
 from app.db.models.user import UserDB, UserEmailDB
 from app.identity.organizations.dtos import OrganizationSelfReadDTO
 from app.identity.organizations.types import OrganizationName
@@ -14,7 +15,6 @@ from app.identity.users.dtos import (
     to_user_read_dto,
     to_user_self_read_dto,
     UserReadDTO,
-    UserSelfPatchDTO,
 )
 from app.identity.users.enums import OrganizationMembershipRole
 from app.identity.users.specs import UserSpecs
@@ -159,7 +159,7 @@ def test_user_write_schemas_reject_names_over_persistence_limits() -> None:
             first_name="x" * (UserSpecs.FIRST_NAME_LENGTH_MAX + 1),
         )
     with pytest.raises(ValidationError):
-        UserSelfPatchDTO(
+        CurrentUserProfilePatchRequest(
             last_name="x" * (UserSpecs.LAST_NAME_LENGTH_MAX + 1),
         )
 

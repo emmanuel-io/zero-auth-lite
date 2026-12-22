@@ -5,7 +5,7 @@ from app.core.errors.common import ObjectNotFoundError
 from app.db.models.user import UserDB
 from app.identity.errors import CurrentPasswordMismatchError
 from app.identity.services.self import UserSelfService
-from app.identity.users.dtos import UserPasswordChangeDTO, UserSelfPatchDTO
+from app.identity.users.dtos import UserPasswordChangeDTO
 from fastapi import FastAPI
 from sqlalchemy import delete
 
@@ -39,9 +39,7 @@ async def test_self_service_reads_and_patches_only_current_user(app: FastAPI) ->
             lifecycle=build_lifecycle(app, db_session),
         )
         before = await service.read()
-        after = await service.patch(
-            data=UserSelfPatchDTO(email="self-service-new@example.com")
-        )
+        after = await service.patch(email="self-service-new@example.com")
 
     assert before.organization.name == organization.name
     assert str(after.email) == "self-service@example.com"
@@ -108,7 +106,7 @@ async def test_empty_self_patch_preserves_the_current_profile(app: FastAPI) -> N
             user_ctx=user_context(actor),
             lifecycle=build_lifecycle(app, session),
         )
-        assert await service.patch(data=UserSelfPatchDTO()) == await service.read()
+        assert await service.patch() == await service.read()
 
 
 @pytest.mark.asyncio

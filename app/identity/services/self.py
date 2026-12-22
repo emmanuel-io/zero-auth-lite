@@ -13,7 +13,6 @@ from app.identity.users.commands import UserUpdateCommand
 from app.identity.users.dtos import (
     to_user_self_read_dto,
     UserPasswordChangeDTO,
-    UserSelfPatchDTO,
     UserSelfReadDTO,
 )
 from app.identity.users.emails import active_email_loader
@@ -86,10 +85,18 @@ class UserSelfService:
         user, membership, organization = await self._read_with_organization()
         return to_user_self_read_dto(user, organization, membership.role)
 
-    async def patch(self, *, data: UserSelfPatchDTO) -> UserSelfReadDTO:
+    async def patch(
+        self,
+        *,
+        email: str | None = None,
+        first_name: str | None = None,
+        last_name: str | None = None,
+    ) -> UserSelfReadDTO:
         """Patch fields managed directly by the current user."""
-        command = UserUpdateCommand.model_validate(data.model_dump(exclude_unset=True))
-        if not command.changes():
+        command = UserUpdateCommand(
+            email=email, first_name=first_name, last_name=last_name
+        )
+        if email is None and first_name is None and last_name is None:
             return await self.read()
         target, membership, organization = await self._read_with_organization()
         row, membership = await self.lifecycle.update(

@@ -9,11 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.errors.common import ForbiddenOperationError, ObjectNotFoundError
 from app.db.helpers import map_integrity_error
 from app.db.models.organization import OrganizationDB
-from app.identity.organizations.dtos import (
-    OrganizationCreateDTO,
-    OrganizationReadDTO,
-    OrganizationUpdateDTO,
-)
+from app.identity.organizations.dtos import OrganizationReadDTO
 from app.security.principals import UserPrincipalContext
 
 
@@ -55,7 +51,7 @@ class ServerOrganizationsService:
             or 0
         )
 
-    async def create(self, *, dto: OrganizationCreateDTO) -> OrganizationReadDTO:
+    async def create(self, *, name: str) -> OrganizationReadDTO:
         """Create an organization through the operator boundary."""
         self._require_actor()
         try:
@@ -63,7 +59,7 @@ class ServerOrganizationsService:
                 row = (
                     await self.db_session.execute(
                         insert(OrganizationDB)
-                        .values(**dto.model_dump())
+                        .values(name=name)
                         .returning(OrganizationDB)
                     )
                 ).scalar_one()
@@ -78,15 +74,13 @@ class ServerOrganizationsService:
         row = await self._get_row(organization_id=organization_id)
         return OrganizationReadDTO.model_validate(row)
 
-    async def update(
-        self, *, organization_id: UUID, dto: OrganizationUpdateDTO
-    ) -> OrganizationReadDTO:
+    async def update(self, *, organization_id: UUID, name: str) -> OrganizationReadDTO:
         """Update an organization through the operator boundary."""
         self._require_actor()
         row = await self._get_row(organization_id=organization_id)
         try:
             async with self.db_session.begin_nested():
-                row.name = dto.name
+                row.name = name
                 await self.db_session.flush()
             await self.db_session.refresh(row)
         except IntegrityError as exc:

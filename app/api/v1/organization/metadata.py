@@ -10,7 +10,6 @@ from app.api.v1.organization.schemas import (
     CurrentOrganizationResponse,
 )
 from app.db.dependencies import DbSessionDep
-from app.identity.organizations.dtos import OrganizationUpdateDTO
 from app.identity.services.organization_metadata import OrganizationMetadataService
 from app.security.authorization import require_organization_admin_permission
 from app.security.permissions import Permission
@@ -80,6 +79,5 @@ async def patch_current_organization(
     organization_service: OrganizationMetadataWriteServiceDep,
 ) -> CurrentOrganizationResponse:
     """Patch metadata for the authenticated administrator's organization."""
-    dto = OrganizationUpdateDTO(name=payload.name)
-    result = await organization_service.update(dto=dto)
+    result = await organization_service.update(name=payload.name)
     return current_organization_response(result)
