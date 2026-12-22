@@ -7,13 +7,10 @@ from app.browser_sessions.service_dependencies import (
     BrowserSessionLifecycleServiceDep,
     BrowserSessionRevocationServiceDep,
 )
+from app.db.dependencies import DbSessionDep
+from app.identity.services.server_users import get_server_user_session_target
 from app.security.session_revocation_dependencies import SecuritySessionRevocationDep
-from app.web.management.dependencies import (
-    OperatorFormDep,
-    OperatorFormUsersServiceDep,
-    OperatorUIDep,
-    OperatorUIUsersServiceDep,
-)
+from app.web.management.dependencies import OperatorFormDep, OperatorUIDep
 from app.web.management.forms import ConfirmedFormDep
 from app.web.management.ids import UserIdPath
 from app.web.management.user_session_actions import (
@@ -36,17 +33,18 @@ def _operator_user_path(user_id: UserIdPath) -> str:
 async def confirm_operator_user_browser_session_deletion(
     user_id: UserIdPath,
     request: Request,
-    users_service: OperatorUIUsersServiceDep,
-    lifecycle_service: BrowserSessionLifecycleServiceDep,
+    db_session: DbSessionDep,
     user_ctx: OperatorUIDep,
+    lifecycle_service: BrowserSessionLifecycleServiceDep,
 ) -> Response:
     """Confirm deletion of one operator-visible user's browser sessions."""
     return await render_user_session_confirmation(
         request=request,
         lifecycle_service=lifecycle_service,
         user_ctx=user_ctx,
-        users_service=users_service,
-        target_public_id=user_id,
+        target=await get_server_user_session_target(
+            db_session, user_ctx, user_id=user_id
+        ),
         user_path=_operator_user_path(user_id),
         operation=UserSessionOperation.DELETE_BROWSER,
     )
@@ -55,17 +53,18 @@ async def confirm_operator_user_browser_session_deletion(
 async def confirm_operator_user_oauth2_session_deletion(
     user_id: UserIdPath,
     request: Request,
-    users_service: OperatorUIUsersServiceDep,
-    lifecycle_service: BrowserSessionLifecycleServiceDep,
+    db_session: DbSessionDep,
     user_ctx: OperatorUIDep,
+    lifecycle_service: BrowserSessionLifecycleServiceDep,
 ) -> Response:
     """Confirm deletion of one operator-visible user's OAuth2 sessions."""
     return await render_user_session_confirmation(
         request=request,
         lifecycle_service=lifecycle_service,
         user_ctx=user_ctx,
-        users_service=users_service,
-        target_public_id=user_id,
+        target=await get_server_user_session_target(
+            db_session, user_ctx, user_id=user_id
+        ),
         user_path=_operator_user_path(user_id),
         operation=UserSessionOperation.DELETE_OAUTH2,
     )
@@ -74,17 +73,18 @@ async def confirm_operator_user_oauth2_session_deletion(
 async def confirm_operator_user_session_revocation(
     user_id: UserIdPath,
     request: Request,
-    users_service: OperatorUIUsersServiceDep,
-    lifecycle_service: BrowserSessionLifecycleServiceDep,
+    db_session: DbSessionDep,
     user_ctx: OperatorUIDep,
+    lifecycle_service: BrowserSessionLifecycleServiceDep,
 ) -> Response:
     """Confirm revocation of all sessions for one operator-visible user."""
     return await render_user_session_confirmation(
         request=request,
         lifecycle_service=lifecycle_service,
         user_ctx=user_ctx,
-        users_service=users_service,
-        target_public_id=user_id,
+        target=await get_server_user_session_target(
+            db_session, user_ctx, user_id=user_id
+        ),
         user_path=_operator_user_path(user_id),
         operation=UserSessionOperation.REVOKE_ALL,
     )
@@ -93,17 +93,18 @@ async def confirm_operator_user_session_revocation(
 async def delete_operator_user_browser_sessions(
     user_id: UserIdPath,
     request: Request,
-    users_service: OperatorFormUsersServiceDep,
-    revocation_service: BrowserSessionRevocationServiceDep,
+    db_session: DbSessionDep,
     user_ctx: OperatorFormDep,
+    revocation_service: BrowserSessionRevocationServiceDep,
     _confirmation: ConfirmedFormDep,
 ) -> Response:
     """Delete one operator-visible user's browser sessions."""
     return await delete_user_browser_sessions(
         request=request,
-        users_service=users_service,
+        target=await get_server_user_session_target(
+            db_session, user_ctx, user_id=user_id
+        ),
         revocation_service=revocation_service,
-        target_public_id=user_id,
         current_user_id=user_ctx.user_id,
         user_path=_operator_user_path(user_id),
     )
@@ -112,17 +113,18 @@ async def delete_operator_user_browser_sessions(
 async def delete_operator_user_oauth2_sessions(
     user_id: UserIdPath,
     request: Request,
-    users_service: OperatorFormUsersServiceDep,
-    revocation_service: SecuritySessionRevocationDep,
+    db_session: DbSessionDep,
     _user_ctx: OperatorFormDep,
+    revocation_service: SecuritySessionRevocationDep,
     _confirmation: ConfirmedFormDep,
 ) -> Response:
     """Delete one operator-visible user's OAuth2 sessions."""
     return await delete_user_oauth2_sessions(
         request=request,
-        users_service=users_service,
+        target=await get_server_user_session_target(
+            db_session, _user_ctx, user_id=user_id
+        ),
         revocation_service=revocation_service,
-        target_public_id=user_id,
         user_path=_operator_user_path(user_id),
     )
 
@@ -130,17 +132,18 @@ async def delete_operator_user_oauth2_sessions(
 async def revoke_operator_user_sessions(
     user_id: UserIdPath,
     request: Request,
-    users_service: OperatorFormUsersServiceDep,
-    revocation_service: SecuritySessionRevocationDep,
+    db_session: DbSessionDep,
     user_ctx: OperatorFormDep,
+    revocation_service: SecuritySessionRevocationDep,
     _confirmation: ConfirmedFormDep,
 ) -> Response:
     """Revoke all sessions belonging to one operator-visible user."""
     return await revoke_user_sessions(
         request=request,
-        users_service=users_service,
+        target=await get_server_user_session_target(
+            db_session, user_ctx, user_id=user_id
+        ),
         revocation_service=revocation_service,
-        target_public_id=user_id,
         current_user_id=user_ctx.user_id,
         user_path=_operator_user_path(user_id),
         browser_reason=(BrowserSessionRevocationReason.OPERATOR_REVOKED_USER_SESSIONS),

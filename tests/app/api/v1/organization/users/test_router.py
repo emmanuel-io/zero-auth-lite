@@ -1,5 +1,7 @@
 """Tests for current-organization user API route handlers."""
 
+from unittest.mock import AsyncMock, MagicMock
+
 import pytest
 from app.api.v1.organization.users.router import (
     create_organization_user,
@@ -15,9 +17,13 @@ from app.api.v1.organization.users.schemas import (
     OrganizationUserReplaceRequest,
     OrganizationUserSearchQuery,
 )
+from app.identity.services.lifecycle import UserLifecycleService
+from app.security.principals import UserPrincipalContext
 from fastapi import status
 from pydantic import ValidationError
+from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.api.v1.organization.users import router
 from tests.fixtures.api import (
     TEST_LIST_LIMIT,
     TEST_LIST_OFFSET,
@@ -27,7 +33,7 @@ from tests.fixtures.api import (
 from tests.identifiers import (
     PublicId,
 )
-from tests.mocks.api import FakeOrganizationUsersService
+from tests.mocks.api import FakeOrganizationUsersService, user_operation_double
 
 
 pytestmark = pytest.mark.unit
@@ -137,18 +143,33 @@ def test_organization_user_writes_reject_operator_as_membership_role(
 
 
 @pytest.mark.asyncio
-async def test_user_collection_routes_call_service() -> None:
+async def test_user_collection_routes_call_service(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """Assert user collection handlers return direct response models."""
     service = FakeOrganizationUsersService()
+    session = AsyncMock(spec=AsyncSession)
+    actor = MagicMock(spec=UserPrincipalContext)
+    lifecycle = MagicMock(spec=UserLifecycleService)
+    monkeypatch.setattr(
+        router,
+        "create_organization_user_operation",
+        user_operation_double(service.create),
+    )
+    monkeypatch.setattr(
+        router, "search_organization_users", user_operation_double(service.search)
+    )
 
     create_response = await create_organization_user(
         payload=OrganizationUserCreateRequest(
             email="new@example.com", password=TEST_PASSWORD
         ),
-        users_service=service,  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
+        actor=actor,
+        lifecycle=lifecycle,
     )
     list_response = await list_users(
-        users_service=service,  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
+        db_session=session,
+        actor=actor,
         query=OrganizationUserSearchQuery(
             offset=TEST_LIST_OFFSET,
             limit=TEST_LIST_LIMIT,
@@ -165,12 +186,20 @@ async def test_user_collection_routes_call_service() -> None:
 
 
 @pytest.mark.asyncio
-async def test_user_list_filters_by_active_and_verified() -> None:
+async def test_user_list_filters_by_active_and_verified(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """Assert organization user list builds independent active/verified filters."""
     service = FakeOrganizationUsersService()
+    session = AsyncMock(spec=AsyncSession)
+    actor = MagicMock(spec=UserPrincipalContext)
+    monkeypatch.setattr(
+        router, "search_organization_users", user_operation_double(service.search)
+    )
 
     await list_users(
-        users_service=service,  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
+        db_session=session,
+        actor=actor,
         query=OrganizationUserSearchQuery(active=True, email_verified=False),
     )
 
@@ -180,7 +209,9 @@ async def test_user_list_filters_by_active_and_verified() -> None:
 
 
 @pytest.mark.asyncio
-async def test_user_list_sorts_by_active_and_verified() -> None:
+async def test_user_list_sorts_by_active_and_verified(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """Assert organization user list accepts active and verified sort keys."""
     for sort_key in (
         "active",
@@ -189,9 +220,15 @@ async def test_user_list_sorts_by_active_and_verified() -> None:
         "-email_verified",
     ):
         service = FakeOrganizationUsersService()
+        session = AsyncMock(spec=AsyncSession)
+        actor = MagicMock(spec=UserPrincipalContext)
+        monkeypatch.setattr(
+            router, "search_organization_users", user_operation_double(service.search)
+        )
 
         await list_users(
-            users_service=service,  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
+            db_session=session,
+            actor=actor,
             query=OrganizationUserSearchQuery(sort=sort_key),
         )
 
@@ -200,13 +237,31 @@ async def test_user_list_sorts_by_active_and_verified() -> None:
 
 
 @pytest.mark.asyncio
-async def test_user_item_routes_parse_public_ids() -> None:
+async def test_user_item_routes_parse_public_ids(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """Assert user item handlers parse user path IDs before service calls."""
     service = FakeOrganizationUsersService()
+    session = AsyncMock(spec=AsyncSession)
+    actor = MagicMock(spec=UserPrincipalContext)
+    lifecycle = MagicMock(spec=UserLifecycleService)
+    monkeypatch.setattr(
+        router, "delete_organization_user", user_operation_double(service.delete)
+    )
+    monkeypatch.setattr(
+        router, "get_organization_user", user_operation_double(service.get)
+    )
+    monkeypatch.setattr(
+        router, "patch_organization_user", user_operation_double(service.patch)
+    )
+    monkeypatch.setattr(
+        router, "replace_organization_user", user_operation_double(service.replace)
+    )
     path_id = PublicId(TEST_USER_PUBLIC_ID)
 
     get_response = await get_user(
-        users_service=service,  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
+        db_session=session,
+        actor=actor,
         user_id=path_id,
     )
     replace_response = await replace_user(
@@ -218,16 +273,22 @@ async def test_user_item_routes_parse_public_ids() -> None:
             is_active=True,
             role="member",
         ),
-        users_service=service,  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
+        db_session=session,
+        actor=actor,
+        lifecycle=lifecycle,
     )
     patch_response = await patch_user(
         user_id=path_id,
         payload=OrganizationUserPatchRequest(email="patched@example.com"),
-        users_service=service,  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
+        db_session=session,
+        actor=actor,
+        lifecycle=lifecycle,
     )
     delete_response = await delete_user(
         user_id=path_id,
-        users_service=service,  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
+        db_session=session,
+        actor=actor,
+        lifecycle=lifecycle,
     )
 
     assert get_response.public_id == TEST_USER_PUBLIC_ID

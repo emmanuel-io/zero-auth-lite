@@ -4,7 +4,7 @@ from datetime import datetime, timedelta, UTC
 
 import app.browser_sessions.authentication as browser_authentication
 import pytest
-from app.browser_sessions.authentication import BrowserSessionAuthenticationService
+from app.browser_sessions.authentication import authenticate_browser_login
 from app.browser_sessions.dtos import (
     BrowserSessionCreateDTO,
     BrowserSessionReadDTO,
@@ -65,18 +65,6 @@ def stored_session_id(raw_session_id: str) -> str:
     )
 
 
-def auth_service_for(
-    session_fixture: BrowserSessionFixture,
-) -> BrowserSessionAuthenticationService:
-    """Return an auth service with test settings."""
-    return BrowserSessionAuthenticationService(
-        password_hasher=PASSWORD_HASHER,
-        db_session=session_fixture.db_session,
-        session_factory=session_fixture.session_factory,
-        settings=BrowserSessionSettings(hash_secret=SESSION_HASH_SECRET),
-    )
-
-
 def lifecycle_service_for(
     session_fixture: BrowserSessionFixture,
 ) -> BrowserSessionLifecycleService:
@@ -119,15 +107,13 @@ async def test_login_uses_injected_session_ttl(
         ttl_seconds=123,
         slide_seconds=60,
     )
-    auth_service = BrowserSessionAuthenticationService(
-        password_hasher=PASSWORD_HASHER,
-        db_session=session_fixture.db_session,
-        session_factory=session_fixture.session_factory,
-        settings=session_settings,
-    )
     before_login = datetime.now(UTC)
 
-    login = await auth_service.login(
+    login = await authenticate_browser_login(
+        session_fixture.db_session,
+        session_settings,
+        PASSWORD_HASHER,
+        session_fixture.session_factory,
         email=verified_user_credentials.email,
         password=verified_user_credentials.password,
     )
@@ -183,7 +169,11 @@ async def test_login_rejects_a_password_changed_during_verification(
     )
 
     with pytest.raises(InvalidLoginCredentialsError):
-        await auth_service_for(session_fixture).login(
+        await authenticate_browser_login(
+            session_fixture.db_session,
+            BrowserSessionSettings(hash_secret=SESSION_HASH_SECRET),
+            PASSWORD_HASHER,
+            session_fixture.session_factory,
             email=verified_user_credentials.email,
             password=verified_user_credentials.password,
         )
@@ -257,7 +247,11 @@ async def test_login_rejects_an_email_promoted_during_verification(
     )
 
     with pytest.raises(InvalidLoginCredentialsError):
-        await auth_service_for(session_fixture).login(
+        await authenticate_browser_login(
+            session_fixture.db_session,
+            BrowserSessionSettings(hash_secret=SESSION_HASH_SECRET),
+            PASSWORD_HASHER,
+            session_fixture.session_factory,
             email=verified_user_credentials.email,
             password=verified_user_credentials.password,
         )
@@ -290,7 +284,11 @@ async def test_login_conditionally_upgrades_the_password_hash(
         accept_with_upgrade,
     )
 
-    await auth_service_for(session_fixture).login(
+    await authenticate_browser_login(
+        session_fixture.db_session,
+        BrowserSessionSettings(hash_secret=SESSION_HASH_SECRET),
+        PASSWORD_HASHER,
+        session_fixture.session_factory,
         email=verified_user_credentials.email,
         password=verified_user_credentials.password,
     )
@@ -309,11 +307,14 @@ async def test_login_hashes_optional_metadata(
     verified_user_credentials: UserCredentials,
 ) -> None:
     """Assert login stores hashed source IP and user-agent metadata."""
-    auth_service = auth_service_for(session_fixture)
     source_ip = "203.0.113.10"
     user_agent = "UnitTest/1.0"
 
-    login = await auth_service.login(
+    login = await authenticate_browser_login(
+        session_fixture.db_session,
+        BrowserSessionSettings(hash_secret=SESSION_HASH_SECRET),
+        PASSWORD_HASHER,
+        session_fixture.session_factory,
         email=verified_user_credentials.email,
         password=verified_user_credentials.password,
         source_ip=source_ip,
@@ -341,20 +342,23 @@ async def test_login_session_limit_preserves_new_session(
     verified_user_credentials: UserCredentials,
 ) -> None:
     """Keep the session returned to the browser when enforcing the limit."""
-    auth_service = BrowserSessionAuthenticationService(
-        password_hasher=PASSWORD_HASHER,
-        db_session=session_fixture.db_session,
-        session_factory=session_fixture.session_factory,
-        settings=BrowserSessionSettings(
-            hash_secret=SESSION_HASH_SECRET,
-            max_sessions_per_user=1,
+    first = await authenticate_browser_login(
+        session_fixture.db_session,
+        BrowserSessionSettings(
+            hash_secret=SESSION_HASH_SECRET, max_sessions_per_user=1
         ),
-    )
-    first = await auth_service.login(
+        PASSWORD_HASHER,
+        session_fixture.session_factory,
         email=verified_user_credentials.email,
         password=verified_user_credentials.password,
     )
-    second = await auth_service.login(
+    second = await authenticate_browser_login(
+        session_fixture.db_session,
+        BrowserSessionSettings(
+            hash_secret=SESSION_HASH_SECRET, max_sessions_per_user=1
+        ),
+        PASSWORD_HASHER,
+        session_fixture.session_factory,
         email=verified_user_credentials.email,
         password=verified_user_credentials.password,
     )
@@ -382,20 +386,23 @@ async def test_login_session_limit_ignores_expired_rows(
     expiry_field: str,
 ) -> None:
     """Keep an older active session when a newer retained row has expired."""
-    auth_service = BrowserSessionAuthenticationService(
-        password_hasher=PASSWORD_HASHER,
-        db_session=session_fixture.db_session,
-        session_factory=session_fixture.session_factory,
-        settings=BrowserSessionSettings(
-            hash_secret=SESSION_HASH_SECRET,
-            max_sessions_per_user=2,
+    active = await authenticate_browser_login(
+        session_fixture.db_session,
+        BrowserSessionSettings(
+            hash_secret=SESSION_HASH_SECRET, max_sessions_per_user=2
         ),
-    )
-    active = await auth_service.login(
+        PASSWORD_HASHER,
+        session_fixture.session_factory,
         email=verified_user_credentials.email,
         password=verified_user_credentials.password,
     )
-    expired = await auth_service.login(
+    expired = await authenticate_browser_login(
+        session_fixture.db_session,
+        BrowserSessionSettings(
+            hash_secret=SESSION_HASH_SECRET, max_sessions_per_user=2
+        ),
+        PASSWORD_HASHER,
+        session_fixture.session_factory,
         email=verified_user_credentials.email,
         password=verified_user_credentials.password,
     )
@@ -404,7 +411,13 @@ async def test_login_session_limit_ignores_expired_rows(
         .where(BrowserSessionDB.id == stored_session_id(expired.raw_session_id))
         .values(**{expiry_field: datetime.now(UTC) - timedelta(minutes=1)})
     )
-    newest = await auth_service.login(
+    newest = await authenticate_browser_login(
+        session_fixture.db_session,
+        BrowserSessionSettings(
+            hash_secret=SESSION_HASH_SECRET, max_sessions_per_user=2
+        ),
+        PASSWORD_HASHER,
+        session_fixture.session_factory,
         email=verified_user_credentials.email,
         password=verified_user_credentials.password,
     )
@@ -444,10 +457,16 @@ async def test_login_rejects_missing_user_and_bad_password(
 ) -> None:
     """Assert invalid credentials are rejected."""
     _ = verified_user_credentials
-    auth_service = auth_service_for(session_fixture)
 
     with pytest.raises(InvalidLoginCredentialsError):
-        await auth_service.login(email=email, password=password)
+        await authenticate_browser_login(
+            session_fixture.db_session,
+            BrowserSessionSettings(hash_secret=SESSION_HASH_SECRET),
+            PASSWORD_HASHER,
+            session_fixture.session_factory,
+            email=email,
+            password=password,
+        )
 
 
 @pytest.mark.asyncio
@@ -491,10 +510,13 @@ async def test_login_rejects_inactive_or_unverified_users(
             .values({column: value})
         )
     await session_fixture.db_session.commit()
-    auth_service = auth_service_for(session_fixture)
 
     with pytest.raises(InvalidLoginCredentialsError):
-        await auth_service.login(
+        await authenticate_browser_login(
+            session_fixture.db_session,
+            BrowserSessionSettings(hash_secret=SESSION_HASH_SECRET),
+            PASSWORD_HASHER,
+            session_fixture.session_factory,
             email=verified_user_credentials.email,
             password=verified_user_credentials.password,
         )

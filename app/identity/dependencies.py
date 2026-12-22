@@ -4,13 +4,8 @@ from typing import Annotated
 
 from fastapi import Depends
 
-from app.browser_sessions.dependencies import (
-    CurrentBrowserFormUserContextDep,
-    CurrentBrowserUserContextDep,
-)
 from app.db.dependencies import DbSessionDep, DbSessionFactoryDep
 from app.identity.services.lifecycle import UserLifecycleService
-from app.identity.services.self import UserSelfService
 from app.notifications.dependencies import NotificationPublisherDep
 from app.password.dependencies import PasswordHasherDep
 from app.security.session_revocation_dependencies import SecuritySessionRevocationDep
@@ -36,42 +31,4 @@ def get_user_lifecycle_service(
 UserLifecycleServiceDep = Annotated[
     UserLifecycleService,
     Depends(get_user_lifecycle_service),
-]
-
-
-def get_browser_user_self_service(
-    db_session: DbSessionDep,
-    user_ctx: CurrentBrowserUserContextDep,
-    lifecycle: UserLifecycleServiceDep,
-) -> UserSelfService:
-    """Provide self-service bound specifically to a browser identity."""
-    return UserSelfService(
-        db_session=db_session,
-        user_ctx=user_ctx,
-        lifecycle=lifecycle,
-    )
-
-
-BrowserUserSelfServiceDep = Annotated[
-    UserSelfService,
-    Depends(get_browser_user_self_service),
-]
-
-
-def get_browser_form_user_self_service(
-    db_session: DbSessionDep,
-    user_ctx: CurrentBrowserFormUserContextDep,
-    lifecycle: UserLifecycleServiceDep,
-) -> UserSelfService:
-    """Provide CSRF-validated self-service for a browser form mutation."""
-    return UserSelfService(
-        db_session=db_session,
-        user_ctx=user_ctx,
-        lifecycle=lifecycle,
-    )
-
-
-BrowserFormUserSelfServiceDep = Annotated[
-    UserSelfService,
-    Depends(get_browser_form_user_self_service),
 ]

@@ -2,7 +2,7 @@
 
 from typing import Annotated
 
-from fastapi import Depends, Response, Security, status
+from fastapi import Response, Security, status
 
 from app.api.dependencies.ids import (
     UserIdPath,
@@ -18,7 +18,15 @@ from app.api.v1.server.users.schemas import (
 )
 from app.db.dependencies import DbSessionDep
 from app.identity.dependencies import UserLifecycleServiceDep
-from app.identity.services.server_users import ServerUsersService
+from app.identity.services.server_users import (
+    create_server_user,
+    delete_server_user,
+    get_server_user,
+    patch_server_user,
+    replace_server_user,
+    resend_invitation_server_user,
+    search_server_users,
+)
 from app.identity.users.criteria import ServerUserSearchCriteriaDTO
 from app.identity.users.dtos import (
     ServerUserCreateDTO,
@@ -47,49 +55,16 @@ OperatorUsersWriteDep = Annotated[
 ]
 
 
-def get_operator_users_read_service(
-    actor: OperatorUsersReadDep,
-    db_session: DbSessionDep,
-    lifecycle: UserLifecycleServiceDep,
-) -> ServerUsersService:
-    """Bind the service to the authorized read actor."""
-    return ServerUsersService(
-        db_session=db_session,
-        actor_ctx=actor,
-        lifecycle=lifecycle,
-    )
-
-
-OperatorUsersReadServiceDep = Annotated[
-    ServerUsersService, Depends(get_operator_users_read_service)
-]
-
-
-def get_operator_users_write_service(
-    actor: OperatorUsersWriteDep,
-    db_session: DbSessionDep,
-    lifecycle: UserLifecycleServiceDep,
-) -> ServerUsersService:
-    """Bind the service to the authorized write actor."""
-    return ServerUsersService(
-        db_session=db_session,
-        actor_ctx=actor,
-        lifecycle=lifecycle,
-    )
-
-
-OperatorUsersWriteServiceDep = Annotated[
-    ServerUsersService, Depends(get_operator_users_write_service)
-]
-
-
 async def list_users(
     *,
-    users_service: OperatorUsersReadServiceDep,
+    actor: OperatorUsersReadDep,
+    db_session: DbSessionDep,
     query: ServerUserSearchQueryDep,
 ) -> ServerUserListResponse:
     """List users through the server control plane."""
-    page = await users_service.search(
+    page = await search_server_users(
+        db_session,
+        actor,
         criteria=ServerUserSearchCriteriaDTO(
             q=query.q,
             sort=query.sort,
@@ -104,7 +79,7 @@ async def list_users(
             created_to=query.created_to,
             offset=query.offset,
             limit=query.limit,
-        )
+        ),
     )
     return ServerUserListResponse(
         items=[server_user_response(dto) for dto in page.items],
@@ -116,7 +91,9 @@ async def list_users(
 
 async def create_user(
     payload: ServerUserCreateRequest,
-    users_service: OperatorUsersWriteServiceDep,
+    actor: OperatorUsersWriteDep,
+    db_session: DbSessionDep,
+    lifecycle: UserLifecycleServiceDep,
 ) -> ServerUserResponse:
     """Invite a user through the server control plane."""
     dto = ServerUserCreateDTO(
@@ -127,38 +104,46 @@ async def create_user(
         role=payload.role,
         is_operator=payload.is_operator,
     )
-    result = await users_service.create(dto=dto)
+    result = await create_server_user(db_session, actor, lifecycle, dto=dto)
     return server_user_response(result)
 
 
 async def get_user(
     user_id: UserIdPath,
-    users_service: OperatorUsersReadServiceDep,
+    actor: OperatorUsersReadDep,
+    db_session: DbSessionDep,
 ) -> ServerUserResponse:
     """Retrieve a user through the server control plane."""
-    dto = await users_service.get(user_id=user_id)
+    dto = await get_server_user(db_session, actor, user_id=user_id)
     return server_user_response(dto)
 
 
 async def resend_user_invitation(
     user_id: UserIdPath,
-    users_service: OperatorUsersWriteServiceDep,
+    actor: OperatorUsersWriteDep,
+    db_session: DbSessionDep,
+    lifecycle: UserLifecycleServiceDep,
 ) -> None:
     """Resend an invitation through the server control plane."""
-    await users_service.resend_invitation(user_id=user_id)
+    await resend_invitation_server_user(db_session, actor, lifecycle, user_id=user_id)
 
 
 async def patch_user(
     user_id: UserIdPath,
     payload: ServerUserPatchRequest,
-    users_service: OperatorUsersWriteServiceDep,
+    actor: OperatorUsersWriteDep,
+    db_session: DbSessionDep,
+    lifecycle: UserLifecycleServiceDep,
 ) -> ServerUserResponse:
     """Patch a user through the server control plane."""
     values = payload.model_dump(exclude_unset=True, exclude={"organization_id"})
     if "organization_id" in payload.model_fields_set:
         values["organization_id"] = payload.organization_id
     dto = ServerUserPatchDTO(**values)
-    result = await users_service.patch(
+    result = await patch_server_user(
+        db_session,
+        actor,
+        lifecycle,
         user_id=user_id,
         dto=dto,
     )
@@ -168,7 +153,9 @@ async def patch_user(
 async def replace_user(
     user_id: UserIdPath,
     payload: ServerUserReplaceRequest,
-    users_service: OperatorUsersWriteServiceDep,
+    actor: OperatorUsersWriteDep,
+    db_session: DbSessionDep,
+    lifecycle: UserLifecycleServiceDep,
 ) -> ServerUserResponse:
     """Replace a user through the server control plane."""
     dto = ServerUserReplaceDTO(
@@ -181,7 +168,10 @@ async def replace_user(
         is_operator=payload.is_operator,
         email_verified=payload.email_verified,
     )
-    result = await users_service.replace(
+    result = await replace_server_user(
+        db_session,
+        actor,
+        lifecycle,
         user_id=user_id,
         dto=dto,
     )
@@ -190,8 +180,10 @@ async def replace_user(
 
 async def delete_user(
     user_id: UserIdPath,
-    users_service: OperatorUsersWriteServiceDep,
+    actor: OperatorUsersWriteDep,
+    db_session: DbSessionDep,
+    lifecycle: UserLifecycleServiceDep,
 ) -> Response:
     """Delete a user through the server control plane."""
-    await users_service.delete(user_id=user_id)
+    await delete_server_user(db_session, actor, lifecycle, user_id=user_id)
     return Response(status_code=status.HTTP_204_NO_CONTENT)

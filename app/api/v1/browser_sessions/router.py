@@ -7,6 +7,7 @@ from typing import Annotated
 from fastapi import Body, Header, Request, Response, status
 
 from app.api.v1.browser_sessions.schemas import LoginRequest, LogoutRequest
+from app.browser_sessions.authentication import authenticate_browser_login
 from app.browser_sessions.cookies import get_session_cookie
 from app.browser_sessions.csrf import (
     expose_csrf_header,
@@ -31,13 +32,14 @@ from app.browser_sessions.response_transport import (
     request_session_cookie_clear_on_success,
 )
 from app.browser_sessions.service_dependencies import (
-    BrowserSessionAuthenticationServiceDep,
     BrowserSessionLifecycleServiceDep,
     BrowserSessionRevocationServiceDep,
 )
 from app.browser_sessions.specs import BrowserSessionSpecs
 from app.browser_sessions.transport import apply_login_transport
 from app.core.request_ip import get_source_ip
+from app.db.dependencies import DbSessionDep, DbSessionFactoryDep
+from app.password.dependencies import PasswordHasherDep
 from app.settings.dependencies import BrowserSessionSettingsDep, CSRFSettingsDep
 
 
@@ -49,9 +51,11 @@ async def login(  # noqa: PLR0913
     response: Response,
     request: Request,
     payload: LoginRequest,
-    authentication_service: BrowserSessionAuthenticationServiceDep,
-    csrf_settings: CSRFSettingsDep,
+    db_session: DbSessionDep,
     session_settings: BrowserSessionSettingsDep,
+    password_hasher: PasswordHasherDep,
+    session_factory: DbSessionFactoryDep,
+    csrf_settings: CSRFSettingsDep,
     _origin: Annotated[
         str | None,
         Header(
@@ -75,7 +79,11 @@ async def login(  # noqa: PLR0913
 ) -> Response:
     """Authenticate a user and update browser-session transport state."""
     validate_double_submit_csrf(request=request, csrf_settings=csrf_settings)
-    data = await authentication_service.login(
+    data = await authenticate_browser_login(
+        db_session,
+        session_settings,
+        password_hasher,
+        session_factory,
         email=payload.email,
         password=payload.password,
         source_ip=get_source_ip(request),

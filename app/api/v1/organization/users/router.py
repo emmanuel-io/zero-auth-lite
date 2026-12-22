@@ -2,7 +2,7 @@
 
 from typing import Annotated
 
-from fastapi import Depends, Response, Security, status
+from fastapi import Response, Security, status
 
 from app.api.dependencies.ids import UserIdPath
 from app.api.schemas import PaginatedResponse
@@ -16,7 +16,15 @@ from app.api.v1.organization.users.schemas import (
 )
 from app.db.dependencies import DbSessionDep
 from app.identity.dependencies import UserLifecycleServiceDep
-from app.identity.services.organization_users import OrganizationUsersService
+from app.identity.services.organization_users import (
+    create_organization_user as create_organization_user_operation,
+    delete_organization_user,
+    get_organization_user,
+    patch_organization_user,
+    replace_organization_user,
+    resend_invitation_organization_user,
+    search_organization_users,
+)
 from app.identity.users.criteria import (
     OrganizationUserSearchCriteriaDTO,
 )
@@ -47,45 +55,10 @@ OrganizationUsersWriteDep = Annotated[
 ]
 
 
-def get_organization_users_read_service(
-    actor: OrganizationUsersReadDep,
-    db_session: DbSessionDep,
-    lifecycle: UserLifecycleServiceDep,
-) -> OrganizationUsersService:
-    """Bind the service to the authorized read actor."""
-    return OrganizationUsersService(
-        db_session=db_session,
-        actor_ctx=actor,
-        lifecycle=lifecycle,
-    )
-
-
-OrganizationUsersReadServiceDep = Annotated[
-    OrganizationUsersService, Depends(get_organization_users_read_service)
-]
-
-
-def get_organization_users_write_service(
-    actor: OrganizationUsersWriteDep,
-    db_session: DbSessionDep,
-    lifecycle: UserLifecycleServiceDep,
-) -> OrganizationUsersService:
-    """Bind the service to the authorized write actor."""
-    return OrganizationUsersService(
-        db_session=db_session,
-        actor_ctx=actor,
-        lifecycle=lifecycle,
-    )
-
-
-OrganizationUsersWriteServiceDep = Annotated[
-    OrganizationUsersService, Depends(get_organization_users_write_service)
-]
-
-
 async def create_organization_user(
     payload: OrganizationUserCreateRequest,
-    users_service: OrganizationUsersWriteServiceDep,
+    actor: OrganizationUsersWriteDep,
+    lifecycle: UserLifecycleServiceDep,
 ) -> OrganizationUserResponse:
     """Create a user in the authenticated administrator's organization."""
     dto = OrganizationUserCreateDTO(
@@ -96,17 +69,20 @@ async def create_organization_user(
         is_active=payload.is_active,
         role=payload.role,
     )
-    result = await users_service.create(dto=dto)
+    result = await create_organization_user_operation(actor, lifecycle, dto=dto)
     return organization_user_response(result)
 
 
 async def list_users(
     *,
-    users_service: OrganizationUsersReadServiceDep,
+    actor: OrganizationUsersReadDep,
+    db_session: DbSessionDep,
     query: OrganizationUserSearchQueryDep,
 ) -> OrganizationUserListResponse:
     """List only users in the authenticated administrator's organization."""
-    page = await users_service.search(
+    page = await search_organization_users(
+        db_session,
+        actor,
         criteria=OrganizationUserSearchCriteriaDTO(
             q=query.q,
             sort=query.sort,
@@ -117,7 +93,7 @@ async def list_users(
             created_to=query.created_to,
             offset=query.offset,
             limit=query.limit,
-        )
+        ),
     )
     return OrganizationUserListResponse(
         items=[organization_user_response(dto) for dto in page.items],
@@ -129,29 +105,39 @@ async def list_users(
 
 async def get_user(
     user_id: UserIdPath,
-    users_service: OrganizationUsersReadServiceDep,
+    actor: OrganizationUsersReadDep,
+    db_session: DbSessionDep,
 ) -> OrganizationUserResponse:
     """Retrieve a user using an organization-constrained query."""
-    dto = await users_service.get(user_id=user_id)
+    dto = await get_organization_user(db_session, actor, user_id=user_id)
     return organization_user_response(dto)
 
 
 async def resend_user_invitation(
     user_id: UserIdPath,
-    users_service: OrganizationUsersWriteServiceDep,
+    actor: OrganizationUsersWriteDep,
+    db_session: DbSessionDep,
+    lifecycle: UserLifecycleServiceDep,
 ) -> None:
     """Resend an invitation without changing user lifecycle state."""
-    await users_service.resend_invitation(user_id=user_id)
+    await resend_invitation_organization_user(
+        db_session, actor, lifecycle, user_id=user_id
+    )
 
 
 async def patch_user(
     user_id: UserIdPath,
     payload: OrganizationUserPatchRequest,
-    users_service: OrganizationUsersWriteServiceDep,
+    actor: OrganizationUsersWriteDep,
+    db_session: DbSessionDep,
+    lifecycle: UserLifecycleServiceDep,
 ) -> OrganizationUserResponse:
     """Patch supported lifecycle and administrative fields."""
     dto = OrganizationUserPatchDTO(**payload.model_dump(exclude_unset=True))
-    result = await users_service.patch(
+    result = await patch_organization_user(
+        db_session,
+        actor,
+        lifecycle,
         user_id=user_id,
         dto=dto,
     )
@@ -161,7 +147,9 @@ async def patch_user(
 async def replace_user(
     user_id: UserIdPath,
     payload: OrganizationUserReplaceRequest,
-    users_service: OrganizationUsersWriteServiceDep,
+    actor: OrganizationUsersWriteDep,
+    db_session: DbSessionDep,
+    lifecycle: UserLifecycleServiceDep,
 ) -> OrganizationUserResponse:
     """Replace the organization-admin-managed representation within the organization."""
     dto = OrganizationUserReplaceDTO(
@@ -171,7 +159,10 @@ async def replace_user(
         is_active=payload.is_active,
         role=payload.role,
     )
-    result = await users_service.replace(
+    result = await replace_organization_user(
+        db_session,
+        actor,
+        lifecycle,
         user_id=user_id,
         dto=dto,
     )
@@ -180,8 +171,10 @@ async def replace_user(
 
 async def delete_user(
     user_id: UserIdPath,
-    users_service: OrganizationUsersWriteServiceDep,
+    actor: OrganizationUsersWriteDep,
+    db_session: DbSessionDep,
+    lifecycle: UserLifecycleServiceDep,
 ) -> Response:
     """Delete a user using the existing organization-scoped behavior."""
-    await users_service.delete(user_id=user_id)
+    await delete_organization_user(db_session, actor, lifecycle, user_id=user_id)
     return Response(status_code=status.HTTP_204_NO_CONTENT)

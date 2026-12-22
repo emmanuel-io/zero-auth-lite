@@ -6,14 +6,19 @@ from fastapi import Form, Query, Request, Response
 from pydantic import UUID4
 
 from app.browser_sessions.service_dependencies import BrowserSessionLifecycleServiceDep
+from app.db.dependencies import DbSessionDep
+from app.identity.dependencies import UserLifecycleServiceDep
+from app.identity.services.server_users import (
+    create_server_user,
+    delete_server_user,
+    get_server_user,
+    replace_server_user,
+    resend_invitation_server_user,
+    search_server_users,
+)
 from app.identity.users.criteria import ServerUserSearchCriteriaDTO
 from app.identity.users.dtos import ServerUserCreateDTO, ServerUserReplaceDTO
-from app.web.management.dependencies import (
-    OperatorFormDep,
-    OperatorFormUsersServiceDep,
-    OperatorUIDep,
-    OperatorUIUsersServiceDep,
-)
+from app.web.management.dependencies import OperatorFormDep, OperatorUIDep
 from app.web.management.forms import ConfirmedFormDep
 from app.web.management.ids import UserIdPath
 from app.web.management.notices import ManagementNotice
@@ -35,15 +40,17 @@ from app.web.management.responses import (
 
 async def users(  # noqa: PLR0913, PLR0917
     request: Request,
-    service: OperatorUIUsersServiceDep,
-    lifecycle_service: BrowserSessionLifecycleServiceDep,
+    db_session: DbSessionDep,
     user_ctx: OperatorUIDep,
+    lifecycle_service: BrowserSessionLifecycleServiceDep,
     query: Annotated[ServerUserFilters, Query()],
     pagination: Annotated[ManagementPagination, Query()],
     notice: Annotated[str | None, Query()] = None,
 ) -> Response:
     """Render the user list."""
-    page = await service.search(
+    page = await search_server_users(
+        db_session,
+        user_ctx,
         criteria=ServerUserSearchCriteriaDTO(
             q=query.q,
             organization_id=query.organization_id,
@@ -53,7 +60,7 @@ async def users(  # noqa: PLR0913, PLR0917
             email_verified=query.email_verified,
             offset=pagination.offset,
             limit=pagination.limit,
-        )
+        ),
     )
     filters = {
         "q": query.q,
@@ -105,8 +112,9 @@ async def new_user(
 
 async def create_user(
     request: Request,
-    service: OperatorFormUsersServiceDep,
+    db_session: DbSessionDep,
     _user_ctx: OperatorFormDep,
+    lifecycle: UserLifecycleServiceDep,
     form: Annotated[ServerUserCreateForm, Form()],
 ) -> Response:
     """Invite a user from the submitted form."""
@@ -118,7 +126,7 @@ async def create_user(
         role=form.role,
         is_operator=form.is_operator,
     )
-    result = await service.create(dto=dto)
+    result = await create_server_user(db_session, _user_ctx, lifecycle, dto=dto)
     return mutation_success(
         request,
         f"/management/operator/users/{result.public_id!s}",
@@ -129,13 +137,13 @@ async def create_user(
 async def user_detail(  # noqa: PLR0913, PLR0917
     user_id: UserIdPath,
     request: Request,
-    service: OperatorUIUsersServiceDep,
-    lifecycle_service: BrowserSessionLifecycleServiceDep,
+    db_session: DbSessionDep,
     user_ctx: OperatorUIDep,
+    lifecycle_service: BrowserSessionLifecycleServiceDep,
     notice: Annotated[str | None, Query()] = None,
 ) -> Response:
     """Render one user management page."""
-    user = await service.get(user_id=user_id)
+    user = await get_server_user(db_session, user_ctx, user_id=user_id)
     return await render_management_page(
         request,
         lifecycle_service,
@@ -151,8 +159,9 @@ async def user_detail(  # noqa: PLR0913, PLR0917
 async def update_user(
     user_id: UserIdPath,
     request: Request,
-    service: OperatorFormUsersServiceDep,
+    db_session: DbSessionDep,
     _user_ctx: OperatorFormDep,
+    lifecycle: UserLifecycleServiceDep,
     form: Annotated[ServerUserReplaceForm, Form()],
 ) -> Response:
     """Update the selected user."""
@@ -166,7 +175,9 @@ async def update_user(
         is_operator=form.is_operator,
         email_verified=form.email_verified,
     )
-    await service.replace(user_id=user_id, dto=dto)
+    await replace_server_user(
+        db_session, _user_ctx, lifecycle, user_id=user_id, dto=dto
+    )
     return mutation_success(
         request,
         f"/management/operator/users/{user_id}",
@@ -177,11 +188,14 @@ async def update_user(
 async def resend_user_invitation(
     user_id: UserIdPath,
     request: Request,
-    service: OperatorFormUsersServiceDep,
+    db_session: DbSessionDep,
     _user_ctx: OperatorFormDep,
+    lifecycle: UserLifecycleServiceDep,
 ) -> Response:
     """Request another invitation for the selected user."""
-    await service.resend_invitation(user_id=user_id)
+    await resend_invitation_server_user(
+        db_session, _user_ctx, lifecycle, user_id=user_id
+    )
     return mutation_success(
         request,
         f"/management/operator/users/{user_id}",
@@ -192,12 +206,12 @@ async def resend_user_invitation(
 async def confirm_delete_user(
     user_id: UserIdPath,
     request: Request,
-    service: OperatorUIUsersServiceDep,
-    lifecycle_service: BrowserSessionLifecycleServiceDep,
+    db_session: DbSessionDep,
     user_ctx: OperatorUIDep,
+    lifecycle_service: BrowserSessionLifecycleServiceDep,
 ) -> Response:
     """Render the user-deletion confirmation."""
-    user = await service.get(user_id=user_id)
+    user = await get_server_user(db_session, user_ctx, user_id=user_id)
     return await render_user_delete_confirmation(
         request,
         lifecycle_service,
@@ -214,12 +228,13 @@ async def confirm_delete_user(
 async def delete_user(
     user_id: UserIdPath,
     request: Request,
-    service: OperatorFormUsersServiceDep,
+    db_session: DbSessionDep,
     _user_ctx: OperatorFormDep,
+    lifecycle: UserLifecycleServiceDep,
     _confirmation: ConfirmedFormDep,
 ) -> Response:
     """Delete the selected user."""
-    await service.delete(user_id=user_id)
+    await delete_server_user(db_session, _user_ctx, lifecycle, user_id=user_id)
     return mutation_success(
         request,
         "/management/operator/users",

@@ -9,10 +9,6 @@ from app.browser_sessions.dependencies import (
     CurrentBrowserUserContextDep,
 )
 from app.core.errors.common import ForbiddenOperationError
-from app.db.dependencies import DbSessionDep
-from app.identity.dependencies import UserLifecycleServiceDep
-from app.identity.services.organization_users import OrganizationUsersService
-from app.identity.services.server_users import ServerUsersService
 from app.security.principals import BrowserUserPrincipalContext
 from app.security.roles import Role
 
@@ -61,63 +57,3 @@ OrganizationAdminFormDep = Annotated[
 ]
 OperatorUIDep = Annotated[BrowserUserPrincipalContext, Depends(require_operator_ui)]
 OperatorFormDep = Annotated[BrowserUserPrincipalContext, Depends(require_operator_form)]
-
-
-def get_organization_ui_users_service(
-    db_session: DbSessionDep,
-    user_ctx: OrganizationAdminUIDep,
-    lifecycle: UserLifecycleServiceDep,
-) -> OrganizationUsersService:
-    """Bind organization user reads to the browser administrator."""
-    return OrganizationUsersService(
-        db_session=db_session, actor_ctx=user_ctx, lifecycle=lifecycle
-    )
-
-
-def get_organization_form_users_service(
-    db_session: DbSessionDep,
-    user_ctx: OrganizationAdminFormDep,
-    lifecycle: UserLifecycleServiceDep,
-) -> OrganizationUsersService:
-    """Bind organization user mutations to the CSRF-validated administrator."""
-    return OrganizationUsersService(
-        db_session=db_session, actor_ctx=user_ctx, lifecycle=lifecycle
-    )
-
-
-def get_operator_ui_users_service(
-    db_session: DbSessionDep,
-    user_ctx: OperatorUIDep,
-    lifecycle: UserLifecycleServiceDep,
-) -> ServerUsersService:
-    """Bind global user reads to the browser operator."""
-    return ServerUsersService(
-        db_session=db_session, actor_ctx=user_ctx, lifecycle=lifecycle
-    )
-
-
-def get_operator_form_users_service(
-    db_session: DbSessionDep,
-    user_ctx: OperatorFormDep,
-    lifecycle: UserLifecycleServiceDep,
-) -> ServerUsersService:
-    """Bind global user writes to the CSRF-validated browser operator."""
-    return ServerUsersService(
-        db_session=db_session, actor_ctx=user_ctx, lifecycle=lifecycle
-    )
-
-
-OrganizationUIUsersServiceDep = Annotated[
-    OrganizationUsersService, Depends(get_organization_ui_users_service)
-]
-OrganizationFormUsersServiceDep = Annotated[
-    OrganizationUsersService, Depends(get_organization_form_users_service)
-]
-
-
-OperatorUIUsersServiceDep = Annotated[
-    ServerUsersService, Depends(get_operator_ui_users_service)
-]
-OperatorFormUsersServiceDep = Annotated[
-    ServerUsersService, Depends(get_operator_form_users_service)
-]

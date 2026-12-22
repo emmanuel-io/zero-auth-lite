@@ -5,13 +5,13 @@ from typing import Annotated
 from fastapi import Form, Query, Request, Response
 
 from app.browser_sessions.dependencies import (
+    CurrentBrowserFormUserContextDep,
     CurrentBrowserUserContextDep,
 )
 from app.browser_sessions.service_dependencies import BrowserSessionLifecycleServiceDep
-from app.identity.dependencies import (
-    BrowserFormUserSelfServiceDep,
-    BrowserUserSelfServiceDep,
-)
+from app.db.dependencies import DbSessionDep
+from app.identity.dependencies import UserLifecycleServiceDep
+from app.identity.services.self import read_own_profile, update_own_profile
 from app.identity.users.dtos import UserSelfPatchDTO
 from app.identity.users.types import UserEmail, UserFirstName, UserLastName
 from app.web.management.forms import ManagementForm
@@ -30,13 +30,13 @@ class AccountProfileForm(ManagementForm):
 
 async def account_page(
     request: Request,
-    user_service: BrowserUserSelfServiceDep,
-    lifecycle_service: BrowserSessionLifecycleServiceDep,
+    db_session: DbSessionDep,
     user_ctx: CurrentBrowserUserContextDep,
+    lifecycle_service: BrowserSessionLifecycleServiceDep,
     notice: Annotated[str | None, Query()] = None,
 ) -> Response:
     """Show the current user's editable profile."""
-    profile = await user_service.read()
+    profile = await read_own_profile(db_session, user_ctx)
     return await render_management_page(
         request,
         lifecycle_service,
@@ -49,7 +49,9 @@ async def account_page(
 
 async def update_account(
     request: Request,
-    user_service: BrowserFormUserSelfServiceDep,
+    db_session: DbSessionDep,
+    user_ctx: CurrentBrowserFormUserContextDep,
+    lifecycle: UserLifecycleServiceDep,
     form: Annotated[AccountProfileForm, Form()],
 ) -> Response:
     """Update fields owned by the current user."""
@@ -59,7 +61,7 @@ async def update_account(
         first_name=form.first_name,
         last_name=form.last_name,
     )
-    await user_service.patch(data=dto)
+    await update_own_profile(db_session, user_ctx, lifecycle, data=dto)
     return mutation_success(
         request, "/management/account", notice=ManagementNotice.PROFILE_UPDATED
     )

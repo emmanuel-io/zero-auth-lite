@@ -4,7 +4,11 @@ import pytest
 from app.core.errors.common import ObjectNotFoundError
 from app.db.models.user import UserDB
 from app.identity.errors import CurrentPasswordMismatchError
-from app.identity.services.self import UserSelfService
+from app.identity.services.self import (
+    change_own_password,
+    read_own_profile,
+    update_own_profile,
+)
 from app.identity.users.dtos import UserPasswordChangeDTO, UserSelfPatchDTO
 from fastapi import FastAPI
 from sqlalchemy import delete
@@ -33,14 +37,12 @@ async def test_self_service_reads_and_patches_only_current_user(app: FastAPI) ->
         email="self-service@example.com",
     )
     async with app.state.core_session_factory() as db_session:
-        service = UserSelfService(
-            db_session=db_session,
-            user_ctx=user_context(actor),
-            lifecycle=build_lifecycle(app, db_session),
-        )
-        before = await service.read()
-        after = await service.patch(
-            data=UserSelfPatchDTO(email="self-service-new@example.com")
+        before = await read_own_profile(db_session, user_context(actor))
+        after = await update_own_profile(
+            db_session,
+            user_context(actor),
+            build_lifecycle(app, db_session),
+            data=UserSelfPatchDTO(email="self-service-new@example.com"),
         )
 
     assert before.organization.name == organization.name
@@ -58,17 +60,15 @@ async def test_self_service_rejects_wrong_current_password(app: FastAPI) -> None
         email="self-password@example.com",
     )
     async with app.state.core_session_factory() as db_session:
-        service = UserSelfService(
-            db_session=db_session,
-            user_ctx=user_context(actor),
-            lifecycle=build_lifecycle(app, db_session),
-        )
         with pytest.raises(CurrentPasswordMismatchError):
-            await service.change_password(
+            await change_own_password(
+                db_session,
+                user_context(actor),
+                build_lifecycle(app, db_session),
                 data=UserPasswordChangeDTO(
                     current_password=WRONG_PASSWORD,
                     new_password=NEW_PASSWORD,
-                )
+                ),
             )
 
 
@@ -82,16 +82,14 @@ async def test_self_service_changes_password(app: FastAPI) -> None:
         email="self-password-change@example.com",
     )
     async with app.state.core_session_factory() as db_session:
-        service = UserSelfService(
-            db_session=db_session,
-            user_ctx=user_context(actor),
-            lifecycle=build_lifecycle(app, db_session),
-        )
-        await service.change_password(
+        await change_own_password(
+            db_session,
+            user_context(actor),
+            build_lifecycle(app, db_session),
             data=UserPasswordChangeDTO(
                 current_password=TEST_PASSWORD,
                 new_password=NEW_PASSWORD,
-            )
+            ),
         )
 
 
@@ -103,12 +101,12 @@ async def test_empty_self_patch_preserves_the_current_profile(app: FastAPI) -> N
         app, organization_id=organization.id, email="self-noop@example.com"
     )
     async with app.state.core_session_factory() as session:
-        service = UserSelfService(
-            db_session=session,
-            user_ctx=user_context(actor),
-            lifecycle=build_lifecycle(app, session),
-        )
-        assert await service.patch(data=UserSelfPatchDTO()) == await service.read()
+        assert await update_own_profile(
+            session,
+            user_context(actor),
+            build_lifecycle(app, session),
+            data=UserSelfPatchDTO(),
+        ) == await read_own_profile(session, user_context(actor))
 
 
 @pytest.mark.asyncio
@@ -125,18 +123,16 @@ async def test_self_service_rejects_a_deleted_identity(
     async with app.state.core_session_factory.begin() as session:
         await session.execute(delete(UserDB).where(UserDB.id == actor.id))
     async with app.state.core_session_factory() as session:
-        service = UserSelfService(
-            db_session=session,
-            user_ctx=context,
-            lifecycle=build_lifecycle(app, session),
-        )
         if operation == "read":
             with pytest.raises(ObjectNotFoundError):
-                await service.read()
+                await read_own_profile(session, context)
         else:
             with pytest.raises(ObjectNotFoundError):
-                await service.change_password(
+                await change_own_password(
+                    session,
+                    context,
+                    build_lifecycle(app, session),
                     data=UserPasswordChangeDTO(
                         current_password=TEST_PASSWORD, new_password=NEW_PASSWORD
-                    )
+                    ),
                 )

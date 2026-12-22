@@ -7,12 +7,14 @@ from app.browser_sessions.service_dependencies import (
     BrowserSessionLifecycleServiceDep,
     BrowserSessionRevocationServiceDep,
 )
+from app.db.dependencies import DbSessionDep
+from app.identity.services.organization_users import (
+    get_organization_user_session_target,
+)
 from app.security.session_revocation_dependencies import SecuritySessionRevocationDep
 from app.web.management.dependencies import (
     OrganizationAdminFormDep,
     OrganizationAdminUIDep,
-    OrganizationFormUsersServiceDep,
-    OrganizationUIUsersServiceDep,
 )
 from app.web.management.forms import ConfirmedFormDep
 from app.web.management.ids import UserIdPath
@@ -36,17 +38,18 @@ def _organization_user_path(user_id: UserIdPath) -> str:
 async def confirm_organization_user_browser_session_deletion(
     user_id: UserIdPath,
     request: Request,
-    users_service: OrganizationUIUsersServiceDep,
-    lifecycle_service: BrowserSessionLifecycleServiceDep,
+    db_session: DbSessionDep,
     user_ctx: OrganizationAdminUIDep,
+    lifecycle_service: BrowserSessionLifecycleServiceDep,
 ) -> Response:
     """Confirm deletion of one organization-visible user's browser sessions."""
     return await render_user_session_confirmation(
         request=request,
         lifecycle_service=lifecycle_service,
         user_ctx=user_ctx,
-        users_service=users_service,
-        target_public_id=user_id,
+        target=await get_organization_user_session_target(
+            db_session, user_ctx, user_id=user_id
+        ),
         user_path=_organization_user_path(user_id),
         operation=UserSessionOperation.DELETE_BROWSER,
     )
@@ -55,17 +58,18 @@ async def confirm_organization_user_browser_session_deletion(
 async def confirm_organization_user_oauth2_session_deletion(
     user_id: UserIdPath,
     request: Request,
-    users_service: OrganizationUIUsersServiceDep,
-    lifecycle_service: BrowserSessionLifecycleServiceDep,
+    db_session: DbSessionDep,
     user_ctx: OrganizationAdminUIDep,
+    lifecycle_service: BrowserSessionLifecycleServiceDep,
 ) -> Response:
     """Confirm deletion of one organization-visible user's OAuth2 sessions."""
     return await render_user_session_confirmation(
         request=request,
         lifecycle_service=lifecycle_service,
         user_ctx=user_ctx,
-        users_service=users_service,
-        target_public_id=user_id,
+        target=await get_organization_user_session_target(
+            db_session, user_ctx, user_id=user_id
+        ),
         user_path=_organization_user_path(user_id),
         operation=UserSessionOperation.DELETE_OAUTH2,
     )
@@ -74,17 +78,18 @@ async def confirm_organization_user_oauth2_session_deletion(
 async def confirm_organization_user_session_revocation(
     user_id: UserIdPath,
     request: Request,
-    users_service: OrganizationUIUsersServiceDep,
-    lifecycle_service: BrowserSessionLifecycleServiceDep,
+    db_session: DbSessionDep,
     user_ctx: OrganizationAdminUIDep,
+    lifecycle_service: BrowserSessionLifecycleServiceDep,
 ) -> Response:
     """Confirm revocation of all sessions for one organization-visible user."""
     return await render_user_session_confirmation(
         request=request,
         lifecycle_service=lifecycle_service,
         user_ctx=user_ctx,
-        users_service=users_service,
-        target_public_id=user_id,
+        target=await get_organization_user_session_target(
+            db_session, user_ctx, user_id=user_id
+        ),
         user_path=_organization_user_path(user_id),
         operation=UserSessionOperation.REVOKE_ALL,
     )
@@ -93,17 +98,18 @@ async def confirm_organization_user_session_revocation(
 async def delete_organization_user_browser_sessions(
     user_id: UserIdPath,
     request: Request,
-    users_service: OrganizationFormUsersServiceDep,
-    revocation_service: BrowserSessionRevocationServiceDep,
+    db_session: DbSessionDep,
     user_ctx: OrganizationAdminFormDep,
+    revocation_service: BrowserSessionRevocationServiceDep,
     _confirmation: ConfirmedFormDep,
 ) -> Response:
     """Delete one organization-visible user's browser sessions."""
     return await delete_user_browser_sessions(
         request=request,
-        users_service=users_service,
+        target=await get_organization_user_session_target(
+            db_session, user_ctx, user_id=user_id
+        ),
         revocation_service=revocation_service,
-        target_public_id=user_id,
         current_user_id=user_ctx.user_id,
         user_path=_organization_user_path(user_id),
     )
@@ -112,17 +118,18 @@ async def delete_organization_user_browser_sessions(
 async def delete_organization_user_oauth2_sessions(
     user_id: UserIdPath,
     request: Request,
-    users_service: OrganizationFormUsersServiceDep,
-    revocation_service: SecuritySessionRevocationDep,
+    db_session: DbSessionDep,
     _user_ctx: OrganizationAdminFormDep,
+    revocation_service: SecuritySessionRevocationDep,
     _confirmation: ConfirmedFormDep,
 ) -> Response:
     """Delete one organization-visible user's OAuth2 sessions."""
     return await delete_user_oauth2_sessions(
         request=request,
-        users_service=users_service,
+        target=await get_organization_user_session_target(
+            db_session, _user_ctx, user_id=user_id
+        ),
         revocation_service=revocation_service,
-        target_public_id=user_id,
         user_path=_organization_user_path(user_id),
     )
 
@@ -130,17 +137,18 @@ async def delete_organization_user_oauth2_sessions(
 async def revoke_organization_user_sessions(
     user_id: UserIdPath,
     request: Request,
-    users_service: OrganizationFormUsersServiceDep,
-    revocation_service: SecuritySessionRevocationDep,
+    db_session: DbSessionDep,
     user_ctx: OrganizationAdminFormDep,
+    revocation_service: SecuritySessionRevocationDep,
     _confirmation: ConfirmedFormDep,
 ) -> Response:
     """Revoke all sessions belonging to one organization-visible user."""
     return await revoke_user_sessions(
         request=request,
-        users_service=users_service,
+        target=await get_organization_user_session_target(
+            db_session, user_ctx, user_id=user_id
+        ),
         revocation_service=revocation_service,
-        target_public_id=user_id,
         current_user_id=user_ctx.user_id,
         user_path=_organization_user_path(user_id),
         browser_reason=(

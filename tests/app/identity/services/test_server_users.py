@@ -2,7 +2,11 @@
 
 import pytest
 from app.core.errors.common import ForbiddenOperationError
-from app.identity.services.server_users import ServerUsersService
+from app.identity.services.server_users import (
+    create_server_user,
+    get_server_user_session_target,
+    search_server_users,
+)
 from app.identity.users.criteria import ServerUserSearchCriteriaDTO
 from app.identity.users.dtos import ServerUserCreateDTO
 from app.security.roles import Role
@@ -34,14 +38,15 @@ async def test_operator_service_searches_across_organizations(app: FastAPI) -> N
         email="operator-target@example.com",
     )
     async with app.state.core_session_factory() as db_session:
-        service = ServerUsersService(
-            db_session=db_session,
-            actor_ctx=user_context(actor, role=Role.OPERATOR),
-            lifecycle=build_lifecycle(app, db_session),
+        page = await search_server_users(
+            db_session,
+            user_context(actor, role=Role.OPERATOR),
+            criteria=ServerUserSearchCriteriaDTO(),
         )
-        page = await service.search(criteria=ServerUserSearchCriteriaDTO())
-        stable_page = await service.search(
-            criteria=ServerUserSearchCriteriaDTO(sort="active")
+        stable_page = await search_server_users(
+            db_session,
+            user_context(actor, role=Role.OPERATOR),
+            criteria=ServerUserSearchCriteriaDTO(sort="active"),
         )
 
     assert page.total == EXPECTED_USER_COUNT
@@ -62,13 +67,10 @@ async def test_operator_service_requires_operator_role(app: FastAPI) -> None:
         email="operator-ordinary@example.com",
     )
     async with app.state.core_session_factory() as db_session:
-        service = ServerUsersService(
-            db_session=db_session,
-            actor_ctx=user_context(actor),
-            lifecycle=build_lifecycle(app, db_session),
-        )
         with pytest.raises(ForbiddenOperationError):
-            await service.search(criteria=ServerUserSearchCriteriaDTO())
+            await search_server_users(
+                db_session, user_context(actor), criteria=ServerUserSearchCriteriaDTO()
+            )
 
 
 @pytest.mark.asyncio
@@ -83,12 +85,10 @@ async def test_operator_service_selects_target_organization(app: FastAPI) -> Non
         is_operator=True,
     )
     async with app.state.core_session_factory() as db_session:
-        service = ServerUsersService(
-            db_session=db_session,
-            actor_ctx=user_context(actor, role=Role.OPERATOR),
-            lifecycle=build_lifecycle(app, db_session),
-        )
-        created = await service.create(
+        created = await create_server_user(
+            db_session,
+            user_context(actor, role=Role.OPERATOR),
+            build_lifecycle(app, db_session),
             dto=ServerUserCreateDTO(
                 organization_id=PublicId(target.public_id),
                 email="operator-created@example.com",
@@ -114,13 +114,10 @@ async def test_operator_service_returns_session_target(app: FastAPI) -> None:
         email="operator-session-target@example.com",
     )
     async with app.state.core_session_factory() as db_session:
-        service = ServerUsersService(
-            db_session=db_session,
-            actor_ctx=user_context(actor, role=Role.OPERATOR),
-            lifecycle=build_lifecycle(app, db_session),
-        )
-        session_target = await service.get_session_target(
-            user_id=PublicId(target.public_id)
+        session_target = await get_server_user_session_target(
+            db_session,
+            user_context(actor, role=Role.OPERATOR),
+            user_id=PublicId(target.public_id),
         )
 
     assert session_target.internal_user_id == target.id

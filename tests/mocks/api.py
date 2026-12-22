@@ -1,6 +1,7 @@
 """Fake API services for route handler tests."""
 # ruff: noqa: ANN401, ARG002
 
+from collections.abc import Awaitable, Callable
 from typing import Any
 
 from app.identity.organizations.dtos import OrganizationReadDTO
@@ -222,3 +223,14 @@ class FakeServerUsersService:
     async def delete(self, *, user_id: PublicId) -> None:
         """Record a deleted global user."""
         self.target = user_id
+
+
+def user_operation_double(
+    operation: Callable[..., Awaitable[Any]],
+) -> Callable[..., Awaitable[Any]]:
+    """Bind the existing route-test behavior as a functional operation double."""
+
+    async def invoke(*_dependencies: object, **kwargs: Any) -> Any:
+        return await operation(**kwargs)
+
+    return invoke

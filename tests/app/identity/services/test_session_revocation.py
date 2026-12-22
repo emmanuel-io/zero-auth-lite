@@ -10,8 +10,13 @@ from app.db.models.oauth2_token_state import OAuth2TokenStateDB
 from app.db.models.organization_membership import OrganizationMembershipDB
 from app.db.models.user import UserDB, UserEmailDB
 from app.db.models.workflow_token import UserWorkflowTokenDB
-from app.identity.services.self import UserSelfService
-from app.identity.services.server_users import ServerUsersService
+from app.identity.services.self import (
+    change_own_password,
+)
+from app.identity.services.server_users import (
+    delete_server_user,
+    patch_server_user,
+)
 from app.identity.users.dtos import ServerUserPatchDTO, UserPasswordChangeDTO
 from app.identity.users.emails import active_email_loader
 from app.identity.users.enums import OrganizationMembershipRole, UserEmailStatus
@@ -22,7 +27,6 @@ from app.workflow_tokens.service import WorkflowTokenService
 from app.workflow_tokens.settings import WorkflowTokenSettings
 from fastapi import FastAPI, status
 from sqlalchemy import func, select
-from sqlalchemy.ext.asyncio import AsyncSession
 
 from tests.fixtures.auth import issue_user_token, login_browser, UserCredentials
 from tests.identifiers import PublicId
@@ -122,21 +126,15 @@ async def _add_backup_admin(app: FastAPI, *, user: CreatedUser) -> None:
         await db_session.commit()
 
 
-def _server_users_service(
-    app: FastAPI, db_session: AsyncSession, user: CreatedUser
-) -> ServerUsersService:
-    """Build combined-role operator administration for a seeded user."""
-    return ServerUsersService(
-        db_session=db_session,
-        actor_ctx=BrowserUserPrincipalContext(
-            user_id=user.id,
-            organization_id=user.membership.organization_id,
-            raw_session_id="test-session",
-            user_public_id=PublicId(user.public_id),
-            organization_public_id=PublicId(user.membership.organization_id),
-            roles=frozenset({Role.OPERATOR, Role.ORGANIZATION_ADMIN}),
-        ),
-        lifecycle=build_lifecycle(app, db_session),
+def _operator_for_user(user: CreatedUser) -> BrowserUserPrincipalContext:
+    """Build the combined-role actor for a seeded user."""
+    return BrowserUserPrincipalContext(
+        user_id=user.id,
+        organization_id=user.membership.organization_id,
+        raw_session_id="test-session",
+        user_public_id=PublicId(user.public_id),
+        organization_public_id=PublicId(user.membership.organization_id),
+        roles=frozenset({Role.OPERATOR, Role.ORGANIZATION_ADMIN}),
     )
 
 
@@ -151,16 +149,14 @@ async def test_password_change_revokes_existing_browser_sessions(
     assert response.status_code == status.HTTP_204_NO_CONTENT
     user = await _get_user(app, email=verified_user_credentials.email)
     async with app.state.core_session_factory() as db_session:
-        service = UserSelfService(
-            db_session=db_session,
-            user_ctx=user_context(user),
-            lifecycle=build_lifecycle(app, db_session),
-        )
-        await service.change_password(
+        await change_own_password(
+            db_session,
+            user_context(user),
+            build_lifecycle(app, db_session),
             data=UserPasswordChangeDTO(
                 current_password=verified_user_credentials.password,
                 new_password=NEW_TEST_PASSWORD,
-            )
+            ),
         )
         await db_session.commit()
 
@@ -179,16 +175,14 @@ async def test_password_change_revokes_oauth2_token_family(
     assert response.status_code == status.HTTP_200_OK
     user = await _get_user(app, email=verified_user_credentials.email)
     async with app.state.core_session_factory() as db_session:
-        service = UserSelfService(
-            db_session=db_session,
-            user_ctx=user_context(user),
-            lifecycle=build_lifecycle(app, db_session),
-        )
-        await service.change_password(
+        await change_own_password(
+            db_session,
+            user_context(user),
+            build_lifecycle(app, db_session),
             data=UserPasswordChangeDTO(
                 current_password=verified_user_credentials.password,
                 new_password=NEW_TEST_PASSWORD,
-            )
+            ),
         )
         await db_session.commit()
 
@@ -215,16 +209,14 @@ async def test_password_change_invalidates_reset_tokens(
         )
         await db_session.commit()
     async with app.state.core_session_factory() as db_session:
-        service = UserSelfService(
-            db_session=db_session,
-            user_ctx=user_context(user),
-            lifecycle=build_lifecycle(app, db_session),
-        )
-        await service.change_password(
+        await change_own_password(
+            db_session,
+            user_context(user),
+            build_lifecycle(app, db_session),
             data=UserPasswordChangeDTO(
                 current_password=verified_user_credentials.password,
                 new_password=NEW_TEST_PASSWORD,
-            )
+            ),
         )
     async with app.state.core_session_factory() as db_session:
         token = await db_session.scalar(select(UserWorkflowTokenDB))
@@ -258,8 +250,10 @@ async def test_disabling_user_revokes_sessions_and_all_workflow_tokens(
             )
         await db_session.commit()
     async with app.state.core_session_factory() as db_session:
-        service = _server_users_service(app, db_session, user)
-        await service.patch(
+        await patch_server_user(
+            db_session,
+            _operator_for_user(user),
+            build_lifecycle(app, db_session),
             user_id=PublicId(user.public_id),
             dto=ServerUserPatchDTO(is_active=False),
         )
@@ -288,8 +282,10 @@ async def test_role_change_revokes_existing_security_sessions(
     user = await _get_user(app, email=verified_user_credentials.email)
     await _add_backup_admin(app, user=user)
     async with app.state.core_session_factory() as db_session:
-        service = _server_users_service(app, db_session, user)
-        await service.patch(
+        await patch_server_user(
+            db_session,
+            _operator_for_user(user),
+            build_lifecycle(app, db_session),
             user_id=PublicId(user.public_id),
             dto=ServerUserPatchDTO(role=OrganizationMembershipRole.MEMBER),
         )
@@ -327,8 +323,12 @@ async def test_deleting_user_cascades_owned_authentication_state(
         )
         await db_session.commit()
     async with app.state.core_session_factory() as db_session:
-        service = _server_users_service(app, db_session, user)
-        await service.delete(user_id=PublicId(user.public_id))
+        await delete_server_user(
+            db_session,
+            _operator_for_user(user),
+            build_lifecycle(app, db_session),
+            user_id=PublicId(user.public_id),
+        )
         await db_session.commit()
 
     assert await _count(app, BrowserSessionDB) == 0

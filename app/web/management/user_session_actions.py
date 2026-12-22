@@ -2,8 +2,7 @@
 
 from dataclasses import dataclass
 from enum import StrEnum
-from typing import assert_never, Protocol
-from uuid import UUID
+from typing import assert_never
 
 from fastapi import Request, Response
 
@@ -30,14 +29,6 @@ class UserSessionOperation(StrEnum):
     DELETE_BROWSER = "delete_browser"
     DELETE_OAUTH2 = "delete_oauth2"
     REVOKE_ALL = "revoke_all"
-
-
-class UserSessionTargetReader(Protocol):
-    """Resolve a user already authorized in the caller's actor scope."""
-
-    async def get_session_target(self, *, user_id: UUID) -> UserSessionTargetDTO:
-        """Return the internal identity needed by session operations."""
-        ...
 
 
 @dataclass(frozen=True, slots=True)
@@ -90,13 +81,11 @@ async def render_user_session_confirmation(  # noqa: PLR0913
     request: Request,
     lifecycle_service: BrowserSessionLifecycleService,
     user_ctx: BrowserUserPrincipalContext,
-    users_service: UserSessionTargetReader,
-    target_public_id: UUID,
+    target: UserSessionTargetDTO,
     user_path: str,
     operation: UserSessionOperation,
 ) -> Response:
-    """Resolve the authorized target and render its confirmation page."""
-    target = await users_service.get_session_target(user_id=target_public_id)
+    """Render the confirmation page for an authorized target."""
     content = _confirmation(operation, email=target.email)
     return await render_management_page(
         request,
@@ -111,17 +100,15 @@ async def render_user_session_confirmation(  # noqa: PLR0913
     )
 
 
-async def delete_user_browser_sessions(  # noqa: PLR0913
+async def delete_user_browser_sessions(
     *,
     request: Request,
-    users_service: UserSessionTargetReader,
+    target: UserSessionTargetDTO,
     revocation_service: BrowserSessionRevocationService,
-    target_public_id: UUID,
     current_user_id: int,
     user_path: str,
 ) -> Response:
-    """Resolve the authorized target and delete its browser sessions."""
-    target = await users_service.get_session_target(user_id=target_public_id)
+    """Delete an authorized target's browser sessions."""
     target_user_id = target.internal_user_id
     await revocation_service.delete_user_sessions(user_id=target_user_id)
     if target_user_id == current_user_id:
@@ -141,13 +128,11 @@ async def delete_user_browser_sessions(  # noqa: PLR0913
 async def delete_user_oauth2_sessions(
     *,
     request: Request,
-    users_service: UserSessionTargetReader,
+    target: UserSessionTargetDTO,
     revocation_service: SecuritySessionRevocationService,
-    target_public_id: UUID,
     user_path: str,
 ) -> Response:
-    """Resolve the authorized target and delete its OAuth2 sessions."""
-    target = await users_service.get_session_target(user_id=target_public_id)
+    """Delete an authorized target's OAuth2 sessions."""
     await revocation_service.clear_user_oauth2_sessions(user_id=target.internal_user_id)
     return mutation_success(
         request,
@@ -159,15 +144,13 @@ async def delete_user_oauth2_sessions(
 async def revoke_user_sessions(  # noqa: PLR0913
     *,
     request: Request,
-    users_service: UserSessionTargetReader,
+    target: UserSessionTargetDTO,
     revocation_service: SecuritySessionRevocationService,
-    target_public_id: UUID,
     current_user_id: int,
     user_path: str,
     browser_reason: BrowserSessionRevocationReason,
 ) -> Response:
-    """Resolve the authorized target and revoke its complete session authority."""
-    target = await users_service.get_session_target(user_id=target_public_id)
+    """Revoke an authorized target's complete session authority."""
     target_user_id = target.internal_user_id
     await revocation_service.revoke_user_security_sessions(
         user_id=target_user_id,

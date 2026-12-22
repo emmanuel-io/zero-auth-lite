@@ -5,6 +5,7 @@ from typing import Annotated
 from fastapi import Form, Query, Request, Response, status
 from starlette.responses import HTMLResponse
 
+from app.browser_sessions.authentication import authenticate_browser_login
 from app.browser_sessions.dependencies import (
     PublicOptionalBrowserUserContextDep,
 )
@@ -14,11 +15,10 @@ from app.browser_sessions.form_csrf import (
     set_pre_session_form_csrf_cookie,
     validate_pre_session_form_csrf,
 )
-from app.browser_sessions.service_dependencies import (
-    BrowserSessionAuthenticationServiceDep,
-)
 from app.browser_sessions.transport import apply_login_transport
 from app.core.request_ip import get_source_ip
+from app.db.dependencies import DbSessionDep, DbSessionFactoryDep
+from app.password.dependencies import PasswordHasherDep
 from app.settings.dependencies import (
     BrowserSessionSettingsDep,
     CSRFSettingsDep,
@@ -98,9 +98,11 @@ async def login_page(  # noqa: PLR0913
 async def submit_login(  # noqa: PLR0913
     *,
     request: Request,
-    authentication_service: BrowserSessionAuthenticationServiceDep,
-    csrf_settings: CSRFSettingsDep,
+    db_session: DbSessionDep,
     session_settings: BrowserSessionSettingsDep,
+    password_hasher: PasswordHasherDep,
+    session_factory: DbSessionFactoryDep,
+    csrf_settings: CSRFSettingsDep,
     settings: SettingsDep,
     form: Annotated[LoginCredentialsForm, Form()],
     continuation: Annotated[LoginContinuationForm, Form()],
@@ -112,7 +114,11 @@ async def submit_login(  # noqa: PLR0913
         csrf_settings=csrf_settings,
     )
     try:
-        data = await authentication_service.login(
+        data = await authenticate_browser_login(
+            db_session,
+            session_settings,
+            password_hasher,
+            session_factory,
             email=form.email,
             password=form.password,
             source_ip=get_source_ip(request),

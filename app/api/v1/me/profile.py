@@ -2,7 +2,7 @@
 
 from typing import Annotated
 
-from fastapi import Depends, Request, Response, Security, status
+from fastapi import Request, Response, Security, status
 
 from app.api.v1.me.mapping import current_user_profile_response
 from app.api.v1.me.schemas import (
@@ -10,12 +10,18 @@ from app.api.v1.me.schemas import (
     CurrentUserProfilePatchRequest,
     CurrentUserProfileResponse,
 )
+from app.browser_sessions.dependencies import CurrentBrowserUserContextDep
 from app.browser_sessions.response_transport import (
     request_session_cookie_clear_on_success,
 )
 from app.db.dependencies import DbSessionDep
-from app.identity.dependencies import BrowserUserSelfServiceDep, UserLifecycleServiceDep
-from app.identity.services.self import UserSelfService
+from app.identity.dependencies import UserLifecycleServiceDep
+from app.identity.services.self import (
+    change_own_password,
+    delete_own_account,
+    read_own_profile,
+    update_own_profile,
+)
 from app.identity.users.dtos import (
     UserPasswordChangeDTO,
     UserSelfPatchDTO,
@@ -34,24 +40,6 @@ UserProfileReadDep = Annotated[
 ]
 
 
-def get_user_profile_read_service(
-    actor: UserProfileReadDep,
-    db_session: DbSessionDep,
-    lifecycle: UserLifecycleServiceDep,
-) -> UserSelfService:
-    """Bind the service to the authorized read actor."""
-    return UserSelfService(
-        db_session=db_session,
-        user_ctx=actor,
-        lifecycle=lifecycle,
-    )
-
-
-UserProfileReadServiceDep = Annotated[
-    UserSelfService, Depends(get_user_profile_read_service)
-]
-
-
 UserProfileWriteDep = Annotated[
     UserPrincipalContext,
     Security(
@@ -61,54 +49,41 @@ UserProfileWriteDep = Annotated[
 ]
 
 
-def get_user_profile_write_service(
-    actor: UserProfileWriteDep,
-    db_session: DbSessionDep,
-    lifecycle: UserLifecycleServiceDep,
-) -> UserSelfService:
-    """Bind the service to the authorized write actor."""
-    return UserSelfService(
-        db_session=db_session,
-        user_ctx=actor,
-        lifecycle=lifecycle,
-    )
-
-
-UserProfileWriteServiceDep = Annotated[
-    UserSelfService, Depends(get_user_profile_write_service)
-]
-
-
 async def get_me(
-    user_service: UserProfileReadServiceDep,
+    actor: UserProfileReadDep,
+    db_session: DbSessionDep,
 ) -> CurrentUserProfileResponse:
     """Retrieve the authenticated user's identity profile."""
-    dto = await user_service.read()
+    dto = await read_own_profile(db_session, actor)
     return current_user_profile_response(dto)
 
 
 async def patch_me(
     payload: CurrentUserProfilePatchRequest,
-    user_service: UserProfileWriteServiceDep,
+    actor: UserProfileWriteDep,
+    db_session: DbSessionDep,
+    lifecycle: UserLifecycleServiceDep,
 ) -> CurrentUserProfileResponse:
     """Patch the authenticated user's identity profile."""
     dto = UserSelfPatchDTO(**payload.model_dump(exclude_unset=True))
-    result = await user_service.patch(data=dto)
+    result = await update_own_profile(db_session, actor, lifecycle, data=dto)
     return current_user_profile_response(result)
 
 
-async def change_password(
+async def change_password(  # noqa: PLR0913, PLR0917
     request: Request,
     response: Response,
     payload: CurrentUserPasswordChangeRequest,
-    user_service: BrowserUserSelfServiceDep,
+    db_session: DbSessionDep,
+    user_ctx: CurrentBrowserUserContextDep,
+    lifecycle: UserLifecycleServiceDep,
 ) -> Response:
     """Verify the current password, replace it, and revoke security sessions."""
     dto = UserPasswordChangeDTO(
         current_password=payload.current_password,
         new_password=payload.new_password,
     )
-    await user_service.change_password(data=dto)
+    await change_own_password(db_session, user_ctx, lifecycle, data=dto)
     request_session_cookie_clear_on_success(request)
     response.status_code = status.HTTP_204_NO_CONTENT
     return response
@@ -117,10 +92,12 @@ async def change_password(
 async def delete_me(
     request: Request,
     response: Response,
-    user_service: BrowserUserSelfServiceDep,
+    db_session: DbSessionDep,
+    user_ctx: CurrentBrowserUserContextDep,
+    lifecycle: UserLifecycleServiceDep,
 ) -> Response:
     """Delete the authenticated user's identity profile."""
-    await user_service.delete()
+    await delete_own_account(db_session, user_ctx, lifecycle)
     request_session_cookie_clear_on_success(request)
     response.status_code = status.HTTP_204_NO_CONTENT
     return response

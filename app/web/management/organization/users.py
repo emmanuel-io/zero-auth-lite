@@ -5,6 +5,16 @@ from typing import Annotated
 from fastapi import Form, Query, Request, Response
 
 from app.browser_sessions.service_dependencies import BrowserSessionLifecycleServiceDep
+from app.db.dependencies import DbSessionDep
+from app.identity.dependencies import UserLifecycleServiceDep
+from app.identity.services.organization_users import (
+    create_organization_user,
+    delete_organization_user,
+    get_organization_user,
+    replace_organization_user,
+    resend_invitation_organization_user,
+    search_organization_users,
+)
 from app.identity.users.criteria import OrganizationUserSearchCriteriaDTO
 from app.identity.users.dtos import (
     OrganizationUserCreateDTO,
@@ -13,8 +23,6 @@ from app.identity.users.dtos import (
 from app.web.management.dependencies import (
     OrganizationAdminFormDep,
     OrganizationAdminUIDep,
-    OrganizationFormUsersServiceDep,
-    OrganizationUIUsersServiceDep,
 )
 from app.web.management.forms import ConfirmedFormDep
 from app.web.management.ids import UserIdPath
@@ -38,15 +46,17 @@ from app.web.validation import validated_model
 
 async def users(  # noqa: PLR0913, PLR0917
     request: Request,
-    users_service: OrganizationUIUsersServiceDep,
-    lifecycle_service: BrowserSessionLifecycleServiceDep,
+    db_session: DbSessionDep,
     user_ctx: OrganizationAdminUIDep,
+    lifecycle_service: BrowserSessionLifecycleServiceDep,
     query: Annotated[OrganizationUserFilters, Query()],
     pagination: Annotated[ManagementPagination, Query()],
     notice: Annotated[str | None, Query()] = None,
 ) -> Response:
     """Render the user list."""
-    page = await users_service.search(
+    page = await search_organization_users(
+        db_session,
+        user_ctx,
         criteria=OrganizationUserSearchCriteriaDTO(
             q=query.q,
             role=query.role.value if query.role is not None else None,
@@ -56,7 +66,7 @@ async def users(  # noqa: PLR0913, PLR0917
             created_to=query.created_to,
             offset=pagination.offset,
             limit=pagination.limit,
-        )
+        ),
     )
     filters = {
         "q": query.q,
@@ -109,8 +119,8 @@ async def new_user(
 
 async def create_user(
     request: Request,
-    users_service: OrganizationFormUsersServiceDep,
     _user_ctx: OrganizationAdminFormDep,
+    lifecycle: UserLifecycleServiceDep,
     form: Annotated[OrganizationUserCreateForm, Form()],
 ) -> Response:
     """Invite a user from the submitted form."""
@@ -123,7 +133,7 @@ async def create_user(
         role=form.role,
         is_active=form.is_active,
     )
-    await users_service.create(dto=dto)
+    await create_organization_user(_user_ctx, lifecycle, dto=dto)
     return mutation_success(
         request,
         "/management/organization/users",
@@ -134,13 +144,13 @@ async def create_user(
 async def user_detail(  # noqa: PLR0913, PLR0917
     user_id: UserIdPath,
     request: Request,
-    users_service: OrganizationUIUsersServiceDep,
-    lifecycle_service: BrowserSessionLifecycleServiceDep,
+    db_session: DbSessionDep,
     user_ctx: OrganizationAdminUIDep,
+    lifecycle_service: BrowserSessionLifecycleServiceDep,
     notice: Annotated[str | None, Query()] = None,
 ) -> Response:
     """Render one user management page."""
-    user = await users_service.get(user_id=user_id)
+    user = await get_organization_user(db_session, user_ctx, user_id=user_id)
     return await render_management_page(
         request,
         lifecycle_service,
@@ -157,8 +167,9 @@ async def user_detail(  # noqa: PLR0913, PLR0917
 async def update_user(
     user_id: UserIdPath,
     request: Request,
-    users_service: OrganizationFormUsersServiceDep,
+    db_session: DbSessionDep,
     _user_ctx: OrganizationAdminFormDep,
+    lifecycle: UserLifecycleServiceDep,
     form: Annotated[OrganizationUserReplaceForm, Form()],
 ) -> Response:
     """Update the selected user."""
@@ -169,7 +180,9 @@ async def update_user(
         role=form.role,
         is_active=form.is_active,
     )
-    await users_service.replace(user_id=user_id, dto=dto)
+    await replace_organization_user(
+        db_session, _user_ctx, lifecycle, user_id=user_id, dto=dto
+    )
     return mutation_success(
         request,
         f"/management/organization/users/{user_id}",
@@ -180,11 +193,14 @@ async def update_user(
 async def resend_user_invitation(
     user_id: UserIdPath,
     request: Request,
-    users_service: OrganizationFormUsersServiceDep,
+    db_session: DbSessionDep,
     _user_ctx: OrganizationAdminFormDep,
+    lifecycle: UserLifecycleServiceDep,
 ) -> Response:
     """Request another invitation for the selected user."""
-    await users_service.resend_invitation(user_id=user_id)
+    await resend_invitation_organization_user(
+        db_session, _user_ctx, lifecycle, user_id=user_id
+    )
     return mutation_success(
         request,
         f"/management/organization/users/{user_id}",
@@ -195,12 +211,12 @@ async def resend_user_invitation(
 async def confirm_delete_user(
     user_id: UserIdPath,
     request: Request,
-    users_service: OrganizationUIUsersServiceDep,
-    lifecycle_service: BrowserSessionLifecycleServiceDep,
+    db_session: DbSessionDep,
     user_ctx: OrganizationAdminUIDep,
+    lifecycle_service: BrowserSessionLifecycleServiceDep,
 ) -> Response:
     """Render the user-deletion confirmation."""
-    user = await users_service.get(user_id=user_id)
+    user = await get_organization_user(db_session, user_ctx, user_id=user_id)
     return await render_user_delete_confirmation(
         request,
         lifecycle_service,
@@ -217,12 +233,13 @@ async def confirm_delete_user(
 async def delete_user(
     user_id: UserIdPath,
     request: Request,
-    users_service: OrganizationFormUsersServiceDep,
+    db_session: DbSessionDep,
     _user_ctx: OrganizationAdminFormDep,
+    lifecycle: UserLifecycleServiceDep,
     _confirmation: ConfirmedFormDep,
 ) -> Response:
     """Delete the selected user."""
-    await users_service.delete(user_id=user_id)
+    await delete_organization_user(db_session, _user_ctx, lifecycle, user_id=user_id)
     return mutation_success(
         request,
         "/management/organization/users",
