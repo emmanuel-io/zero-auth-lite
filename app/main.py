@@ -24,6 +24,12 @@ from app.lifespan import lifespan
 from app.oauth2.error_handler import oauth2_protocol_error_handler
 from app.oauth2.errors import OAuth2ProtocolError
 from app.openapi import configure_openapi
+from app.openapi_static import (
+    add_static_openapi_routes,
+    OPENAPI_URL,
+    REDOC_URL,
+    SWAGGER_URL,
+)
 from app.openapi_tags import create_openapi_tags
 from app.password.pwdlib_hasher import PwdlibPasswordHasher
 from app.route_registration import register_routes
@@ -65,18 +71,18 @@ def create_app(
     if configure_app_logging:
         configure_root_logging(settings.app.log_level)
 
-    openapi_tags = create_openapi_tags(settings)
+    artifact_dir = settings.app.openapi_artifact_dir
 
     app = FastAPI(
         title="ZeroAuthLite",
         summary="Self-hosted identity provider.",
         description=description,
-        openapi_url="/api/docs/openapi.json",
-        docs_url="/api/docs",
-        redoc_url="/api/redocs",
+        openapi_url=None if artifact_dir is not None else OPENAPI_URL,
+        docs_url=SWAGGER_URL,
+        redoc_url=REDOC_URL,
         version=get_application_version(),
         lifespan=lifespan,
-        openapi_tags=openapi_tags,
+        openapi_tags=create_openapi_tags(settings),
     )
     set_settings_snapshot(app, settings)
     app.state.password_hasher = PwdlibPasswordHasher()
@@ -125,6 +131,8 @@ def create_app(
     if mail_reader_enabled(settings):
         app.add_middleware(MailReaderSecurityMiddleware)
 
+    if artifact_dir is not None:
+        add_static_openapi_routes(app, settings, artifact_dir)
     register_routes(app.router, settings)
     configure_openapi(app)
 

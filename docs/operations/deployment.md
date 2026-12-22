@@ -99,6 +99,41 @@ Open:
 - `http://localhost:8000/health/ready`
 - `http://localhost:8000/api/docs`
 - `http://localhost:8000/api/redocs`
+
+### Serve a pre-generated OpenAPI document
+
+Documentation defaults to on-demand generation in development and deployment.
+To serve the schema from a file, set `ZA_APP__OPENAPI_ARTIFACT_DIR` to an
+artifact directory. Generate the document using the same source, dependency
+lock, and effective settings as the server. If the deployment uses a stripped
+proxy prefix, set `ZA_APP__OPENAPI_ROOT_PATH` to that fixed ASGI root path and
+configure the ASGI server for the same prefix.
+
+```bash
+export ZA_APP__OPENAPI_ARTIFACT_DIR="$PWD/openapi-artifacts"
+uv run python -m scripts.export_openapi
+uv run python -m scripts.export_openapi --check
+```
+
+Generate or run the check in the deployment build before mounting the directory
+read-only in the web process. The check compares the complete document against
+the canonical schema from the running source and settings. It catches schema
+changes even when the project version and route paths are unchanged. The command
+constructs the app without starting its lifespan.
+
+The Docker image contains the same command. Run it as a one-shot container with
+`--entrypoint python`, the target image, and `-m scripts.export_openapi`. Use the
+same configuration and mount a writable artifact directory for generation.
+Use the same image, configuration and artifact volume read-only for verification
+and serving. For standalone installations, a separate invocation can read the
+installation TOML or use settings with identical public schema inputs.
+
+Swagger UI and ReDoc keep their default URLs. A missing artifact or a request
+through a different root path returns a documentation-only `503`. Deployments
+that serve the same process under multiple prefixes can keep the default
+on-demand mode. Artifacts may contain the public issuer path and configured
+cookie and header names. Review these fields before distributing the document.
+
 - `http://localhost:8000/.well-known/oauth-authorization-server`
 - `http://localhost:8000/.well-known/openid-configuration`
 

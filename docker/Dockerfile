@@ -23,6 +23,7 @@ RUN uv sync --frozen --no-default-groups --no-install-project --compile-bytecode
 COPY app ./app
 COPY alembic ./alembic
 COPY alembic.ini ./
+COPY scripts/export_openapi.py ./scripts/export_openapi.py
 RUN python -m compileall -q app alembic
 
 USER 10001:10001
