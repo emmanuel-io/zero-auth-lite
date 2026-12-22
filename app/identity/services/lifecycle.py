@@ -15,10 +15,14 @@ from app.db.helpers import map_integrity_error
 from app.db.models.organization_membership import OrganizationMembershipDB
 from app.db.models.user import UserDB
 from app.identity.errors import CurrentPasswordMismatchError
-from app.identity.services.access_invariants import UserAccessInvariantService
+from app.identity.services.access_invariants import (
+    protect_user_access_on_delete,
+    protect_user_access_on_update,
+)
 from app.identity.services.email_lifecycle import (
+    apply_user_email_update,
     EmailUpdateEffects,
-    UserEmailLifecycleService,
+    require_available_user_email,
 )
 from app.identity.users.commands import (
     UserCreateCommand,
@@ -74,8 +78,6 @@ class UserLifecycleService:
         self.notification_publisher = notification_publisher
         self.security_revocation = security_revocation
         self.session_factory = session_factory
-        self.email_lifecycle = UserEmailLifecycleService(db_session)
-        self.access_invariants = UserAccessInvariantService(db_session)
 
     async def prepare_creation_password_autonomously(
         self, *, password: str | None = None
@@ -90,7 +92,8 @@ class UserLifecycleService:
         self, *, command: UserCreateCommand, hashed_password: str
     ) -> tuple[UserDB, OrganizationMembershipDB]:
         """Persist a prepared user and its notification in the caller's transaction."""
-        await self.email_lifecycle.require_available(
+        await require_available_user_email(
+            self.db_session,
             email=str(command.email),
             current_user_id=None,
         )
@@ -155,12 +158,14 @@ class UserLifecycleService:
         email_policy: EmailUpdatePolicy,
     ) -> tuple[UserDB, OrganizationMembershipDB]:
         """Update one resolved user while preserving lifecycle invariants."""
-        await self.access_invariants.protect_update(
+        await protect_user_access_on_update(
+            self.db_session,
             target=target,
             membership=membership,
             command=command,
         )
-        effects = await self.email_lifecycle.apply_update(
+        effects = await apply_user_email_update(
+            self.db_session,
             target=target,
             command=command,
             policy=email_policy,
@@ -301,7 +306,7 @@ class UserLifecycleService:
         if not targets:
             return 0
         target_ids = {target.id for target, _role in targets}
-        await self.access_invariants.protect_delete(targets=targets)
+        await protect_user_access_on_delete(self.db_session, targets=targets)
 
         result = cast(
             "CursorResult[object]",

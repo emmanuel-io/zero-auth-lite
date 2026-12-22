@@ -126,6 +126,15 @@ Route ownership follows a simple mount rule:
   does not make those account operations part of session administration;
   `app/api/v1/me/sessions.py` owns only browser-session listing and revocation.
 
+New stateless operations use typed functions in the owning feature module.
+The route passes its verified actor and the same request-scoped database
+session to the operation. Read routes resolve the resources their operations
+use. JSON and HTMX share business rules while each route owns transport
+validation, response construction and error mapping. Session cleanup,
+transaction ownership and FastAPI security scope declarations stay at their
+existing boundaries. Components with a distinct lifecycle or an
+interchangeable interface retain their class contracts.
+
 The management presentation is grouped under `app/web/management/`, including
 the dashboard and account self-service route. Actor-specific routes live under
 `operator/` and `organization/`; their small composers include user, session,

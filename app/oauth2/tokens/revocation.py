@@ -29,10 +29,8 @@ async def revoke_token(
     *,
     token: str,
     client_id: UUID,
-    token_type_hint: str | None,
 ) -> RevokedTokenFamily | None:
     """Delete matching token state and end its OAuth2 session."""
-    _ = token_type_hint
     token_hash = hash_oauth2_token(
         token=token, secret=settings.token_hash_secret.get_secret_value()
     )

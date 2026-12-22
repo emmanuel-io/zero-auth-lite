@@ -143,11 +143,6 @@ async def openid_configuration(
     )
 
 
-def _userinfo_headers(response: Response) -> None:
-    """Apply cache headers for UserInfo responses."""
-    response.headers["Cache-Control"] = "no-store"
-
-
 async def _userinfo_response(
     *,
     response: Response,
@@ -156,7 +151,7 @@ async def _userinfo_response(
     userinfo_ctx: tuple[OAuth2UserPrincipalContext, IdentityDTO],
 ) -> UserInfoResponse:
     """Return UserInfo while preserving Bearer error semantics."""
-    _userinfo_headers(response)
+    response.headers["Cache-Control"] = "no-store"
     try:
         principal_ctx, identity = userinfo_ctx
         return await get_userinfo(

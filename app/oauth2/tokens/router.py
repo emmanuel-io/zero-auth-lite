@@ -126,7 +126,6 @@ async def revoke_token(
         oauth2_settings,
         token=form.token,
         client_id=client_auth.client_id,
-        token_type_hint=form.token_type_hint,
     )
     if revoked is not None:
         logger.info(

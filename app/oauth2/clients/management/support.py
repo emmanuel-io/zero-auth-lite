@@ -23,7 +23,6 @@ from app.oauth2.clients.management.errors import (
     OAuth2ClientManagementErrorReason,
     OAuth2ClientManagementNotFoundError,
 )
-from app.oauth2.clients.session_revocation import OAuth2ClientSessionRevocationService
 from app.oauth2.specs import OAuth2Specs
 
 
@@ -38,9 +37,6 @@ class OAuth2ClientManagementSupport:
     def __init__(self, *, db_session: AsyncSession) -> None:
         """Initialize shared persistence and revocation collaborators."""
         self.db_session = db_session
-        self.session_revocation = OAuth2ClientSessionRevocationService(
-            db_session=db_session
-        )
 
     async def _read_client(self, client_id: UUID) -> OAuth2ClientReadDTO | None:
         """Read one client registration by its public protocol identifier."""

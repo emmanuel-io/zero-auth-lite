@@ -22,6 +22,7 @@ from app.oauth2.clients.management.errors import (
 )
 from app.oauth2.clients.management.policy import OAuth2ClientPolicy
 from app.oauth2.clients.management.support import OAuth2ClientManagementSupport
+from app.oauth2.clients.session_revocation import revoke_client_sessions_in_transaction
 from app.security.principals import UserPrincipalContext
 
 
@@ -47,8 +48,8 @@ class OAuth2ClientRegistryService(OAuth2ClientManagementSupport):
         )
         if not narrowed:
             return
-        revoked_sessions = await self.session_revocation.persist(
-            client_id=updated.client_id
+        revoked_sessions = await revoke_client_sessions_in_transaction(
+            self.db_session, client_id=updated.client_id
         )
         logger.info(
             "OAuth2 client policy narrowed client_id=%s revoked_sessions=%s",

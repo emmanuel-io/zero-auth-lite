@@ -2,7 +2,7 @@
 
 import pytest
 from app.db.models.organization_membership import OrganizationMembershipDB
-from app.identity.services.access_invariants import UserAccessInvariantService
+from app.identity.services.access_invariants import protect_user_access_on_delete
 from app.identity.users.commands import (
     UserCreateCommand,
     UserOnboardingMode,
@@ -222,7 +222,7 @@ async def test_empty_lifecycle_operations_have_no_security_side_effects(
         assert result_membership is membership
         assert target.sessions_invalid_before is None
         assert await lifecycle.delete(targets=()) == 0
-        await UserAccessInvariantService(session).protect_delete(targets=())
+        await protect_user_access_on_delete(session, targets=())
     assert publisher.events == []
 
 

@@ -47,10 +47,10 @@ this surface that also accepts a client-credentials principal with its documente
 scope and machine-organization policy. The route reference describes that
 exception; it does not turn the machine client into a server operator.
 
-The code follows the same distinction. `ServerUsersService` and `ServerUser*`
-describe server-scoped operations and representations. Authorization
-dependencies separately require the operator role. These names do not imply a
-separate user type.
+The functions in `app/identity/services/server_users.py` perform server-scoped
+operations on the same user identities. The API and HTMX routes pass a verified
+operator and the request database session to those functions. The functions
+enforce the operator role before reading or mutating a target.
 
 ## Lifecycle Overview
 

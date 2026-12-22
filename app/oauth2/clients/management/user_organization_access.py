@@ -16,6 +16,7 @@ from app.oauth2.clients.management.user_organization_policy import (
     user_organization_policy_narrowed,
     validate_user_organization_policy,
 )
+from app.oauth2.clients.session_revocation import revoke_client_sessions_in_transaction
 from app.security.principals import UserPrincipalContext
 
 
@@ -96,8 +97,8 @@ class OAuth2ClientUserOrganizationAccessService(OAuth2ClientManagementSupport):
             previous_organization_ids=previous_ids,
             current_organization_ids=current_ids,
         ):
-            revoked_sessions = await self.session_revocation.persist(
-                client_id=client_id
+            revoked_sessions = await revoke_client_sessions_in_transaction(
+                self.db_session, client_id=client_id
             )
             logger.info(
                 (

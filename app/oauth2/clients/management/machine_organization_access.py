@@ -19,6 +19,7 @@ from app.oauth2.clients.management.errors import (
     OAuth2ClientOrganizationAccessConflictError,
 )
 from app.oauth2.clients.management.support import OAuth2ClientManagementSupport
+from app.oauth2.clients.session_revocation import revoke_client_sessions_in_transaction
 from app.security.principals import UserPrincipalContext
 
 
@@ -149,8 +150,8 @@ class OAuth2ClientMachineOrganizationAccessService(OAuth2ClientManagementSupport
             previous_organization_ids={organization.id for organization in previous},
             current_organization_ids={organization.id for organization in target},
         ):
-            revoked_sessions = await self.session_revocation.persist(
-                client_id=client_id
+            revoked_sessions = await revoke_client_sessions_in_transaction(
+                self.db_session, client_id=client_id
             )
             logger.info(
                 (
