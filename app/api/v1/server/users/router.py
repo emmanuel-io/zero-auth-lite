@@ -106,11 +106,13 @@ async def list_users(
             limit=query.limit,
         )
     )
-    return ServerUserListResponse(
-        items=[server_user_response(dto) for dto in page.items],
-        offset=query.offset,
-        limit=query.limit,
-        total=page.total,
+    return ServerUserListResponse.model_validate(
+        {
+            "items": page.items,
+            "offset": query.offset,
+            "limit": query.limit,
+            "total": page.total,
+        }
     )
 
 

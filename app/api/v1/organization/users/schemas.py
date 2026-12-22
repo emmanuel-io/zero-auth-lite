@@ -83,6 +83,8 @@ class OrganizationUserReplaceRequest(BaseModel):
 class OrganizationUserResponse(BaseModel):
     """Organization-user HTTP response."""
 
+    model_config = ConfigDict(from_attributes=True)
+
     public_id: UUID4 = Field(serialization_alias="id")
     email: Annotated[UserEmail, Field(description="User email")]
     pending_email: Annotated[

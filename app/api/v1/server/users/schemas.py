@@ -4,7 +4,7 @@ from datetime import date, datetime
 from typing import Annotated, Self
 
 from fastapi import Query
-from pydantic import BaseModel, ConfigDict, Field, model_validator, UUID4
+from pydantic import AliasChoices, BaseModel, ConfigDict, Field, model_validator, UUID4
 from pydantic.json_schema import SkipJsonSchema
 
 from app.api.dependencies.date_ranges import validate_date_range
@@ -83,8 +83,12 @@ class ServerUserReplaceRequest(BaseModel):
 class ServerUserResponse(BaseModel):
     """Server-user HTTP response."""
 
+    model_config = ConfigDict(from_attributes=True)
+
     public_id: UUID4 = Field(serialization_alias="id")
-    organization_id: UUID4
+    organization_id: UUID4 = Field(
+        validation_alias=AliasChoices("organization_id", "organization_public_id")
+    )
     email: Annotated[UserEmail, Field(description="User email")]
     pending_email: Annotated[
         UserEmail | None,
