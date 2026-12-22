@@ -31,7 +31,6 @@ from app.settings.root import load_settings, Settings
 from app.settings.state import set_settings_snapshot
 from app.version import get_application_version
 from app.web.composition import mail_reader_enabled
-from app.web.mail.security import MailReaderSecurityMiddleware
 
 
 if TYPE_CHECKING:
@@ -123,6 +122,8 @@ def create_app(
         )
 
     if mail_reader_enabled(settings):
+        from app.web.mail.security import MailReaderSecurityMiddleware  # noqa: PLC0415
+
         app.add_middleware(MailReaderSecurityMiddleware)
 
     register_routes(app.router, settings)

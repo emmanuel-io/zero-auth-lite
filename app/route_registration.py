@@ -1,7 +1,7 @@
 """Canonical HTTP declarations in matching order.
 
 Handlers and their typed dependencies live in the features that own them.
-The registration target is the application router or a single included router.
+Import optional browser handlers where their feature is registered.
 """
 
 import logging
@@ -150,14 +150,6 @@ from app.security.organization_security_session_authorization import (
     MachineClientOrganizationAccessDeniedError,
 )
 from app.settings.root import Settings
-from app.web import landing
-from app.web.auth import (
-    consent,
-    device as device_pages,
-    email as email_pages,
-    login as login_pages,
-    workflows as workflow_pages,
-)
 from app.web.composition import (
     authentication_ui_enabled,
     builtin_identity_workflows_enabled,
@@ -166,34 +158,6 @@ from app.web.composition import (
     builtin_management_authentication_enabled,
     mail_reader_enabled,
     management_ui_enabled,
-)
-from app.web.mail import router as mail_pages
-from app.web.mail.route import MailPageRoute
-from app.web.management import (
-    account,
-    dashboard as management_home,
-    router as management_fallback,
-)
-from app.web.management.operator import (
-    dashboard as operator_dashboard,
-    organization_sessions as operator_organization_sessions,
-    organizations as operator_organizations,
-    sessions as operator_sessions,
-    user_sessions as operator_user_sessions,
-    users as operator_users,
-)
-from app.web.management.operator.oauth2_clients import (
-    access as client_access_pages,
-    credentials as client_credentials_pages,
-    deletion as client_deletion_pages,
-    registry as client_registry_pages,
-)
-from app.web.management.organization import (
-    metadata as organization_metadata_pages,
-    oauth2_sessions as organization_oauth2_pages,
-    security_sessions as organization_security_sessions,
-    user_sessions as organization_user_sessions,
-    users as organization_users_pages,
 )
 from app.web.navigation import prepare_browser_navigation
 from app.web.rendering import STATIC_DIR
@@ -475,6 +439,8 @@ def _register_health(router: APIRouter) -> None:
 def _register_authentication_pages(router: APIRouter, settings: Settings) -> None:
     """Register built-in authentication and OAuth2 interaction pages."""
     if builtin_landing_enabled(settings):
+        from app.web import landing  # noqa: PLC0415
+
         router.add_api_route(
             "/",
             landing.landing_page,
@@ -485,6 +451,8 @@ def _register_authentication_pages(router: APIRouter, settings: Settings) -> Non
     if builtin_identity_workflows_enabled(settings):
         _register_identity_pages(router, settings)
     if builtin_login_enabled(settings):
+        from app.web.auth import login as login_pages  # noqa: PLC0415
+
         router.add_api_route(
             "/login",
             login_pages.login_page,
@@ -500,6 +468,8 @@ def _register_authentication_pages(router: APIRouter, settings: Settings) -> Non
             route_class_override=BrowserPageRoute,
         )
     if builtin_management_authentication_enabled(settings):
+        from app.web.auth import workflows as workflow_pages  # noqa: PLC0415
+
         router.add_api_route(
             "/logout",
             workflow_pages.logout_page,
@@ -518,6 +488,8 @@ def _register_authentication_pages(router: APIRouter, settings: Settings) -> Non
         settings.ui.oauth2_interaction_is_builtin
         and settings.oauth2.authorization_code_enabled
     ):
+        from app.web.auth import consent  # noqa: PLC0415
+
         router.add_api_route(
             "/consent",
             consent.consent_page,
@@ -529,6 +501,8 @@ def _register_authentication_pages(router: APIRouter, settings: Settings) -> Non
         settings.ui.oauth2_interaction_is_builtin
         and settings.oauth2.device_code_enabled
     ):
+        from app.web.auth import device as device_pages  # noqa: PLC0415
+
         router.add_api_route(
             "/oauth2/device/verify",
             device_pages.device_verify_page,
@@ -548,6 +522,11 @@ def _register_authentication_pages(router: APIRouter, settings: Settings) -> Non
 
 def _register_identity_pages(router: APIRouter, settings: Settings) -> None:
     """Register identity workflow pages and enabled public registration."""
+    from app.web.auth import (  # noqa: PLC0415
+        email as email_pages,
+        workflows as workflow_pages,
+    )
+
     navigation = [Depends(prepare_browser_navigation)]
     router.add_api_route(
         "/verify-email",
@@ -658,6 +637,12 @@ def _register_identity_pages(router: APIRouter, settings: Settings) -> None:
 
 def _register_management_pages(router: APIRouter, settings: Settings) -> None:
     """Register management pages before their catch-all."""
+    from app.web.management import (  # noqa: PLC0415
+        account,
+        dashboard as management_home,
+        router as management_fallback,
+    )
+
     router.add_api_route(
         "/management",
         management_home.management_dashboard,
@@ -694,6 +679,14 @@ def _register_management_pages(router: APIRouter, settings: Settings) -> None:
 
 def _register_organization_pages(router: APIRouter, settings: Settings) -> None:
     """Register the organization administration pages."""
+    from app.web.management.organization import (  # noqa: PLC0415
+        metadata as organization_metadata_pages,
+        oauth2_sessions as organization_oauth2_pages,
+        security_sessions as organization_security_sessions,
+        user_sessions as organization_user_sessions,
+        users as organization_users_pages,
+    )
+
     router.add_api_route(
         "/management/organization",
         organization_metadata_pages.create_organization_dashboard(settings),
@@ -883,6 +876,21 @@ def _register_organization_pages(router: APIRouter, settings: Settings) -> None:
 
 def _register_operator_pages(router: APIRouter, settings: Settings) -> None:
     """Register the server operator pages."""
+    from app.web.management.operator import (  # noqa: PLC0415
+        dashboard as operator_dashboard,
+        organization_sessions as operator_organization_sessions,
+        organizations as operator_organizations,
+        sessions as operator_sessions,
+        user_sessions as operator_user_sessions,
+        users as operator_users,
+    )
+    from app.web.management.operator.oauth2_clients import (  # noqa: PLC0415
+        access as client_access_pages,
+        credentials as client_credentials_pages,
+        deletion as client_deletion_pages,
+        registry as client_registry_pages,
+    )
+
     router.add_api_route(
         "/management/operator",
         operator_dashboard.create_dashboard(settings),
@@ -1203,6 +1211,9 @@ def _register_operator_pages(router: APIRouter, settings: Settings) -> None:
 
 def _register_mail_pages(router: APIRouter) -> None:
     """Register capture mail detail and fallback pages outside OpenAPI."""
+    from app.web.mail import router as mail_pages  # noqa: PLC0415
+    from app.web.mail.route import MailPageRoute  # noqa: PLC0415
+
     navigation = [Depends(prepare_browser_navigation)]
     router.add_api_route(
         "/mail/",
