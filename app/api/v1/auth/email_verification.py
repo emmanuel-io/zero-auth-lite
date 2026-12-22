@@ -1,16 +1,21 @@
 """Self-registration email-verification HTTP routes."""
 
 from app.api.v1.auth.schemas import EmailRequest, WorkflowTokenConfirmRequest
-from app.notifications.dependencies import AuthNotificationRequestServiceDep
+from app.db.dependencies import DbSessionDep
+from app.notifications.dependencies import NotificationPublisherDep
+from app.notifications.requests import request_account_verification
 from app.workflow_tokens.dependencies import WorkflowTokenConfirmationServiceDep
 
 
 async def request_email_verification(
     payload: EmailRequest,
-    notification_requests: AuthNotificationRequestServiceDep,
+    db_session: DbSessionDep,
+    notification_publisher: NotificationPublisherDep,
 ) -> None:
     """Request a new email verification link."""
-    await notification_requests.request_account_verification(payload.email)
+    await request_account_verification(
+        db_session, notification_publisher, payload.email
+    )
 
 
 async def confirm_email_verification(

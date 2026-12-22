@@ -10,7 +10,10 @@ from app.notifications.events import (
     AccountVerificationRequested,
     PasswordResetRequested,
 )
-from app.notifications.requests import AuthNotificationRequestService
+from app.notifications.requests import (
+    request_account_verification,
+    request_password_reset,
+)
 from fastapi import FastAPI
 from sqlalchemy import insert
 
@@ -68,13 +71,9 @@ async def test_requests_bind_events_to_the_current_account(app: FastAPI) -> None
                 organization_id=organization_id,
             )
         )
-        requests = AuthNotificationRequestService(
-            db_session=session,
-            notification_publisher=publisher,
-        )
 
-        await requests.request_account_verification("REQUEST@example.com")
-        await requests.request_password_reset("request@example.com")
+        await request_account_verification(session, publisher, "REQUEST@example.com")
+        await request_password_reset(session, publisher, "request@example.com")
 
     verification, password_reset = publisher.events
     assert isinstance(verification, AccountVerificationRequested)
@@ -90,12 +89,7 @@ async def test_unknown_email_keeps_request_opaque_without_event(app: FastAPI) ->
     """Silently ignore an unknown address so adapters can return the same response."""
     publisher = FakeNotificationPublisher()
     async with app.state.core_session_factory() as session:
-        requests = AuthNotificationRequestService(
-            db_session=session,
-            notification_publisher=publisher,
-        )
-
-        await requests.request_account_verification("missing@example.com")
-        await requests.request_password_reset("missing@example.com")
+        await request_account_verification(session, publisher, "missing@example.com")
+        await request_password_reset(session, publisher, "missing@example.com")
 
     assert publisher.events == []

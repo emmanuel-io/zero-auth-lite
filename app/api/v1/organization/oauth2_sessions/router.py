@@ -20,11 +20,12 @@ from app.browser_sessions.errors import (
     CSRF_ERRORS,
 )
 from app.core.errors.common import ForbiddenOperationError, UnauthorizedError
-from app.oauth2.organization_oauth2_sessions.dependencies import (
-    OrganizationOAuth2SessionServiceDep,
-)
+from app.db.dependencies import DbSessionDep
 from app.oauth2.organization_oauth2_sessions.service import (
+    list_organization_oauth2_sessions,
     OrganizationOAuth2SessionNotFoundError,
+    revoke_client_token_families,
+    revoke_organization_oauth2_session,
 )
 from app.security.authorization import require_organization_admin_permission
 from app.security.permissions import Permission
@@ -97,12 +98,13 @@ OrganizationOAuth2SessionsWriteDep = Annotated[
 
 async def list_oauth2_sessions(
     *,
-    service: OrganizationOAuth2SessionServiceDep,
+    db_session: DbSessionDep,
     admin_ctx: OrganizationOAuth2SessionsReadDep,
     query: OrganizationOAuth2SessionListQueryDep,
 ) -> OrganizationOAuth2SessionListResponse:
     """List retained current token families in the current organization."""
-    page = await service.list_sessions(
+    page = await list_organization_oauth2_sessions(
+        db_session,
         actor_ctx=admin_ctx,
         client_id=query.client_id,
         grant_type=query.grant_type,
@@ -124,11 +126,12 @@ async def revoke_oauth2_client_token_families(
         UUID4,
         Path(description="OAuth2 client identifier"),
     ],
-    service: OrganizationOAuth2SessionServiceDep,
+    db_session: DbSessionDep,
     admin_ctx: OrganizationOAuth2SessionsWriteDep,
 ) -> OAuth2RevocationResponse:
     """Revoke every token family issued to one client in the current organization."""
-    dto = await service.revoke_client_token_families(
+    dto = await revoke_client_token_families(
+        db_session,
         client_id=client_id,
         actor_ctx=admin_ctx,
     )
@@ -142,11 +145,12 @@ async def revoke_oauth2_session(
             description="OAuth2 session identifier",
         ),
     ],
-    service: OrganizationOAuth2SessionServiceDep,
+    db_session: DbSessionDep,
     admin_ctx: OrganizationOAuth2SessionsWriteDep,
 ) -> OAuth2RevocationResponse:
     """Revoke one token family and end its OAuth2 session."""
-    dto = await service.revoke_session(
+    dto = await revoke_organization_oauth2_session(
+        db_session,
         session_public_id=session_id,
         actor_ctx=admin_ctx,
     )

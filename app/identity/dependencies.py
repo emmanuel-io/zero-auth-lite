@@ -10,7 +10,6 @@ from app.browser_sessions.dependencies import (
 )
 from app.db.dependencies import DbSessionDep, DbSessionFactoryDep
 from app.identity.services.lifecycle import UserLifecycleService
-from app.identity.services.registration import RegistrationService
 from app.identity.services.self import UserSelfService
 from app.notifications.dependencies import NotificationPublisherDep
 from app.password.dependencies import PasswordHasherDep
@@ -37,25 +36,6 @@ def get_user_lifecycle_service(
 UserLifecycleServiceDep = Annotated[
     UserLifecycleService,
     Depends(get_user_lifecycle_service),
-]
-
-
-def get_registration_service(
-    db_session: DbSessionDep,
-    notification_publisher: NotificationPublisherDep,
-    password_hasher: PasswordHasherDep,
-) -> RegistrationService:
-    """Provide the canonical self-registration lifecycle."""
-    return RegistrationService(
-        db_session=db_session,
-        notification_publisher=notification_publisher,
-        password_hasher=password_hasher,
-    )
-
-
-RegistrationServiceDep = Annotated[
-    RegistrationService,
-    Depends(get_registration_service),
 ]
 
 

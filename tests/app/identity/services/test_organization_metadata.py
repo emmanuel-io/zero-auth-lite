@@ -5,13 +5,18 @@ from app.core.errors.common import ForbiddenOperationError, ObjectNotFoundError
 from app.db.errors import CheckViolationError
 from app.db.models.organization import OrganizationDB
 from app.identity.organizations.dtos import OrganizationCreateDTO, OrganizationUpdateDTO
-from app.identity.services.organization_metadata import OrganizationMetadataService
-from app.identity.services.server_organizations import ServerOrganizationsService
+from app.identity.services.organization_metadata import (
+    get_organization_metadata,
+    update_organization_metadata,
+)
+from app.identity.services.server_organizations import (
+    create_organization,
+    update_organization,
+)
 from app.security.principals import BrowserUserPrincipalContext
 from app.security.roles import Role
 from fastapi import FastAPI
 from sqlalchemy import func, insert, select
-from sqlalchemy.ext.asyncio import AsyncSession
 
 from tests.identifiers import PublicId
 
@@ -24,39 +29,27 @@ class RefreshFailureError(RuntimeError):
     """Synthetic persistence refresh failure used by transaction tests."""
 
 
-def organization_service(
-    db_session: AsyncSession,
-    *,
-    organization_id: int,
-) -> OrganizationMetadataService:
-    """Build an organization-scoped service for metadata tests."""
-    return OrganizationMetadataService(
-        db_session=db_session,
-        actor_ctx=BrowserUserPrincipalContext(
-            user_id=1,
-            organization_id=organization_id,
-            raw_session_id="session",
-            user_public_id=PublicId(1),
-            organization_public_id=PublicId(organization_id),
-            roles=frozenset({Role.ORGANIZATION_ADMIN}),
-        ),
+def organization_actor(*, organization_id: int) -> BrowserUserPrincipalContext:
+    """Build the principal for an organization administrator."""
+    return BrowserUserPrincipalContext(
+        user_id=1,
+        organization_id=organization_id,
+        raw_session_id="session",
+        user_public_id=PublicId(1),
+        organization_public_id=PublicId(organization_id),
+        roles=frozenset({Role.ORGANIZATION_ADMIN}),
     )
 
 
-def operator_service(
-    db_session: AsyncSession, *, organization_id: int
-) -> ServerOrganizationsService:
-    """Build an operator-scoped service for organization metadata tests."""
-    return ServerOrganizationsService(
-        db_session=db_session,
-        actor_ctx=BrowserUserPrincipalContext(
-            user_id=1,
-            organization_id=organization_id,
-            raw_session_id="session",
-            user_public_id=PublicId(1),
-            organization_public_id=PublicId(organization_id),
-            roles=frozenset({Role.OPERATOR}),
-        ),
+def operator_actor(*, organization_id: int) -> BrowserUserPrincipalContext:
+    """Build the principal for a server operator."""
+    return BrowserUserPrincipalContext(
+        user_id=1,
+        organization_id=organization_id,
+        raw_session_id="session",
+        user_public_id=PublicId(1),
+        organization_public_id=PublicId(organization_id),
+        roles=frozenset({Role.OPERATOR}),
     )
 
 
@@ -72,11 +65,9 @@ async def test_get_organization_returns_current_organization(app: FastAPI) -> No
             )
         ).scalar_one()
         await db_session.commit()
-        service = organization_service(
-            db_session,
-            organization_id=organization.id,
+        result = await get_organization_metadata(
+            db_session, organization_actor(organization_id=organization.id)
         )
-        result = await service.get()
 
     assert result.public_id == organization.public_id
     assert result.name == "Service Organization"
@@ -86,20 +77,21 @@ async def test_get_organization_returns_current_organization(app: FastAPI) -> No
 async def test_get_organization_raises_when_missing(app: FastAPI) -> None:
     """Raise when the current organization no longer exists."""
     async with app.state.core_session_factory() as db_session:
-        service = organization_service(
-            db_session,
-            organization_id=999999,
-        )
         with pytest.raises(ObjectNotFoundError):
-            await service.get()
+            await get_organization_metadata(
+                db_session, organization_actor(organization_id=999999)
+            )
 
 
 @pytest.mark.asyncio
 async def test_create_organization_leaves_commit_to_the_caller(app: FastAPI) -> None:
     """Allow a caller-owned transaction to roll back organization creation."""
     async with app.state.core_session_factory() as db_session:
-        service = operator_service(db_session, organization_id=1)
-        await service.create(dto=OrganizationCreateDTO(name="Composed Organization"))
+        await create_organization(
+            db_session,
+            operator_actor(organization_id=1),
+            dto=OrganizationCreateDTO(name="Composed Organization"),
+        )
         await db_session.rollback()
 
     async with app.state.core_session_factory() as db_session:
@@ -124,11 +116,11 @@ async def test_organizations_can_share_the_same_name(app: FastAPI) -> None:
         ).scalar_one()
         await db_session.execute(insert(OrganizationDB).values(name="Shared name"))
         await db_session.commit()
-        service = organization_service(
+        updated = await update_organization_metadata(
             db_session,
-            organization_id=current_organization.id,
+            organization_actor(organization_id=current_organization.id),
+            dto=OrganizationUpdateDTO(name="Shared name"),
         )
-        updated = await service.update(dto=OrganizationUpdateDTO(name="Shared name"))
         await db_session.commit()
 
     assert updated.name == "Shared name"
@@ -155,15 +147,15 @@ async def test_organization_integrity_error_preserves_callers_transaction(
             )
         ).scalar_one()
         await db_session.commit()
-        service = organization_service(
-            db_session,
-            organization_id=current_organization.id,
-        )
         db_session.add(OrganizationDB(name="Caller-owned organization"))
         invalid_update = OrganizationUpdateDTO.model_construct(name="   ")
 
         with pytest.raises(CheckViolationError):
-            await service.update(dto=invalid_update)
+            await update_organization_metadata(
+                db_session,
+                organization_actor(organization_id=current_organization.id),
+                dto=invalid_update,
+            )
         await db_session.commit()
 
     async with app.state.core_session_factory() as db_session:
@@ -197,18 +189,15 @@ async def test_organization_update_is_reversible_when_refresh_fails(
 
         monkeypatch.setattr(db_session, "refresh", fail_refresh)
         if surface == "organization":
-            metadata_service = organization_service(
+            update = update_organization_metadata(
                 db_session,
-                organization_id=organization_id,
-            )
-            update = metadata_service.update(
-                dto=OrganizationUpdateDTO(name="Updated organization")
+                organization_actor(organization_id=organization_id),
+                dto=OrganizationUpdateDTO(name="Updated organization"),
             )
         else:
-            organizations_service = operator_service(
-                db_session, organization_id=organization_id
-            )
-            update = organizations_service.update(
+            update = update_organization(
+                db_session,
+                operator_actor(organization_id=organization_id),
                 organization_id=organization_public_id,
                 dto=OrganizationUpdateDTO(name="Updated organization"),
             )
@@ -231,20 +220,29 @@ async def test_organization_metadata_requires_organization_admin_role(
 ) -> None:
     """Keep organization-admin enforcement inside the service boundary."""
     async with app.state.core_session_factory() as db_session:
-        service = OrganizationMetadataService(
-            db_session=db_session,
-            actor_ctx=BrowserUserPrincipalContext(
-                user_id=1,
-                organization_id=1,
-                raw_session_id="session",
-                user_public_id=PublicId(1),
-                organization_public_id=PublicId(1),
-            ),
-        )
         operation_call = (
-            service.get()
+            get_organization_metadata(
+                db_session,
+                BrowserUserPrincipalContext(
+                    user_id=1,
+                    organization_id=1,
+                    raw_session_id="session",
+                    user_public_id=PublicId(1),
+                    organization_public_id=PublicId(1),
+                ),
+            )
             if operation == "read"
-            else service.update(dto=OrganizationUpdateDTO(name="Forbidden update"))
+            else update_organization_metadata(
+                db_session,
+                BrowserUserPrincipalContext(
+                    user_id=1,
+                    organization_id=1,
+                    raw_session_id="session",
+                    user_public_id=PublicId(1),
+                    organization_public_id=PublicId(1),
+                ),
+                dto=OrganizationUpdateDTO(name="Forbidden update"),
+            )
         )
         with pytest.raises(ForbiddenOperationError):
             await operation_call

@@ -1,16 +1,19 @@
 """Password-recovery HTTP routes."""
 
 from app.api.v1.auth.schemas import EmailRequest, PasswordWorkflowTokenRequest
-from app.notifications.dependencies import AuthNotificationRequestServiceDep
+from app.db.dependencies import DbSessionDep
+from app.notifications.dependencies import NotificationPublisherDep
+from app.notifications.requests import request_password_reset
 from app.workflow_tokens.dependencies import WorkflowTokenConfirmationServiceDep
 
 
 async def forgot_password(
     payload: EmailRequest,
-    notification_requests: AuthNotificationRequestServiceDep,
+    db_session: DbSessionDep,
+    notification_publisher: NotificationPublisherDep,
 ) -> None:
     """Request a password reset without revealing account existence."""
-    await notification_requests.request_password_reset(payload.email)
+    await request_password_reset(db_session, notification_publisher, payload.email)
 
 
 async def reset_password(

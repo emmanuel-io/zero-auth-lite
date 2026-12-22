@@ -13,7 +13,11 @@ from app.api.v1.me.schemas import (
     CurrentUserOAuth2SessionResponse,
 )
 from app.browser_sessions.dependencies import CurrentBrowserUserContextDep
-from app.oauth2.user_oauth2_sessions.dependencies import UserOAuth2SessionServiceDep
+from app.db.dependencies import DbSessionDep
+from app.oauth2.user_oauth2_sessions.service import (
+    list_user_oauth2_sessions,
+    revoke_user_oauth2_session,
+)
 
 
 CurrentUserOAuth2SessionListResponse = PaginatedResponse[
@@ -22,12 +26,13 @@ CurrentUserOAuth2SessionListResponse = PaginatedResponse[
 
 
 async def list_oauth2_sessions(
-    service: UserOAuth2SessionServiceDep,
+    db_session: DbSessionDep,
     user_ctx: CurrentBrowserUserContextDep,
     query: CurrentUserOAuth2SessionListQueryDep,
 ) -> CurrentUserOAuth2SessionListResponse:
     """List active OAuth2 sessions owned by the current user."""
-    page = await service.list_sessions(
+    page = await list_user_oauth2_sessions(
+        db_session,
         user_ctx=user_ctx,
         offset=query.offset,
         limit=query.limit,
@@ -48,11 +53,12 @@ async def revoke_oauth2_session(
             examples=["550e8400-e29b-41d4-a716-446655440000"],
         ),
     ],
-    service: UserOAuth2SessionServiceDep,
+    db_session: DbSessionDep,
     user_ctx: CurrentBrowserUserContextDep,
 ) -> None:
     """Revoke one OAuth2 session owned by the current user."""
-    revoked = await service.revoke_session(
+    revoked = await revoke_user_oauth2_session(
+        db_session,
         session_id=session_id,
         user_ctx=user_ctx,
     )

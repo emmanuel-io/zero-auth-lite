@@ -3,7 +3,7 @@
 import pytest
 from app.db.models.oauth2_client import OAuth2ClientDB
 from app.oauth2.clients.management.credential_rotation import (
-    OAuth2ClientCredentialRotationService,
+    rotate_client_secret_autonomously,
 )
 from app.oauth2.clients.management.errors import OAuth2ClientConflictError
 from app.security.principals import BrowserUserPrincipalContext
@@ -51,13 +51,11 @@ async def test_secret_rotation_preserves_a_concurrent_replacement(
         roles=frozenset({Role.OPERATOR}),
     )
     async with app.state.core_session_factory() as db_session:
-        service = OAuth2ClientCredentialRotationService(
-            db_session=db_session,
-            session_factory=app.state.core_session_factory,
-            password_hasher=HASHER,
-        )
         with pytest.raises(OAuth2ClientConflictError):
-            await service.rotate_client_secret_autonomously(
+            await rotate_client_secret_autonomously(
+                db_session,
+                app.state.core_session_factory,
+                HASHER,
                 client_id=CONFIDENTIAL_ID,
                 operator_ctx=operator_ctx,
             )

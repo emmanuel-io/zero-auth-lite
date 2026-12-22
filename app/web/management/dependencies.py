@@ -11,9 +11,7 @@ from app.browser_sessions.dependencies import (
 from app.core.errors.common import ForbiddenOperationError
 from app.db.dependencies import DbSessionDep
 from app.identity.dependencies import UserLifecycleServiceDep
-from app.identity.services.organization_metadata import OrganizationMetadataService
 from app.identity.services.organization_users import OrganizationUsersService
-from app.identity.services.server_organizations import ServerOrganizationsService
 from app.identity.services.server_users import ServerUsersService
 from app.security.principals import BrowserUserPrincipalContext
 from app.security.roles import Role
@@ -87,20 +85,6 @@ def get_organization_form_users_service(
     )
 
 
-def get_organization_ui_metadata_service(
-    db_session: DbSessionDep, user_ctx: OrganizationAdminUIDep
-) -> OrganizationMetadataService:
-    """Bind organization metadata reads to the browser administrator."""
-    return OrganizationMetadataService(db_session=db_session, actor_ctx=user_ctx)
-
-
-def get_organization_form_metadata_service(
-    db_session: DbSessionDep, user_ctx: OrganizationAdminFormDep
-) -> OrganizationMetadataService:
-    """Bind organization metadata writes to the CSRF-validated administrator."""
-    return OrganizationMetadataService(db_session=db_session, actor_ctx=user_ctx)
-
-
 def get_operator_ui_users_service(
     db_session: DbSessionDep,
     user_ctx: OperatorUIDep,
@@ -123,41 +107,17 @@ def get_operator_form_users_service(
     )
 
 
-def get_operator_ui_organizations_service(
-    db_session: DbSessionDep, user_ctx: OperatorUIDep
-) -> ServerOrganizationsService:
-    """Bind organization reads to the browser operator."""
-    return ServerOrganizationsService(db_session=db_session, actor_ctx=user_ctx)
-
-
-def get_operator_form_organizations_service(
-    db_session: DbSessionDep, user_ctx: OperatorFormDep
-) -> ServerOrganizationsService:
-    """Bind organization writes to the CSRF-validated browser operator."""
-    return ServerOrganizationsService(db_session=db_session, actor_ctx=user_ctx)
-
-
 OrganizationUIUsersServiceDep = Annotated[
     OrganizationUsersService, Depends(get_organization_ui_users_service)
 ]
 OrganizationFormUsersServiceDep = Annotated[
     OrganizationUsersService, Depends(get_organization_form_users_service)
 ]
-OrganizationUIMetadataServiceDep = Annotated[
-    OrganizationMetadataService, Depends(get_organization_ui_metadata_service)
-]
-OrganizationFormMetadataServiceDep = Annotated[
-    OrganizationMetadataService, Depends(get_organization_form_metadata_service)
-]
+
+
 OperatorUIUsersServiceDep = Annotated[
     ServerUsersService, Depends(get_operator_ui_users_service)
 ]
 OperatorFormUsersServiceDep = Annotated[
     ServerUsersService, Depends(get_operator_form_users_service)
-]
-OperatorUIOrganizationsServiceDep = Annotated[
-    ServerOrganizationsService, Depends(get_operator_ui_organizations_service)
-]
-OperatorFormOrganizationsServiceDep = Annotated[
-    ServerOrganizationsService, Depends(get_operator_form_organizations_service)
 ]

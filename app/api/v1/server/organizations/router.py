@@ -2,7 +2,7 @@
 
 from typing import Annotated
 
-from fastapi import Depends, Security
+from fastapi import Security
 
 from app.api.dependencies.ids import OrganizationIdPath
 from app.api.error_responses import app_error_responses
@@ -26,7 +26,13 @@ from app.core.errors.common import (
 from app.db.dependencies import DbSessionDep
 from app.db.errors import CheckViolationError
 from app.identity.organizations.dtos import OrganizationCreateDTO, OrganizationUpdateDTO
-from app.identity.services.server_organizations import ServerOrganizationsService
+from app.identity.services.server_organizations import (
+    count_organizations,
+    create_organization as create_organization_operation,
+    get_organization as get_organization_operation,
+    list_organizations as list_organizations_operation,
+    update_organization,
+)
 from app.security.authorization import require_operator_permission
 from app.security.permissions import Permission
 from app.security.principals import UserPrincipalContext
@@ -79,45 +85,16 @@ ServerOrganizationsWriteDep = Annotated[
 ]
 
 
-def get_server_organizations_read_service(
+async def list_organizations(
     actor: ServerOrganizationsReadDep,
     db_session: DbSessionDep,
-) -> ServerOrganizationsService:
-    """Bind the service to the authorized read actor."""
-    return ServerOrganizationsService(
-        db_session=db_session,
-        actor_ctx=actor,
-    )
-
-
-ServerOrganizationsReadServiceDep = Annotated[
-    ServerOrganizationsService, Depends(get_server_organizations_read_service)
-]
-
-
-def get_server_organizations_write_service(
-    actor: ServerOrganizationsWriteDep,
-    db_session: DbSessionDep,
-) -> ServerOrganizationsService:
-    """Bind the service to the authorized write actor."""
-    return ServerOrganizationsService(
-        db_session=db_session,
-        actor_ctx=actor,
-    )
-
-
-ServerOrganizationsWriteServiceDep = Annotated[
-    ServerOrganizationsService, Depends(get_server_organizations_write_service)
-]
-
-
-async def list_organizations(
-    organizations_service: ServerOrganizationsReadServiceDep,
     query: ServerOrganizationListQueryDep,
 ) -> OrganizationListResponse:
     """List organizations through the server control plane."""
-    results = await organizations_service.list(offset=query.offset, limit=query.limit)
-    total = await organizations_service.count()
+    results = await list_organizations_operation(
+        db_session, actor, offset=query.offset, limit=query.limit
+    )
+    total = await count_organizations(db_session, actor)
     return OrganizationListResponse(
         items=[server_organization_response(result) for result in results],
         offset=query.offset,
@@ -128,31 +105,38 @@ async def list_organizations(
 
 async def create_organization(
     payload: ServerOrganizationCreateRequest,
-    organizations_service: ServerOrganizationsWriteServiceDep,
+    actor: ServerOrganizationsWriteDep,
+    db_session: DbSessionDep,
 ) -> ServerOrganizationResponse:
     """Create an organization through the server control plane."""
     dto = OrganizationCreateDTO(name=payload.name)
-    result = await organizations_service.create(dto=dto)
+    result = await create_organization_operation(db_session, actor, dto=dto)
     return server_organization_response(result)
 
 
 async def get_organization(
     organization_id: OrganizationIdPath,
-    organizations_service: ServerOrganizationsReadServiceDep,
+    actor: ServerOrganizationsReadDep,
+    db_session: DbSessionDep,
 ) -> ServerOrganizationResponse:
     """Retrieve one organization through the server control plane."""
-    result = await organizations_service.get(organization_id=organization_id)
+    result = await get_organization_operation(
+        db_session, actor, organization_id=organization_id
+    )
     return server_organization_response(result)
 
 
 async def patch_organization(
     organization_id: OrganizationIdPath,
     payload: ServerOrganizationPatchRequest,
-    organizations_service: ServerOrganizationsWriteServiceDep,
+    actor: ServerOrganizationsWriteDep,
+    db_session: DbSessionDep,
 ) -> ServerOrganizationResponse:
     """Patch one organization through the server control plane."""
     dto = OrganizationUpdateDTO(name=payload.name)
-    result = await organizations_service.update(
+    result = await update_organization(
+        db_session,
+        actor,
         organization_id=organization_id,
         dto=dto,
     )

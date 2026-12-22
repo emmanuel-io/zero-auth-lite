@@ -5,13 +5,16 @@ from typing import Annotated
 from fastapi import Form, Query, Request, Response
 
 from app.browser_sessions.service_dependencies import BrowserSessionLifecycleServiceDep
+from app.db.dependencies import DbSessionDep
 from app.identity.organizations.dtos import OrganizationCreateDTO, OrganizationUpdateDTO
-from app.web.management.dependencies import (
-    OperatorFormDep,
-    OperatorFormOrganizationsServiceDep,
-    OperatorUIDep,
-    OperatorUIOrganizationsServiceDep,
+from app.identity.services.server_organizations import (
+    count_organizations,
+    create_organization as create_organization_operation,
+    get_organization,
+    list_organizations,
+    update_organization as update_organization_operation,
 )
+from app.web.management.dependencies import OperatorFormDep, OperatorUIDep
 from app.web.management.ids import OrganizationIdPath
 from app.web.management.notices import ManagementNotice
 from app.web.management.operator.forms import (
@@ -26,15 +29,17 @@ from app.web.management.responses import mutation_success, render_management_pag
 
 async def organizations(  # noqa: PLR0913, PLR0917
     request: Request,
-    service: OperatorUIOrganizationsServiceDep,
+    db_session: DbSessionDep,
     lifecycle_service: BrowserSessionLifecycleServiceDep,
     user_ctx: OperatorUIDep,
     pagination: Annotated[ManagementPagination, Query()],
     notice: Annotated[str | None, Query()] = None,
 ) -> Response:
     """Render the organization list."""
-    items = await service.list(offset=pagination.offset, limit=pagination.limit)
-    total = await service.count()
+    items = await list_organizations(
+        db_session, user_ctx, offset=pagination.offset, limit=pagination.limit
+    )
+    total = await count_organizations(db_session, user_ctx)
     return await render_management_page(
         request,
         lifecycle_service,
@@ -68,13 +73,13 @@ async def organizations(  # noqa: PLR0913, PLR0917
 
 async def create_organization(
     request: Request,
-    service: OperatorFormOrganizationsServiceDep,
+    db_session: DbSessionDep,
     _user_ctx: OperatorFormDep,
     form: Annotated[OperatorOrganizationCreateForm, Form()],
 ) -> Response:
     """Create an organization from the submitted form."""
     dto = OrganizationCreateDTO(name=form.name)
-    result = await service.create(dto=dto)
+    result = await create_organization_operation(db_session, _user_ctx, dto=dto)
     return mutation_success(
         request,
         f"/management/operator/organizations/{result.public_id!s}",
@@ -99,13 +104,15 @@ async def new_organization(
 async def organization_detail(  # noqa: PLR0913, PLR0917
     organization_id: OrganizationIdPath,
     request: Request,
-    service: OperatorUIOrganizationsServiceDep,
+    db_session: DbSessionDep,
     lifecycle_service: BrowserSessionLifecycleServiceDep,
     user_ctx: OperatorUIDep,
     notice: Annotated[str | None, Query()] = None,
 ) -> Response:
     """Render one organization management page."""
-    organization = await service.get(organization_id=organization_id)
+    organization = await get_organization(
+        db_session, user_ctx, organization_id=organization_id
+    )
     return await render_management_page(
         request,
         lifecycle_service,
@@ -119,13 +126,15 @@ async def organization_detail(  # noqa: PLR0913, PLR0917
 async def update_organization(
     organization_id: OrganizationIdPath,
     request: Request,
-    service: OperatorFormOrganizationsServiceDep,
+    db_session: DbSessionDep,
     _user_ctx: OperatorFormDep,
     form: Annotated[OperatorOrganizationUpdateForm, Form()],
 ) -> Response:
     """Update the selected organization."""
     dto = OrganizationUpdateDTO(name=form.name)
-    await service.update(
+    await update_organization_operation(
+        db_session,
+        _user_ctx,
         organization_id=organization_id,
         dto=dto,
     )

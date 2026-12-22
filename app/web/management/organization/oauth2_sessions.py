@@ -5,8 +5,11 @@ from typing import Annotated
 from fastapi import Query, Request, Response
 
 from app.browser_sessions.service_dependencies import BrowserSessionLifecycleServiceDep
-from app.oauth2.organization_oauth2_sessions.dependencies import (
-    OrganizationOAuth2SessionServiceDep,
+from app.db.dependencies import DbSessionDep
+from app.oauth2.organization_oauth2_sessions.service import (
+    list_organization_oauth2_sessions,
+    revoke_client_token_families,
+    revoke_organization_oauth2_session,
 )
 from app.web.management.dependencies import (
     OrganizationAdminFormDep,
@@ -27,7 +30,7 @@ from app.web.management.responses import mutation_success, render_management_pag
 
 async def oauth2_sessions(  # noqa: PLR0913, PLR0917
     request: Request,
-    service: OrganizationOAuth2SessionServiceDep,
+    db_session: DbSessionDep,
     lifecycle_service: BrowserSessionLifecycleServiceDep,
     user_ctx: OrganizationAdminUIDep,
     query: Annotated[OrganizationOAuth2SessionFilters, Query()],
@@ -35,7 +38,8 @@ async def oauth2_sessions(  # noqa: PLR0913, PLR0917
     notice: Annotated[str | None, Query()] = None,
 ) -> Response:
     """Render the current organization OAuth2 session list."""
-    page = await service.list_sessions(
+    page = await list_organization_oauth2_sessions(
+        db_session,
         actor_ctx=user_ctx,
         client_id=query.client_id,
         grant_type=query.grant_type,
@@ -85,12 +89,13 @@ async def oauth2_sessions(  # noqa: PLR0913, PLR0917
 async def revoke_oauth2_session(
     session_id: OAuth2SessionIdPath,
     request: Request,
-    service: OrganizationOAuth2SessionServiceDep,
+    db_session: DbSessionDep,
     user_ctx: OrganizationAdminFormDep,
     _confirmation: ConfirmedFormDep,
 ) -> Response:
     """Revoke the selected OAuth2 session."""
-    await service.revoke_session(
+    await revoke_organization_oauth2_session(
+        db_session,
         session_public_id=session_id,
         actor_ctx=user_ctx,
     )
@@ -104,12 +109,14 @@ async def revoke_oauth2_session(
 async def revoke_client_sessions(
     client_id: OAuth2ClientIdPath,
     request: Request,
-    service: OrganizationOAuth2SessionServiceDep,
+    db_session: DbSessionDep,
     user_ctx: OrganizationAdminFormDep,
     _confirmation: ConfirmedFormDep,
 ) -> Response:
     """Revoke OAuth2 sessions issued to the selected client."""
-    await service.revoke_client_token_families(client_id=client_id, actor_ctx=user_ctx)
+    await revoke_client_token_families(
+        db_session, client_id=client_id, actor_ctx=user_ctx
+    )
     return mutation_success(
         request,
         "/management/organization/oauth2/sessions",

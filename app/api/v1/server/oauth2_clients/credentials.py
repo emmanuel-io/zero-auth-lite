@@ -12,25 +12,33 @@ from app.api.v1.server.oauth2_clients.paths import (
 from app.api.v1.server.oauth2_clients.schemas import (
     OAuth2ClientSecretResponse,
 )
+from app.db.dependencies import DbSessionDep, DbSessionFactoryDep
 from app.oauth2.clients.management.app_errors import (
     raise_oauth2_client_management_error,
 )
-from app.oauth2.clients.management.dependencies import (
-    OAuth2ClientCredentialRotationServiceDep,
+from app.oauth2.clients.management.credential_rotation import (
+    rotate_client_secret_autonomously,
 )
 from app.oauth2.clients.management.errors import OAuth2ClientServiceError
+from app.password.dependencies import PasswordHasherDep
 
 
-async def create_oauth2_client_secret(
+async def create_oauth2_client_secret(  # noqa: PLR0913, PLR0917
     response: Response,
     client_id: OAuth2ClientIdPath,
-    service: OAuth2ClientCredentialRotationServiceDep,
+    db_session: DbSessionDep,
+    session_factory: DbSessionFactoryDep,
+    password_hasher: PasswordHasherDep,
     operator_ctx: OperatorOAuth2ClientsWriteDep,
 ) -> OAuth2ClientSecretResponse:
     """Rotate one global confidential client secret."""
     try:
-        result = await service.rotate_client_secret_autonomously(
-            client_id=client_id, operator_ctx=operator_ctx
+        result = await rotate_client_secret_autonomously(
+            db_session,
+            session_factory,
+            password_hasher,
+            client_id=client_id,
+            operator_ctx=operator_ctx,
         )
     except OAuth2ClientServiceError as exc:
         raise_oauth2_client_management_error(exc)

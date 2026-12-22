@@ -4,13 +4,18 @@ from app.api.v1.auth.schemas import (
     RegisterRequest,
     RegistrationResponse,
 )
-from app.identity.dependencies import RegistrationServiceDep
+from app.db.dependencies import DbSessionDep
 from app.identity.dtos import RegistrationCreateDTO
+from app.identity.services.registration import register_organization
+from app.notifications.dependencies import NotificationPublisherDep
+from app.password.dependencies import PasswordHasherDep
 
 
 async def register_user(
     payload: RegisterRequest,
-    registration_service: RegistrationServiceDep,
+    db_session: DbSessionDep,
+    notification_publisher: NotificationPublisherDep,
+    password_hasher: PasswordHasherDep,
 ) -> RegistrationResponse:
     """Register an organization and its initial user through the identity lifecycle."""
     registration = RegistrationCreateDTO(
@@ -21,7 +26,10 @@ async def register_user(
         last_name=payload.last_name,
     )
 
-    result = await registration_service.register(
+    result = await register_organization(
+        db_session,
+        notification_publisher,
+        password_hasher,
         registration=registration,
     )
     return RegistrationResponse(

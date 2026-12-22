@@ -9,7 +9,7 @@ import pytest
 from app.core.errors.common import ObjectAlreadyExistsError
 from app.db.errors import CheckViolationError
 from app.identity.dtos import RegisteredUserDTO, RegistrationCreateDTO
-from app.identity.services.registration import RegistrationService
+from app.identity.services.registration import register_organization
 from app.notifications.publisher import NotificationOutboxPublisher
 from fastapi import FastAPI
 from sqlalchemy.exc import IntegrityError
@@ -25,16 +25,15 @@ async def test_registration_keeps_public_ids_typed_inside_the_service(
 ) -> None:
     """Leave public identifier formatting to the HTTP response boundary."""
     async with app.state.core_session_factory() as session:
-        result = await RegistrationService(
-            db_session=session,
-            notification_publisher=NotificationOutboxPublisher(session),
-            password_hasher=app.state.password_hasher,
-        ).register(
+        result = await register_organization(
+            session,
+            NotificationOutboxPublisher(session),
+            app.state.password_hasher,
             registration=RegistrationCreateDTO(
                 email="typed-registration@example.com",
                 password="S3cretPass1!",  # noqa: S106
                 organization_name="Typed Registration",
-            )
+            ),
         )
 
     annotations = get_type_hints(RegisteredUserDTO)
@@ -74,16 +73,14 @@ async def test_registration_classifies_integrity_errors_by_domain(
         fail_identity_creation,
     )
     async with app.state.core_session_factory() as session:
-        service = RegistrationService(
-            db_session=session,
-            notification_publisher=NotificationOutboxPublisher(session),
-            password_hasher=app.state.password_hasher,
-        )
         with pytest.raises(expected_error):
-            await service.register(
+            await register_organization(
+                session,
+                NotificationOutboxPublisher(session),
+                app.state.password_hasher,
                 registration=RegistrationCreateDTO(
                     email="integrity-error@example.com",
                     password="S3cretPass1!",  # noqa: S106
                     organization_name="Integrity Error",
-                )
+                ),
             )

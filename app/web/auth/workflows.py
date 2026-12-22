@@ -23,10 +23,15 @@ from app.browser_sessions.response_transport import (
 from app.browser_sessions.service_dependencies import BrowserSessionRevocationServiceDep
 from app.core.errors.base import AppError
 from app.db.dependencies import DbSessionDep
-from app.identity.dependencies import RegistrationServiceDep
 from app.identity.dtos import RegistrationCreateDTO
+from app.identity.services.registration import register_organization
 from app.identity.users.emails import validate_user_email
-from app.notifications.dependencies import AuthNotificationRequestServiceDep
+from app.notifications.dependencies import NotificationPublisherDep
+from app.notifications.requests import (
+    request_account_verification,
+    request_password_reset,
+)
+from app.password.dependencies import PasswordHasherDep
 from app.settings.dependencies import (
     CSRFSettingsDep,
     SettingsDep,
@@ -100,7 +105,8 @@ async def submit_registration(  # noqa: PLR0913
     *,
     request: Request,
     db_session: DbSessionDep,
-    registration_service: RegistrationServiceDep,
+    notification_publisher: NotificationPublisherDep,
+    password_hasher: PasswordHasherDep,
     csrf_settings: CSRFSettingsDep,
     settings: SettingsDep,
     form: Annotated[RegistrationForm, Form()],
@@ -117,7 +123,10 @@ async def submit_registration(  # noqa: PLR0913
             first_name=form.first_name,
             last_name=form.last_name,
         )
-        await registration_service.register(
+        await register_organization(
+            db_session,
+            notification_publisher,
+            password_hasher,
             registration=registration,
         )
     except (ValidationError, AppError):
@@ -150,10 +159,11 @@ async def resend_verification_page(
     )
 
 
-async def submit_resend_verification(
+async def submit_resend_verification(  # noqa: PLR0913
     *,
     request: Request,
-    notification_requests: AuthNotificationRequestServiceDep,
+    db_session: DbSessionDep,
+    notification_publisher: NotificationPublisherDep,
     csrf_settings: CSRFSettingsDep,
     settings: SettingsDep,
     form: Annotated[EmailRequestForm, Form()],
@@ -166,7 +176,9 @@ async def submit_resend_verification(
         validated_email = validate_user_email(form.email)
     except ValidationError:
         return _redirect("/resend-verification")
-    await notification_requests.request_account_verification(validated_email)
+    await request_account_verification(
+        db_session, notification_publisher, validated_email
+    )
     return _redirect(workflow_completion_url(settings, notice="verification-sent"))
 
 
@@ -184,10 +196,11 @@ async def forgot_password_page(
     )
 
 
-async def submit_forgot_password(
+async def submit_forgot_password(  # noqa: PLR0913
     *,
     request: Request,
-    notification_requests: AuthNotificationRequestServiceDep,
+    db_session: DbSessionDep,
+    notification_publisher: NotificationPublisherDep,
     csrf_settings: CSRFSettingsDep,
     settings: SettingsDep,
     form: Annotated[EmailRequestForm, Form()],
@@ -200,7 +213,7 @@ async def submit_forgot_password(
         validated_email = validate_user_email(form.email)
     except ValidationError:
         return _redirect("/forgot-password")
-    await notification_requests.request_password_reset(validated_email)
+    await request_password_reset(db_session, notification_publisher, validated_email)
     return _redirect(workflow_completion_url(settings, notice="reset-sent"))
 
 

@@ -4,10 +4,7 @@ from typing import Annotated
 
 from fastapi import Depends
 
-from app.db.dependencies import DbSessionDep, DbSessionFactoryDep
-from app.oauth2.clients.management.credential_rotation import (
-    OAuth2ClientCredentialRotationService,
-)
+from app.db.dependencies import DbSessionDep
 from app.oauth2.clients.management.machine_organization_access import (
     OAuth2ClientMachineOrganizationAccessService,
 )
@@ -70,19 +67,6 @@ def get_oauth2_client_machine_organization_access_service(
     )
 
 
-def get_oauth2_client_credential_rotation_service(
-    db_session: DbSessionDep,
-    session_factory: DbSessionFactoryDep,
-    password_hasher: PasswordHasherDep,
-) -> OAuth2ClientCredentialRotationService:
-    """Build the client credential service."""
-    return OAuth2ClientCredentialRotationService(
-        db_session=db_session,
-        session_factory=session_factory,
-        password_hasher=password_hasher,
-    )
-
-
 OAuth2ClientRegistrationServiceDep = Annotated[
     OAuth2ClientRegistrationService,
     Depends(get_oauth2_client_registration_service),
@@ -98,8 +82,4 @@ OAuth2ClientUserOrganizationAccessServiceDep = Annotated[
 OAuth2ClientMachineOrganizationAccessServiceDep = Annotated[
     OAuth2ClientMachineOrganizationAccessService,
     Depends(get_oauth2_client_machine_organization_access_service),
-]
-OAuth2ClientCredentialRotationServiceDep = Annotated[
-    OAuth2ClientCredentialRotationService,
-    Depends(get_oauth2_client_credential_rotation_service),
 ]

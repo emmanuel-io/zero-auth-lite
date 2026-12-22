@@ -12,15 +12,13 @@ from app.browser_sessions.service_dependencies import (
     BrowserSessionLifecycleServiceDep,
     BrowserSessionRevocationServiceDep,
 )
+from app.db.dependencies import DbSessionDep
+from app.identity.services.server_organizations import get_organization
 from app.security.organization_security_session_dependencies import (
     OrganizationSecuritySessionAuthorizationServiceDep,
 )
 from app.security.session_revocation_dependencies import SecuritySessionRevocationDep
-from app.web.management.dependencies import (
-    OperatorFormDep,
-    OperatorUIDep,
-    OperatorUIOrganizationsServiceDep,
-)
+from app.web.management.dependencies import OperatorFormDep, OperatorUIDep
 from app.web.management.forms import ConfirmedFormDep
 from app.web.management.ids import OrganizationIdPath
 from app.web.management.notices import ManagementNotice
@@ -35,13 +33,15 @@ from app.web.management.responses import (
 async def organization_sessions(  # noqa: PLR0913, PLR0917
     organization_id: OrganizationIdPath,
     request: Request,
-    service: OperatorUIOrganizationsServiceDep,
+    db_session: DbSessionDep,
     lifecycle_service: BrowserSessionLifecycleServiceDep,
     user_ctx: OperatorUIDep,
     notice: Annotated[str | None, Query()] = None,
 ) -> Response:
     """Render the organization session list."""
-    organization = await service.get(organization_id=organization_id)
+    organization = await get_organization(
+        db_session, user_ctx, organization_id=organization_id
+    )
     return await render_management_page(
         request,
         lifecycle_service,
@@ -55,12 +55,14 @@ async def organization_sessions(  # noqa: PLR0913, PLR0917
 async def confirm_revoke_organization_sessions(
     organization_id: OrganizationIdPath,
     request: Request,
-    service: OperatorUIOrganizationsServiceDep,
+    db_session: DbSessionDep,
     lifecycle_service: BrowserSessionLifecycleServiceDep,
     user_ctx: OperatorUIDep,
 ) -> Response:
     """Render the organization session-revocation confirmation."""
-    organization = await service.get(organization_id=organization_id)
+    organization = await get_organization(
+        db_session, user_ctx, organization_id=organization_id
+    )
     return await render_management_page(
         request,
         lifecycle_service,
@@ -81,12 +83,14 @@ async def confirm_revoke_organization_sessions(
 async def confirm_delete_organization_browser_sessions(
     organization_id: OrganizationIdPath,
     request: Request,
-    service: OperatorUIOrganizationsServiceDep,
+    db_session: DbSessionDep,
     lifecycle_service: BrowserSessionLifecycleServiceDep,
     user_ctx: OperatorUIDep,
 ) -> Response:
     """Render the browser-session deletion confirmation."""
-    organization = await service.get(organization_id=organization_id)
+    organization = await get_organization(
+        db_session, user_ctx, organization_id=organization_id
+    )
     return await render_management_page(
         request,
         lifecycle_service,
@@ -134,12 +138,14 @@ async def delete_organization_browser_sessions(
 async def confirm_delete_organization_oauth2_sessions(
     organization_id: OrganizationIdPath,
     request: Request,
-    service: OperatorUIOrganizationsServiceDep,
+    db_session: DbSessionDep,
     lifecycle_service: BrowserSessionLifecycleServiceDep,
     user_ctx: OperatorUIDep,
 ) -> Response:
     """Render the OAuth2-session deletion confirmation."""
-    organization = await service.get(organization_id=organization_id)
+    organization = await get_organization(
+        db_session, user_ctx, organization_id=organization_id
+    )
     return await render_management_page(
         request,
         lifecycle_service,

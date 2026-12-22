@@ -6,13 +6,16 @@ from typing import Annotated
 from fastapi import Form, Query, Request, Response
 
 from app.browser_sessions.service_dependencies import BrowserSessionLifecycleServiceDep
+from app.db.dependencies import DbSessionDep
 from app.identity.organizations.dtos import OrganizationUpdateDTO
+from app.identity.services.organization_metadata import (
+    get_organization_metadata,
+    update_organization_metadata,
+)
 from app.settings.root import Settings
 from app.web.management.dependencies import (
     OrganizationAdminFormDep,
     OrganizationAdminUIDep,
-    OrganizationFormMetadataServiceDep,
-    OrganizationUIMetadataServiceDep,
 )
 from app.web.management.notices import ManagementNotice
 from app.web.management.organization.forms import OrganizationUpdateForm
@@ -45,12 +48,12 @@ def create_organization_dashboard(
 
 async def organization_settings(
     request: Request,
-    organization_service: OrganizationUIMetadataServiceDep,
+    db_session: DbSessionDep,
     lifecycle_service: BrowserSessionLifecycleServiceDep,
     user_ctx: OrganizationAdminUIDep,
 ) -> Response:
     """Show the current-organization metadata form."""
-    organization = await organization_service.get()
+    organization = await get_organization_metadata(db_session, user_ctx)
     return await render_management_page(
         request,
         lifecycle_service,
@@ -62,13 +65,13 @@ async def organization_settings(
 
 async def update_organization(
     request: Request,
-    organization_service: OrganizationFormMetadataServiceDep,
+    db_session: DbSessionDep,
     _user_ctx: OrganizationAdminFormDep,
     form: Annotated[OrganizationUpdateForm, Form()],
 ) -> Response:
     """Update the selected organization."""
     dto = OrganizationUpdateDTO(name=form.name)
-    await organization_service.update(dto=dto)
+    await update_organization_metadata(db_session, _user_ctx, dto=dto)
     return mutation_success(
         request,
         "/management/organization",

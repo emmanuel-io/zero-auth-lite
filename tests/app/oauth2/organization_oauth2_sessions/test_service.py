@@ -5,7 +5,9 @@ from unittest.mock import AsyncMock
 import pytest
 from app.core.errors.common import ForbiddenOperationError
 from app.oauth2.organization_oauth2_sessions.service import (
-    OrganizationOAuth2SessionService,
+    list_organization_oauth2_sessions,
+    revoke_client_token_families,
+    revoke_organization_oauth2_session,
 )
 from app.security.principals import BrowserUserPrincipalContext
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -21,7 +23,6 @@ async def test_ordinary_member_cannot_read_or_revoke_through_service() -> None:
     """Reject every public operation before persistence is accessed."""
 
     db_session = AsyncMock(spec=AsyncSession)
-    service = OrganizationOAuth2SessionService(db_session=db_session)
     member_ctx = BrowserUserPrincipalContext(
         user_id=1,
         organization_id=2,
@@ -31,7 +32,8 @@ async def test_ordinary_member_cannot_read_or_revoke_through_service() -> None:
     )
 
     with pytest.raises(ForbiddenOperationError):
-        await service.list_sessions(
+        await list_organization_oauth2_sessions(
+            db_session,
             actor_ctx=member_ctx,
             client_id=None,
             grant_type=None,
@@ -41,12 +43,12 @@ async def test_ordinary_member_cannot_read_or_revoke_through_service() -> None:
             limit=20,
         )
     with pytest.raises(ForbiddenOperationError):
-        await service.revoke_client_token_families(
-            client_id=deterministic_uuid("client"), actor_ctx=member_ctx
+        await revoke_client_token_families(
+            db_session, client_id=deterministic_uuid("client"), actor_ctx=member_ctx
         )
     with pytest.raises(ForbiddenOperationError):
-        await service.revoke_session(
-            session_public_id=PublicId(0), actor_ctx=member_ctx
+        await revoke_organization_oauth2_session(
+            db_session, session_public_id=PublicId(0), actor_ctx=member_ctx
         )
 
     db_session.get.assert_not_awaited()
