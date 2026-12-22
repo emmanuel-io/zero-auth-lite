@@ -10,6 +10,7 @@
 # default_redirect_url = "https://application.example"
 
 [app]
+# openapi_enabled = true
 # environment = "development"
 # log_level = "INFO"
 trusted_hosts = ["auth.zero-auth-lite.localhost", "api.zero-auth-lite.localhost", "localhost", "127.0.0.1"]
