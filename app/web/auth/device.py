@@ -11,10 +11,14 @@ from app.browser_sessions.dependencies import (
     PublicOptionalBrowserUserContextDep,
 )
 from app.browser_sessions.service_dependencies import BrowserSessionLifecycleServiceDep
-from app.oauth2.devices.dependencies import DeviceAuthorizationServiceDep
+from app.db.dependencies import DbSessionDep
+from app.oauth2.devices.authorization import (
+    decide_device_authorization,
+    read_device_interaction,
+)
 from app.oauth2.devices.forms import DeviceVerificationForm
 from app.oauth2.specs import OAuth2Specs
-from app.settings.dependencies import SettingsDep
+from app.settings.dependencies import OAuth2SettingsDep, SettingsDep
 from app.web.rendering import no_store_redirect, render_page
 
 
@@ -22,7 +26,8 @@ async def device_verify_page(  # noqa: PLR0913
     *,
     request: Request,
     lifecycle_service: BrowserSessionLifecycleServiceDep,
-    device_authorization_service: DeviceAuthorizationServiceDep,
+    oauth2_settings: OAuth2SettingsDep,
+    db_session: DbSessionDep,
     user_ctx: PublicOptionalBrowserUserContextDep,
     settings: SettingsDep,
     user_code: Annotated[
@@ -50,8 +55,8 @@ async def device_verify_page(  # noqa: PLR0913
     )
     request.state.navigation_user = user_ctx
     interaction = (
-        await device_authorization_service.get_device_interaction(
-            user_ctx=user_ctx, user_code=user_code
+        await read_device_interaction(
+            oauth2_settings, db_session, user_ctx=user_ctx, user_code=user_code
         )
         if user_code
         else None
@@ -72,15 +77,18 @@ async def device_verify_page(  # noqa: PLR0913
     )
 
 
-async def device_verify_submit(
+async def device_verify_submit(  # noqa: PLR0913, PLR0917
     request: Request,
-    device_authorization_service: DeviceAuthorizationServiceDep,
+    oauth2_settings: OAuth2SettingsDep,
+    db_session: DbSessionDep,
     user_ctx: CurrentBrowserFormUserContextDep,
     settings: SettingsDep,
     form: Annotated[DeviceVerificationForm, Form()],
 ) -> HTMLResponse:
     """Apply an authenticated device authorization decision."""
-    ok = await device_authorization_service.decide_device_authorization(
+    ok = await decide_device_authorization(
+        oauth2_settings,
+        db_session,
         user_ctx=user_ctx,
         user_code=form.user_code,
         approve=form.decision == "approve",

@@ -95,7 +95,7 @@ async def test_authorization_code_exchange_hides_internal_value_error(
         raise ValueError(msg)
 
     monkeypatch.setattr(
-        "app.oauth2.authorization.code_exchange.TokenIssuanceService.issue_new_session",
+        "app.oauth2.authorization.code_exchange.issue_new_session",
         fail_issuance,
     )
 

@@ -36,7 +36,7 @@ from app.oauth2.tokens.dtos import (
     OAuth2TokenStateUpdateDTO,
 )
 from app.oauth2.tokens.hash import hash_oauth2_token
-from app.oauth2.tokens.issuance import TokenIssuanceService
+from app.oauth2.tokens.issuance import build_token_response, create_rotation_tokens
 from app.oauth2.user_identity import load_eligible_oauth2_user_identity
 from app.oauth2.validation import (
     client_allows_grant,
@@ -286,12 +286,9 @@ async def _rotate_refresh_family(  # noqa: PLR0913
     oauth2_session = family.session
     token_state = family.token_state
     user, organization = identity.user, identity.organization
-    token_issuance = TokenIssuanceService(
-        db_session=db_session,
-        settings=settings,
-        signing_key=signing_key,
-    )
-    tokens = token_issuance.create_rotation_tokens(
+    tokens = create_rotation_tokens(
+        settings,
+        signing_key,
         access_payload=create_access_token_payload(
             user_public_id=user.public_id,
             organization_public_id=organization.public_id,
@@ -341,7 +338,7 @@ async def _rotate_refresh_family(  # noqa: PLR0913
         oauth2_session.client_id,
         oauth2_session.grant_type,
     )
-    return token_issuance.build_response(tokens)
+    return build_token_response(tokens)
 
 
 # Current-token rotation, consumed-token history, and replacement issuance share

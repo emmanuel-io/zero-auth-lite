@@ -18,10 +18,18 @@ from app.browser_sessions.errors import (
     BrowserSessionInvalidError,
     CSRF_ERRORS,
 )
-from app.oauth2.authorization.interaction import AuthorizationInteractionServiceDep
+from app.db.dependencies import DbSessionDep
+from app.oauth2.authorization.interaction import (
+    apply_authorization_decision,
+    continue_interaction,
+)
 from app.oauth2.authorization.result import AuthorizationConsentPage
-from app.oauth2.devices.dependencies import DeviceAuthorizationServiceDep
+from app.oauth2.devices.authorization import (
+    decide_device_authorization,
+    read_device_interaction,
+)
 from app.oauth2.specs import OAuth2Specs
+from app.settings.dependencies import OAuth2SettingsDep
 
 
 INTERACTION_ERROR_RESPONSES = app_error_responses(
@@ -51,12 +59,15 @@ async def continue_authorization_interaction(
         str, Path(min_length=1, max_length=OAuth2Specs.PROTOCOL_VALUE_LENGTH_MAX)
     ],
     response: Response,
-    service: AuthorizationInteractionServiceDep,
+    settings: OAuth2SettingsDep,
+    db_session: DbSessionDep,
     user_ctx: CurrentBrowserUserContextDep,
 ) -> AuthorizationInteractionResponse:
     """CSRF-protect, bind, and continue one external authorization transaction."""
     _no_store(response)
-    result = await service.continue_interaction(
+    result = await continue_interaction(
+        settings,
+        db_session,
         transaction_id=transaction_id,
         user_ctx=user_ctx,
     )
@@ -70,18 +81,21 @@ async def continue_authorization_interaction(
     return AuthorizationRedirectResponse(redirect_url=result.url)
 
 
-async def decide_authorization_interaction(
+async def decide_authorization_interaction(  # noqa: PLR0913, PLR0917
     transaction_id: Annotated[
         str, Path(min_length=1, max_length=OAuth2Specs.PROTOCOL_VALUE_LENGTH_MAX)
     ],
     payload: OAuth2InteractionDecisionRequest,
     response: Response,
-    service: AuthorizationInteractionServiceDep,
+    settings: OAuth2SettingsDep,
+    db_session: DbSessionDep,
     user_ctx: CurrentBrowserUserContextDep,
 ) -> AuthorizationRedirectResponse:
     """Consume an authorization transaction through a CSRF-protected decision."""
     _no_store(response)
-    result = await service.decide(
+    result = await apply_authorization_decision(
+        settings,
+        db_session,
         transaction_id=transaction_id,
         decision=payload.decision,
         user_ctx=user_ctx,
@@ -96,12 +110,15 @@ async def get_device_interaction(
         str, Path(min_length=1, max_length=OAuth2Specs.PROTOCOL_VALUE_LENGTH_MAX)
     ],
     response: Response,
-    service: DeviceAuthorizationServiceDep,
+    settings: OAuth2SettingsDep,
+    db_session: DbSessionDep,
     user_ctx: CurrentBrowserUserContextDep,
 ) -> DeviceInteractionResponse:
     """Return one live device interaction for an authenticated external UI."""
     _no_store(response)
-    interaction = await service.get_device_interaction(
+    interaction = await read_device_interaction(
+        settings,
+        db_session,
         user_ctx=user_ctx,
         user_code=user_code,
     )
@@ -113,18 +130,21 @@ async def get_device_interaction(
     )
 
 
-async def decide_device_interaction(
+async def decide_device_interaction(  # noqa: PLR0913, PLR0917
     user_code: Annotated[
         str, Path(min_length=1, max_length=OAuth2Specs.PROTOCOL_VALUE_LENGTH_MAX)
     ],
     payload: OAuth2InteractionDecisionRequest,
     response: Response,
-    service: DeviceAuthorizationServiceDep,
+    settings: OAuth2SettingsDep,
+    db_session: DbSessionDep,
     user_ctx: CurrentBrowserUserContextDep,
 ) -> None:
     """Apply a CSRF-protected external device authorization decision."""
     _no_store(response)
-    decided = await service.decide_device_authorization(
+    decided = await decide_device_authorization(
+        settings,
+        db_session,
         user_ctx=user_ctx,
         user_code=user_code,
         approve=payload.decision == "approve",

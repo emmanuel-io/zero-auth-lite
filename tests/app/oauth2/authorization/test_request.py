@@ -12,7 +12,9 @@ from app.db.models.user import UserDB
 from app.oauth2.authorization.code import create_s256_code_challenge
 from app.oauth2.authorization.request import (
     AuthorizationRequestInput,
-    AuthorizationRequestService,
+    authorize_code,
+    authorize_validated,
+    validate_authorization_request,
 )
 from app.oauth2.authorization.result import (
     AuthorizationConsentPage,
@@ -63,10 +65,9 @@ async def test_consent_decisions_preserve_callback_and_optional_state(
         scope="read",
         state=state,
     )
-    service = AuthorizationRequestService(
-        settings=app.state.settings.oauth2, db_session=db_session
+    validated = await validate_authorization_request(
+        app.state.settings.oauth2, db_session, request
     )
-    validated = await service.validate_request(request)
     assert not isinstance(validated, AuthorizationRedirect)
     context = BrowserUserPrincipalContext(
         user_id=user.id,
@@ -76,8 +77,12 @@ async def test_consent_decisions_preserve_callback_and_optional_state(
         raw_session_id="unused",
         authenticated_at=None,
     )
-    result = await service.authorize_validated(
-        user_ctx=context, validated=validated, consent=decision
+    result = await authorize_validated(
+        app.state.settings.oauth2,
+        db_session,
+        user_ctx=context,
+        validated=validated,
+        consent=decision,
     )
     count = await db_session.scalar(
         select(func.count()).select_from(OAuth2AuthorizationCodeDB)
@@ -101,11 +106,10 @@ async def test_consent_decisions_preserve_callback_and_optional_state(
 @pytest.mark.parametrize("missing", ["redirect_uri", "code_challenge"])
 async def test_direct_authorization_requires_callback_and_pkce(missing: str) -> None:
     """Direct service callers receive validation rather than incomplete codes."""
-    service = AuthorizationRequestService(
-        settings=OAuth2Settings(), db_session=AsyncMock(spec=AsyncSession)
-    )
     with pytest.raises(ValueError, match="invalid_request"):
-        await service.authorize_code(
+        await authorize_code(
+            OAuth2Settings(),
+            AsyncMock(spec=AsyncSession),
             user_ctx=browser_principal(),
             response_type="code",
             client_id=str(oauth2_client().client_id),

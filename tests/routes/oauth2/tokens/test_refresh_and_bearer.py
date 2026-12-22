@@ -177,7 +177,7 @@ async def test_refresh_token_hides_internal_value_error(
         raise ValueError(msg)
 
     monkeypatch.setattr(
-        "app.oauth2.tokens.refresh.TokenIssuanceService.create_rotation_tokens",
+        "app.oauth2.tokens.refresh.create_rotation_tokens",
         fail_rotation,
     )
 

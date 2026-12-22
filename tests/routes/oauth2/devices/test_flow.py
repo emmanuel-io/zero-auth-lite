@@ -381,7 +381,7 @@ async def test_device_code_exchange_hides_internal_value_error(
         raise ValueError(msg)
 
     monkeypatch.setattr(
-        "app.oauth2.devices.polling.TokenIssuanceService.issue_new_session",
+        "app.oauth2.devices.polling.issue_new_session",
         fail_issuance,
     )
 
@@ -500,8 +500,7 @@ async def test_device_authorization_hides_internal_value_error(
         raise ValueError(msg)
 
     monkeypatch.setattr(
-        "app.oauth2.devices.authorization.DeviceAuthorizationService."
-        "create_device_authorization",
+        "app.oauth2.devices.router.create_device_authorization",
         fail_creation,
     )
 

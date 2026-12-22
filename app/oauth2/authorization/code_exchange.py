@@ -35,7 +35,7 @@ from app.oauth2.tokens.access import (
     create_access_token_payload,
 )
 from app.oauth2.tokens.dtos import NewTokenSessionDTO
-from app.oauth2.tokens.issuance import TokenIssuanceService
+from app.oauth2.tokens.issuance import build_token_response, issue_new_session
 from app.oauth2.user_identity import load_eligible_oauth2_user_identity
 from app.oauth2.validation import (
     client_allows_grant,
@@ -170,12 +170,10 @@ async def _issue_authorization_code_tokens(  # noqa: PLR0913
     """Persist a new token session and build its OAuth2/OIDC response."""
     client_id = client.client_id
     user, organization = identity.user, identity.organization
-    token_issuance = TokenIssuanceService(
-        db_session=db_session,
-        settings=settings,
-        signing_key=signing_key,
-    )
-    issued = await token_issuance.issue_new_session(
+    issued = await issue_new_session(
+        db_session,
+        settings,
+        signing_key,
         NewTokenSessionDTO(
             access_payload=create_access_token_payload(
                 user_public_id=user.public_id,
@@ -192,7 +190,7 @@ async def _issue_authorization_code_tokens(  # noqa: PLR0913
             include_refresh_token=should_issue_refresh_token(
                 settings=settings, client=client
             ),
-        )
+        ),
     )
     id_token = _create_id_token(
         authorization_code=authorization_code,
@@ -212,7 +210,7 @@ async def _issue_authorization_code_tokens(  # noqa: PLR0913
         str(issued.session_public_id),
         authorization_code.scope,
     )
-    return token_issuance.build_response(issued.tokens, id_token=id_token)
+    return build_token_response(issued.tokens, id_token=id_token)
 
 
 # Code consumption and token issuance remain one ordered flow so their shared

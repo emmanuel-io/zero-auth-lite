@@ -38,7 +38,7 @@ from app.oauth2.tokens.access import (
 )
 from app.oauth2.tokens.dtos import NewTokenSessionDTO
 from app.oauth2.tokens.hash import hash_oauth2_token
-from app.oauth2.tokens.issuance import TokenIssuanceService
+from app.oauth2.tokens.issuance import build_token_response, issue_new_session
 from app.oauth2.user_identity import load_eligible_oauth2_user_identity
 from app.oauth2.validation import (
     client_allows_grant,
@@ -245,12 +245,10 @@ async def _issue_device_tokens(  # noqa: PLR0913
     """Persist a device-code token session and build its response."""
     client_id = client.client_id
     user, organization = identity.user, identity.organization
-    token_issuance = TokenIssuanceService(
-        db_session=db_session,
-        settings=settings,
-        signing_key=signing_key,
-    )
-    issued = await token_issuance.issue_new_session(
+    issued = await issue_new_session(
+        db_session,
+        settings,
+        signing_key,
         NewTokenSessionDTO(
             access_payload=create_access_token_payload(
                 user_public_id=user.public_id,
@@ -267,7 +265,7 @@ async def _issue_device_tokens(  # noqa: PLR0913
             include_refresh_token=should_issue_refresh_token(
                 settings=settings, client=client
             ),
-        )
+        ),
     )
     logger.info(
         (
@@ -279,7 +277,7 @@ async def _issue_device_tokens(  # noqa: PLR0913
         str(organization.public_id),
         str(issued.session_public_id),
     )
-    return token_issuance.build_response(issued.tokens)
+    return build_token_response(issued.tokens)
 
 
 # The polling state machine stays ordered here so each terminal and retry state

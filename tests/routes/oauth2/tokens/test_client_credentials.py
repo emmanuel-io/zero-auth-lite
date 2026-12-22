@@ -138,7 +138,7 @@ async def test_client_credentials_hides_internal_value_error(
         raise ValueError(msg)
 
     monkeypatch.setattr(
-        "app.oauth2.clients.client_credentials.TokenIssuanceService.issue_new_session",
+        "app.oauth2.clients.client_credentials.issue_new_session",
         fail_issuance,
     )
 

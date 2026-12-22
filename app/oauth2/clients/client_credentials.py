@@ -16,7 +16,7 @@ from app.oauth2.tokens.access import (
     create_client_access_token_payload,
 )
 from app.oauth2.tokens.dtos import NewTokenSessionDTO
-from app.oauth2.tokens.issuance import TokenIssuanceService
+from app.oauth2.tokens.issuance import build_token_response, issue_new_session
 from app.oauth2.validation import (
     client_allows_grant,
     normalize_scope,
@@ -63,12 +63,10 @@ async def handle_client_credentials_grant(
     except ValueError as exc:
         raise OAuth2ProtocolError(error=OAuth2ErrorCode.INVALID_SCOPE) from exc
 
-    token_issuance = TokenIssuanceService(
-        db_session=db_session,
-        settings=settings,
-        signing_key=signing_key,
-    )
-    issued = await token_issuance.issue_new_session(
+    issued = await issue_new_session(
+        db_session,
+        settings,
+        signing_key,
         NewTokenSessionDTO(
             access_payload=create_client_access_token_payload(
                 client_id=client_id,
@@ -81,7 +79,7 @@ async def handle_client_credentials_grant(
             user_id=None,
             organization_id=None,
             include_refresh_token=False,
-        )
+        ),
     )
     logger.info(
         (
@@ -92,4 +90,4 @@ async def handle_client_credentials_grant(
         str(issued.session_public_id),
         requested_scope,
     )
-    return token_issuance.build_response(issued.tokens)
+    return build_token_response(issued.tokens)
