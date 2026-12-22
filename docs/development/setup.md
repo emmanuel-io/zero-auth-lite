@@ -5,7 +5,7 @@ description: >-
 
 # Development Setup
 
-ZeroAuthLite defaults to Python 3.14 for development and standalone containers.
+ZeroAuthLite defaults to Python 3.13.18 for development and standalone containers.
 The minimum supported version is Python 3.12. Set `UV_PYTHON=3.12` in your
 development shell to select that version for `uv` commands.
 
