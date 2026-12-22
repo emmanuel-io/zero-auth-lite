@@ -243,6 +243,7 @@ async def test_empty_lifecycle_operations_have_no_security_side_effects(
     async with isolated_session_factory() as session:
         target = await load_user(session, created.id)
         membership = await session.get(OrganizationMembershipDB, created.id)
+        assert membership is not None
         lifecycle = build_lifecycle(
             isolated_session_factory, session, publisher=publisher
         )
@@ -286,6 +287,7 @@ async def test_update_preserves_the_final_accessible_organization_admin(
     async with isolated_session_factory() as session:
         target = await load_user(session, created.id)
         membership = await session.get(OrganizationMembershipDB, created.id)
+        assert membership is not None
         with pytest.raises(LastActiveOrganizationAdminError):
             await build_lifecycle(isolated_session_factory, session).update(
                 target=target,
@@ -316,6 +318,7 @@ async def test_update_preserves_the_final_accessible_operator(
     async with isolated_session_factory() as session:
         target = await load_user(session, created.id)
         membership = await session.get(OrganizationMembershipDB, created.id)
+        assert membership is not None
         with pytest.raises(LastActiveOperatorError):
             await build_lifecycle(isolated_session_factory, session).update(
                 target=target,

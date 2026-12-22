@@ -2,7 +2,7 @@
 
 from dataclasses import dataclass
 from datetime import datetime, UTC
-from typing import cast
+from uuid import UUID
 
 from app.db.models.organization import OrganizationDB
 from app.db.models.organization_membership import OrganizationMembershipDB
@@ -39,7 +39,7 @@ class CreatedUser:
         return self.user.id
 
     @property
-    def public_id(self) -> PublicId:
+    def public_id(self) -> UUID:
         """Return the public user identifier."""
         return self.user.public_id
 
@@ -72,7 +72,7 @@ async def create_organization(
             )
         ).scalar_one()
         await db_session.commit()
-        return cast("OrganizationDB", organization)
+        return organization
 
 
 async def create_user(  # noqa: PLR0913
@@ -119,10 +119,7 @@ async def create_user(  # noqa: PLR0913
             )
         ).scalar_one()
         await db_session.commit()
-        return CreatedUser(
-            user=cast("UserDB", user),
-            membership=cast("OrganizationMembershipDB", membership),
-        )
+        return CreatedUser(user=user, membership=membership)
 
 
 async def load_user(db_session: AsyncSession, user_id: int) -> UserDB:
