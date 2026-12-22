@@ -9,6 +9,7 @@ pytest_plugins = [
     "tests.fixtures.app",
     "tests.fixtures.database",
     "tests.fixtures.session",
+    "tests.fixtures.settings",
 ]
 
 
