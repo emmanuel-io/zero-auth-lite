@@ -10,6 +10,7 @@ from pydantic.json_schema import SkipJsonSchema
 from app.api.schemas import DEFAULT_PAGE_LIMIT_MAX, reject_explicit_nulls
 from app.browser_sessions.specs import BrowserSessionSpecs
 from app.identity.organizations.types import OrganizationName
+from app.identity.users.dtos import UserSelfPatchDTO
 from app.identity.users.enums import OrganizationMembershipRole
 from app.identity.users.types import UserEmail, UserFirstName, UserLastName
 from app.oauth2.grants.types import OAuth2SessionGrantType
@@ -51,10 +52,8 @@ class CurrentUserOrganizationResponse(BaseModel):
     name: OrganizationName
 
 
-class CurrentUserProfilePatchRequest(BaseModel):
+class CurrentUserProfilePatchRequest(UserSelfPatchDTO):
     """Current-user profile patch HTTP request."""
-
-    model_config = ConfigDict(extra="forbid")
 
     email: UserEmail | SkipJsonSchema[None] = None
     first_name: UserFirstName | SkipJsonSchema[None] = None
