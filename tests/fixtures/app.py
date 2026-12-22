@@ -3,11 +3,10 @@
 
 import base64
 import os
-from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager
+from collections.abc import AsyncIterator, Iterator
 from datetime import datetime, UTC
 from pathlib import Path
-from typing import cast, TYPE_CHECKING
+from typing import TYPE_CHECKING
 
 import httpx
 import pytest
@@ -17,6 +16,7 @@ from app.db.models.organization import OrganizationDB
 from app.db.models.organization_membership import OrganizationMembershipDB
 from app.db.models.user import UserDB, UserEmailDB
 from app.identity.users.enums import OrganizationMembershipRole, UserEmailStatus
+from app.password.pwdlib_hasher import PwdlibPasswordHasher
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import ed25519
 from fastapi import FastAPI
@@ -30,7 +30,6 @@ from tests.identifiers import TEST_USER_CLIENT_ID
 
 if TYPE_CHECKING:
     from app.settings.root import Settings
-    from sqlalchemy import Table
 
 
 os.environ.setdefault(
@@ -143,93 +142,23 @@ def test_settings(
     return settings
 
 
-@asynccontextmanager
-async def _initialized_database(settings: "Settings") -> AsyncIterator[AsyncEngine]:
-    """Create the test schema on a private SQLite engine."""
-    from app.db.base import Base
-    from app.db.engine import create_engine
-    from app.db.models.browser_session import BrowserSessionDB
-    from app.db.models.captured_email import CapturedEmailDB
-    from app.db.models.notification_outbox import NotificationOutboxDB
-    from app.db.models.oauth2_authorization_code import (
-        OAuth2AuthorizationCodeDB,
-    )
-    from app.db.models.oauth2_authorization_transaction import (
-        OAuth2AuthorizationTransactionDB,
-    )
-    from app.db.models.oauth2_client import (
-        OAuth2ClientMachineOrganizationDB,
-        OAuth2ClientUserOrganizationDB,
-    )
-    from app.db.models.oauth2_device_authorization import (
-        OAuth2DeviceAuthorizationDB,
-    )
-    from app.db.models.oauth2_session import OAuth2SessionDB
-    from app.db.models.oauth2_token_state import (
-        OAuth2RefreshTokenHistoryDB,
-        OAuth2TokenStateDB,
-    )
-    from app.db.models.workflow_token import UserWorkflowTokenDB
-
-    engine = create_engine(settings.db_path, echo=settings.db_echo)
-    try:
-        async with engine.begin() as conn:
-            await conn.run_sync(
-                Base.metadata.create_all,
-                tables=cast(
-                    "list[Table]",
-                    [
-                        OrganizationDB.__table__,
-                        UserDB.__table__,
-                        OrganizationMembershipDB.__table__,
-                        UserEmailDB.__table__,
-                        BrowserSessionDB.__table__,
-                        OAuth2ClientDB.__table__,
-                        OAuth2ClientUserOrganizationDB.__table__,
-                        OAuth2ClientMachineOrganizationDB.__table__,
-                        OAuth2AuthorizationCodeDB.__table__,
-                        OAuth2AuthorizationTransactionDB.__table__,
-                        OAuth2DeviceAuthorizationDB.__table__,
-                        OAuth2SessionDB.__table__,
-                        OAuth2TokenStateDB.__table__,
-                        OAuth2RefreshTokenHistoryDB.__table__,
-                        UserWorkflowTokenDB.__table__,
-                        NotificationOutboxDB.__table__,
-                        CapturedEmailDB.__table__,
-                    ],
-                ),
-            )
-        yield engine
-    finally:
-        await engine.dispose()
-
-
-@pytest_asyncio.fixture
-async def isolated_session_factory(
+@pytest.fixture
+def app(
     test_settings: "Settings",
-) -> AsyncIterator[async_sessionmaker[AsyncSession]]:
-    """Provide real SQLite sessions for tests that exercise services directly."""
-    from app.db.engine import create_session_factory
-
-    async with _initialized_database(test_settings) as engine:
-        yield create_session_factory(engine)
-
-
-@pytest_asyncio.fixture
-async def app(test_settings: "Settings") -> AsyncIterator[FastAPI]:
+    service_engine: AsyncEngine,
+    isolated_session_factory: async_sessionmaker[AsyncSession],
+) -> Iterator[FastAPI]:
     """Create a FastAPI app with isolated test settings and a private database."""
-    from app.db.engine import create_session_factory
     from app.main import create_app
     from app.oauth2.signing.keys import get_signing_key, get_verify_key
 
     get_signing_key.cache_clear()
     get_verify_key.cache_clear()
-    test_app = create_app(test_settings)
     try:
-        async with _initialized_database(test_settings) as engine:
-            test_app.state.core_engine = engine
-            test_app.state.core_session_factory = create_session_factory(engine)
-            yield test_app
+        test_app = create_app(test_settings)
+        test_app.state.core_engine = service_engine
+        test_app.state.core_session_factory = isolated_session_factory
+        yield test_app
     finally:
         get_signing_key.cache_clear()
         get_verify_key.cache_clear()
@@ -252,22 +181,24 @@ async def client(app: FastAPI) -> AsyncIterator[httpx.AsyncClient]:
         yield async_client
 
 
-@pytest_asyncio.fixture
-async def db_session(app: FastAPI) -> AsyncIterator[AsyncSession]:
-    """Open an isolated SQLAlchemy session against the test database."""
-    async with app.state.core_session_factory() as session:
-        yield session
+@pytest.fixture
+def password_hasher() -> PwdlibPasswordHasher:
+    """Supply the canonical password hasher for direct service tests."""
+    return PwdlibPasswordHasher()
 
 
 @pytest_asyncio.fixture
-async def verified_user_credentials(app: FastAPI) -> UserCredentials:
+async def verified_user_credentials(
+    isolated_session_factory: async_sessionmaker[AsyncSession],
+    password_hasher: PwdlibPasswordHasher,
+) -> UserCredentials:
     """Create a verified active user and return its login credentials."""
     credentials = UserCredentials(
         email="admin@example.com",
         password="S3cretPass1",  # noqa: S106
     )
 
-    async with app.state.core_session_factory() as session:
+    async with isolated_session_factory() as session:
         organization = (
             await session.execute(
                 insert(OrganizationDB)
@@ -281,9 +212,7 @@ async def verified_user_credentials(app: FastAPI) -> UserCredentials:
                 .values(
                     first_name="Admin",
                     last_name="User",
-                    hashed_password=app.state.password_hasher.hash(
-                        credentials.password
-                    ),
+                    hashed_password=password_hasher.hash(credentials.password),
                     is_active=True,
                     is_operator=True,
                 )

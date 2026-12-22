@@ -15,7 +15,7 @@ from app.identity.users.errors import (
     LastActiveOrganizationAdminError,
 )
 from app.notifications.events import AccountVerificationRequested, InviteCreated
-from fastapi import FastAPI
+from sqlalchemy.ext.asyncio import async_sessionmaker, AsyncSession
 
 from .helpers import (
     build_lifecycle,
@@ -31,13 +31,17 @@ pytestmark = pytest.mark.integration
 
 @pytest.mark.asyncio
 async def test_lifecycle_creates_invited_user_and_publishes_event(
-    app: FastAPI,
+    isolated_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
     """Hash generated credentials before persisting an invited user."""
-    organization = await create_organization(app, name="Lifecycle Invite")
+    organization = await create_organization(
+        isolated_session_factory, name="Lifecycle Invite"
+    )
     publisher = FakeNotificationPublisher()
-    async with app.state.core_session_factory() as db_session:
-        lifecycle = build_lifecycle(app, db_session, publisher=publisher)
+    async with isolated_session_factory() as db_session:
+        lifecycle = build_lifecycle(
+            isolated_session_factory, db_session, publisher=publisher
+        )
         created, membership = await lifecycle.create(
             hashed_password=await lifecycle.prepare_creation_password_autonomously(),
             command=UserCreateCommand(
@@ -55,13 +59,17 @@ async def test_lifecycle_creates_invited_user_and_publishes_event(
 
 @pytest.mark.asyncio
 async def test_lifecycle_requests_verification_for_user_with_password(
-    app: FastAPI,
+    isolated_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
     """Make administrator-created credentials usable after email verification."""
-    organization = await create_organization(app, name="Lifecycle Password")
+    organization = await create_organization(
+        isolated_session_factory, name="Lifecycle Password"
+    )
     publisher = FakeNotificationPublisher()
-    async with app.state.core_session_factory() as db_session:
-        lifecycle = build_lifecycle(app, db_session, publisher=publisher)
+    async with isolated_session_factory() as db_session:
+        lifecycle = build_lifecycle(
+            isolated_session_factory, db_session, publisher=publisher
+        )
         created, _membership = await lifecycle.create(
             hashed_password=await lifecycle.prepare_creation_password_autonomously(
                 password="S3cretPass1!"  # noqa: S106
@@ -82,22 +90,26 @@ async def test_lifecycle_requests_verification_for_user_with_password(
 
 
 @pytest.mark.asyncio
-async def test_lifecycle_uses_explicit_email_update_policy(app: FastAPI) -> None:
+async def test_lifecycle_uses_explicit_email_update_policy(
+    isolated_session_factory: async_sessionmaker[AsyncSession],
+) -> None:
     """Distinguish pending self-service changes from administrator corrections."""
-    organization = await create_organization(app, name="Lifecycle Email")
+    organization = await create_organization(
+        isolated_session_factory, name="Lifecycle Email"
+    )
     verified = await create_user(
-        app,
+        isolated_session_factory,
         organization_id=organization.id,
         email="lifecycle-verified@example.com",
     )
     unverified = await create_user(
-        app,
+        isolated_session_factory,
         organization_id=organization.id,
         email="lifecycle-unverified@example.com",
         email_verified=False,
     )
-    async with app.state.core_session_factory() as db_session:
-        lifecycle = build_lifecycle(app, db_session)
+    async with isolated_session_factory() as db_session:
+        lifecycle = build_lifecycle(isolated_session_factory, db_session)
         verified_row = await load_user(db_session, verified.id)
         verified_role = await db_session.get(OrganizationMembershipDB, verified.id)
         unverified_row = await load_user(db_session, unverified.id)
@@ -122,17 +134,21 @@ async def test_lifecycle_uses_explicit_email_update_policy(app: FastAPI) -> None
 
 
 @pytest.mark.asyncio
-async def test_lifecycle_protects_last_organization_admin(app: FastAPI) -> None:
+async def test_lifecycle_protects_last_organization_admin(
+    isolated_session_factory: async_sessionmaker[AsyncSession],
+) -> None:
     """Apply the final-administrator invariant independently of the caller."""
-    organization = await create_organization(app, name="Lifecycle Last Admin")
+    organization = await create_organization(
+        isolated_session_factory, name="Lifecycle Last Admin"
+    )
     admin = await create_user(
-        app,
+        isolated_session_factory,
         organization_id=organization.id,
         email="lifecycle-admin@example.com",
         role=OrganizationMembershipRole.ADMIN,
     )
-    async with app.state.core_session_factory() as db_session:
-        lifecycle = build_lifecycle(app, db_session)
+    async with isolated_session_factory() as db_session:
+        lifecycle = build_lifecycle(isolated_session_factory, db_session)
         target = await load_user(db_session, admin.id)
         membership = await db_session.get(OrganizationMembershipDB, admin.id)
         assert membership is not None
@@ -141,17 +157,21 @@ async def test_lifecycle_protects_last_organization_admin(app: FastAPI) -> None:
 
 
 @pytest.mark.asyncio
-async def test_lifecycle_protects_last_operator(app: FastAPI) -> None:
+async def test_lifecycle_protects_last_operator(
+    isolated_session_factory: async_sessionmaker[AsyncSession],
+) -> None:
     """Preserve at least one active, verified server operator."""
-    organization = await create_organization(app, name="Lifecycle Last Operator")
+    organization = await create_organization(
+        isolated_session_factory, name="Lifecycle Last Operator"
+    )
     operator = await create_user(
-        app,
+        isolated_session_factory,
         organization_id=organization.id,
         email="lifecycle-operator@example.com",
         is_operator=True,
     )
-    async with app.state.core_session_factory() as db_session:
-        lifecycle = build_lifecycle(app, db_session)
+    async with isolated_session_factory() as db_session:
+        lifecycle = build_lifecycle(isolated_session_factory, db_session)
         target = await load_user(db_session, operator.id)
         membership = await db_session.get(OrganizationMembershipDB, operator.id)
         assert membership is not None
@@ -160,18 +180,22 @@ async def test_lifecycle_protects_last_operator(app: FastAPI) -> None:
 
 
 @pytest.mark.asyncio
-async def test_lifecycle_rejects_invitation_for_inactive_user(app: FastAPI) -> None:
+async def test_lifecycle_rejects_invitation_for_inactive_user(
+    isolated_session_factory: async_sessionmaker[AsyncSession],
+) -> None:
     """Do not publish invitations for deactivated identities."""
-    organization = await create_organization(app, name="Lifecycle Inactive Invite")
+    organization = await create_organization(
+        isolated_session_factory, name="Lifecycle Inactive Invite"
+    )
     user = await create_user(
-        app,
+        isolated_session_factory,
         organization_id=organization.id,
         email="lifecycle-inactive@example.com",
         is_active=False,
         email_verified=False,
     )
-    async with app.state.core_session_factory() as db_session:
-        lifecycle = build_lifecycle(app, db_session)
+    async with isolated_session_factory() as db_session:
+        lifecycle = build_lifecycle(isolated_session_factory, db_session)
         target = await load_user(db_session, user.id)
         with pytest.raises(InactiveUserInvitationError):
             await lifecycle.resend_invitation(target=target)
@@ -179,19 +203,23 @@ async def test_lifecycle_rejects_invitation_for_inactive_user(app: FastAPI) -> N
 
 @pytest.mark.asyncio
 async def test_lifecycle_does_not_invite_user_with_established_password(
-    app: FastAPI,
+    isolated_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
     """Do not turn an unverified password account into an invited account."""
-    organization = await create_organization(app, name="Lifecycle Password Invite")
+    organization = await create_organization(
+        isolated_session_factory, name="Lifecycle Password Invite"
+    )
     user = await create_user(
-        app,
+        isolated_session_factory,
         organization_id=organization.id,
         email="lifecycle-password-invite@example.com",
         email_verified=False,
     )
     publisher = FakeNotificationPublisher()
-    async with app.state.core_session_factory() as db_session:
-        lifecycle = build_lifecycle(app, db_session, publisher=publisher)
+    async with isolated_session_factory() as db_session:
+        lifecycle = build_lifecycle(
+            isolated_session_factory, db_session, publisher=publisher
+        )
         target = await load_user(db_session, user.id)
         await lifecycle.resend_invitation(target=target)
 
@@ -200,18 +228,24 @@ async def test_lifecycle_does_not_invite_user_with_established_password(
 
 @pytest.mark.asyncio
 async def test_empty_lifecycle_operations_have_no_security_side_effects(
-    app: FastAPI,
+    isolated_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
     """No-op updates and empty deletion requests do not revoke user authority."""
-    organization = await create_organization(app, name="No-op lifecycle")
+    organization = await create_organization(
+        isolated_session_factory, name="No-op lifecycle"
+    )
     created = await create_user(
-        app, organization_id=organization.id, email="noop@example.com"
+        isolated_session_factory,
+        organization_id=organization.id,
+        email="noop@example.com",
     )
     publisher = FakeNotificationPublisher()
-    async with app.state.core_session_factory() as session:
+    async with isolated_session_factory() as session:
         target = await load_user(session, created.id)
         membership = await session.get(OrganizationMembershipDB, created.id)
-        lifecycle = build_lifecycle(app, session, publisher=publisher)
+        lifecycle = build_lifecycle(
+            isolated_session_factory, session, publisher=publisher
+        )
         result, result_membership = await lifecycle.update(
             target=target,
             membership=membership,
@@ -236,21 +270,24 @@ async def test_empty_lifecycle_operations_have_no_security_side_effects(
     ],
 )
 async def test_update_preserves_the_final_accessible_organization_admin(
-    app: FastAPI, changes: dict[str, object]
+    isolated_session_factory: async_sessionmaker[AsyncSession],
+    changes: dict[str, object],
 ) -> None:
     """Protect administrator access before applying email or membership changes."""
-    organization = await create_organization(app, name="Final accessible admin")
+    organization = await create_organization(
+        isolated_session_factory, name="Final accessible admin"
+    )
     created = await create_user(
-        app,
+        isolated_session_factory,
         organization_id=organization.id,
         email="last-admin@example.com",
         role=OrganizationMembershipRole.ADMIN,
     )
-    async with app.state.core_session_factory() as session:
+    async with isolated_session_factory() as session:
         target = await load_user(session, created.id)
         membership = await session.get(OrganizationMembershipDB, created.id)
         with pytest.raises(LastActiveOrganizationAdminError):
-            await build_lifecycle(app, session).update(
+            await build_lifecycle(isolated_session_factory, session).update(
                 target=target,
                 membership=membership,
                 command=UserUpdateCommand(**changes),
@@ -263,21 +300,24 @@ async def test_update_preserves_the_final_accessible_organization_admin(
     "changes", [{"is_operator": False}, {"is_active": False}, {"email_verified": False}]
 )
 async def test_update_preserves_the_final_accessible_operator(
-    app: FastAPI, changes: dict[str, object]
+    isolated_session_factory: async_sessionmaker[AsyncSession],
+    changes: dict[str, object],
 ) -> None:
     """Protect the operator before any security-sensitive fields are modified."""
-    organization = await create_organization(app, name="Final accessible operator")
+    organization = await create_organization(
+        isolated_session_factory, name="Final accessible operator"
+    )
     created = await create_user(
-        app,
+        isolated_session_factory,
         organization_id=organization.id,
         email="last-operator@example.com",
         is_operator=True,
     )
-    async with app.state.core_session_factory() as session:
+    async with isolated_session_factory() as session:
         target = await load_user(session, created.id)
         membership = await session.get(OrganizationMembershipDB, created.id)
         with pytest.raises(LastActiveOperatorError):
-            await build_lifecycle(app, session).update(
+            await build_lifecycle(isolated_session_factory, session).update(
                 target=target,
                 membership=membership,
                 command=UserUpdateCommand(**changes),

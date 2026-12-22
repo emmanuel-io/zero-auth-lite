@@ -136,7 +136,7 @@ def _server_users_service(
             organization_public_id=PublicId(user.membership.organization_id),
             roles=frozenset({Role.OPERATOR, Role.ORGANIZATION_ADMIN}),
         ),
-        lifecycle=build_lifecycle(app, db_session),
+        lifecycle=build_lifecycle(app.state.core_session_factory, db_session),
     )
 
 
@@ -154,7 +154,7 @@ async def test_password_change_revokes_existing_browser_sessions(
         service = UserSelfService(
             db_session=db_session,
             user_ctx=user_context(user),
-            lifecycle=build_lifecycle(app, db_session),
+            lifecycle=build_lifecycle(app.state.core_session_factory, db_session),
         )
         await service.change_password(
             data=UserPasswordChangeDTO(
@@ -182,7 +182,7 @@ async def test_password_change_revokes_oauth2_token_family(
         service = UserSelfService(
             db_session=db_session,
             user_ctx=user_context(user),
-            lifecycle=build_lifecycle(app, db_session),
+            lifecycle=build_lifecycle(app.state.core_session_factory, db_session),
         )
         await service.change_password(
             data=UserPasswordChangeDTO(
@@ -218,7 +218,7 @@ async def test_password_change_invalidates_reset_tokens(
         service = UserSelfService(
             db_session=db_session,
             user_ctx=user_context(user),
-            lifecycle=build_lifecycle(app, db_session),
+            lifecycle=build_lifecycle(app.state.core_session_factory, db_session),
         )
         await service.change_password(
             data=UserPasswordChangeDTO(

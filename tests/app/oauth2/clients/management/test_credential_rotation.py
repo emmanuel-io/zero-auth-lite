@@ -8,8 +8,8 @@ from app.oauth2.clients.management.credential_rotation import (
 from app.oauth2.clients.management.errors import OAuth2ClientConflictError
 from app.security.principals import BrowserUserPrincipalContext
 from app.security.roles import Role
-from fastapi import FastAPI
 from sqlalchemy import select, update
+from sqlalchemy.ext.asyncio import async_sessionmaker, AsyncSession
 
 from app.oauth2.clients.management import credential_rotation
 from tests.app.oauth2.clients.helpers import CONFIDENTIAL_ID, HASHER, seed_clients
@@ -21,15 +21,15 @@ pytestmark = pytest.mark.integration
 
 @pytest.mark.asyncio
 async def test_secret_rotation_preserves_a_concurrent_replacement(
-    app: FastAPI,
+    isolated_session_factory: async_sessionmaker[AsyncSession],
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Reject a stale rotation instead of overwriting the winning secret hash."""
-    _, _, organization_id, _ = await seed_clients(app)
+    _, _, organization_id, _ = await seed_clients(isolated_session_factory)
     concurrent_secret_hash = HASHER.hash("concurrent-client-secret")
 
     async def replace_secret_while_hashing(*_args: object) -> str:
-        async with app.state.core_session_factory.begin() as concurrent_session:
+        async with isolated_session_factory.begin() as concurrent_session:
             await concurrent_session.execute(
                 update(OAuth2ClientDB)
                 .where(OAuth2ClientDB.client_id == CONFIDENTIAL_ID)
@@ -50,10 +50,10 @@ async def test_secret_rotation_preserves_a_concurrent_replacement(
         organization_public_id=PublicId(1),
         roles=frozenset({Role.OPERATOR}),
     )
-    async with app.state.core_session_factory() as db_session:
+    async with isolated_session_factory() as db_session:
         service = OAuth2ClientCredentialRotationService(
             db_session=db_session,
-            session_factory=app.state.core_session_factory,
+            session_factory=isolated_session_factory,
             password_hasher=HASHER,
         )
         with pytest.raises(OAuth2ClientConflictError):
@@ -62,7 +62,7 @@ async def test_secret_rotation_preserves_a_concurrent_replacement(
                 operator_ctx=operator_ctx,
             )
 
-    async with app.state.core_session_factory() as db_session:
+    async with isolated_session_factory() as db_session:
         stored_secret_hash = await db_session.scalar(
             select(OAuth2ClientDB.client_secret).where(
                 OAuth2ClientDB.client_id == CONFIDENTIAL_ID

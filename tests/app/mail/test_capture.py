@@ -15,9 +15,8 @@ from app.mail.schemas import EmailAddress, EmailMessage
 from app.mail.service import build_mail_provider, DisabledMailProvider
 from app.mail.settings import MailSettings
 from app.mail.smtp import SMTPMailProvider
-from fastapi import FastAPI
 from sqlalchemy import event, func, insert, select, update
-from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.ext.asyncio import async_sessionmaker, AsyncSession
 
 
 pytestmark = [pytest.mark.integration, pytest.mark.asyncio]
@@ -33,7 +32,9 @@ def _message(subject: str = "Welcome") -> EmailMessage:
     )
 
 
-async def test_provider_selection_reuses_explicit_database(app: FastAPI) -> None:
+async def test_provider_selection_reuses_explicit_database(
+    isolated_session_factory: async_sessionmaker[AsyncSession],
+) -> None:
     """Keep old SMTP construction and reject a capture without its database."""
     assert isinstance(build_mail_provider(MailSettings()), SMTPMailProvider)
     assert isinstance(
@@ -45,18 +46,20 @@ async def test_provider_selection_reuses_explicit_database(app: FastAPI) -> None
         build_mail_provider(MailSettings(provider="capture"))
     provider = build_mail_provider(
         MailSettings(provider="capture"),
-        session_factory=app.state.core_session_factory,
+        session_factory=isolated_session_factory,
     )
     assert isinstance(provider, CaptureMailProvider)
-    assert provider.session_factory is app.state.core_session_factory
+    assert provider.session_factory is isolated_session_factory
 
 
-async def test_capture_persists_effective_addresses_and_bodies(app: FastAPI) -> None:
+async def test_capture_persists_effective_addresses_and_bodies(
+    isolated_session_factory: async_sessionmaker[AsyncSession],
+) -> None:
     """Read a committed complete message through an independent session."""
     settings = MailSettings(provider="capture", reply_to_email="reply@example.com")
-    provider = CaptureMailProvider(settings, app.state.core_session_factory)
+    provider = CaptureMailProvider(settings, isolated_session_factory)
     await provider.send(_message())
-    async with app.state.core_session_factory() as session:
+    async with isolated_session_factory() as session:
         mailbox = CaptureMailbox(session)
         summaries = await mailbox.list_messages()
         assert len(summaries) == 1
@@ -81,19 +84,21 @@ async def test_capture_persists_effective_addresses_and_bodies(app: FastAPI) -> 
         }
     )
     await provider.send(explicit)
-    async with app.state.core_session_factory() as session:
+    async with isolated_session_factory() as session:
         newest = (await CaptureMailbox(session).list_messages())[0]
         assert newest.sender == explicit.from_email
         assert newest.reply_to == explicit.reply_to
 
 
-async def test_capture_count_eviction_and_cursor_listing(app: FastAPI) -> None:
+async def test_capture_count_eviction_and_cursor_listing(
+    isolated_session_factory: async_sessionmaker[AsyncSession],
+) -> None:
     """Keep newest deliveries, paginate deterministically, and bound reads."""
     settings = MailSettings(provider="capture", capture={"max_messages": 3})
-    provider = CaptureMailProvider(settings, app.state.core_session_factory)
+    provider = CaptureMailProvider(settings, isolated_session_factory)
     for number in range(5):
         await provider.send(_message(str(number)))
-    async with app.state.core_session_factory() as session:
+    async with isolated_session_factory() as session:
         mailbox = CaptureMailbox(session)
         first = await mailbox.list_messages(limit=2)
         second = await mailbox.list_messages(limit=2, before_id=first[-1].id)
@@ -107,42 +112,42 @@ async def test_capture_count_eviction_and_cursor_listing(app: FastAPI) -> None:
     # Reducing the configured bound is enforced on the next delivery too.
     await CaptureMailProvider(
         MailSettings(provider="capture", capture={"max_messages": 1}),
-        app.state.core_session_factory,
+        isolated_session_factory,
     ).send(_message("last"))
-    async with app.state.core_session_factory() as session:
+    async with isolated_session_factory() as session:
         assert [
             row.subject for row in await CaptureMailbox(session).list_messages()
         ] == ["last"]
 
 
 async def test_capture_utf8_bound_includes_envelope_and_is_inclusive(
-    app: FastAPI,
+    isolated_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
     """Reject by encoded bytes before opening a write transaction."""
     message = _message()
     size = len(resolve_message(message, MailSettings()).model_dump_json().encode())
     provider = CaptureMailProvider(
         MailSettings(provider="capture", capture={"max_message_bytes": size}),
-        app.state.core_session_factory,
+        isolated_session_factory,
     )
     await provider.send(message)
     too_small = CaptureMailProvider(
         MailSettings(provider="capture", capture={"max_message_bytes": size - 1}),
-        app.state.core_session_factory,
+        isolated_session_factory,
     )
     with pytest.raises(CapturedMessageTooLargeError):
         await too_small.send(message)
-    async with app.state.core_session_factory() as session:
+    async with isolated_session_factory() as session:
         assert len(await CaptureMailbox(session).list_messages()) == 1
 
 
 async def test_failed_capture_commit_rolls_back_eviction_and_insert(
-    app: FastAPI,
+    isolated_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
     """Never acknowledge an uncommitted capture or evict prior mail on failure."""
     provider = CaptureMailProvider(
         MailSettings(provider="capture", capture={"max_messages": 1}),
-        app.state.core_session_factory,
+        isolated_session_factory,
     )
     await provider.send(_message("original"))
     with (
@@ -150,20 +155,22 @@ async def test_failed_capture_commit_rolls_back_eviction_and_insert(
         pytest.raises(RuntimeError, match="commit failed"),
     ):
         await provider.send(_message("rolled back"))
-    async with app.state.core_session_factory() as session:
+    async with isolated_session_factory() as session:
         assert [
             row.subject for row in await CaptureMailbox(session).list_messages()
         ] == ["original"]
     await provider.send(_message("retry"))
-    async with app.state.core_session_factory() as session:
+    async with isolated_session_factory() as session:
         assert [
             row.subject for row in await CaptureMailbox(session).list_messages()
         ] == ["retry"]
 
 
-async def test_expired_mail_is_hidden_and_cleanup_drains_batches(app: FastAPI) -> None:
+async def test_expired_mail_is_hidden_and_cleanup_drains_batches(
+    isolated_session_factory: async_sessionmaker[AsyncSession],
+) -> None:
     """Hide expiration at its boundary and physically delete it incrementally."""
-    factory = app.state.core_session_factory
+    factory = isolated_session_factory
     provider = CaptureMailProvider(MailSettings(provider="capture"), factory)
     for _ in range(5):
         await provider.send(_message())
@@ -200,10 +207,10 @@ async def test_expired_mail_is_hidden_and_cleanup_drains_batches(app: FastAPI) -
 
 
 async def test_cleanup_honors_stop_between_commits_and_overlaps_delivery(
-    app: FastAPI,
+    isolated_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
     """Yield after each batch, leaving remaining work safe for a later poll."""
-    factory = app.state.core_session_factory
+    factory = isolated_session_factory
     provider = CaptureMailProvider(MailSettings(provider="capture"), factory)
     for _ in range(5):
         await provider.send(_message())
@@ -237,10 +244,10 @@ async def test_cleanup_honors_stop_between_commits_and_overlaps_delivery(
 
 
 async def test_large_count_reduction_commits_bounded_eviction_batches(
-    app: FastAPI,
+    isolated_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
     """Reduce a populated mailbox in short transactions before accepting new mail."""
-    factory = app.state.core_session_factory
+    factory = isolated_session_factory
     now = datetime.now(UTC)
     async with factory() as session:
         await session.execute(
@@ -278,12 +285,14 @@ async def test_large_count_reduction_commits_bounded_eviction_batches(
         ] == ["new"]
 
 
-async def test_concurrent_deliveries_preserve_count_bound(app: FastAPI) -> None:
+async def test_concurrent_deliveries_preserve_count_bound(
+    isolated_session_factory: async_sessionmaker[AsyncSession],
+) -> None:
     """Serialize short SQLite write transactions without a custom concurrency layer."""
     provider = CaptureMailProvider(
         MailSettings(provider="capture", capture={"max_messages": 3}),
-        app.state.core_session_factory,
+        isolated_session_factory,
     )
     await asyncio.gather(*(provider.send(_message(str(number))) for number in range(8)))
-    async with app.state.core_session_factory() as session:
+    async with isolated_session_factory() as session:
         assert len(await CaptureMailbox(session).list_messages()) == 3  # noqa: PLR2004

@@ -13,7 +13,7 @@ from app.oauth2.clients.management.machine_organization_access import (
 )
 from app.security.principals import BrowserUserPrincipalContext
 from app.security.roles import Role
-from fastapi import FastAPI
+from sqlalchemy.ext.asyncio import async_sessionmaker, AsyncSession
 
 from tests.app.oauth2.clients.helpers import seed_clients
 from tests.identifiers import (
@@ -28,11 +28,13 @@ pytestmark = pytest.mark.integration
 
 @pytest.mark.asyncio
 async def test_client_administration_direct_persistence_branches(
-    app: FastAPI,
+    isolated_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
     """Exercise machine-organization assignments and validation."""
 
-    _, _, first_organization_id, second_organization_id = await seed_clients(app)
+    _, _, first_organization_id, second_organization_id = await seed_clients(
+        isolated_session_factory
+    )
     ctx = BrowserUserPrincipalContext(
         user_id=1,
         organization_id=first_organization_id,
@@ -41,7 +43,7 @@ async def test_client_administration_direct_persistence_branches(
         organization_public_id=PublicId(1),
         roles=frozenset({Role.OPERATOR}),
     )
-    async with app.state.core_session_factory() as session:
+    async with isolated_session_factory() as session:
         machine_organization_service = OAuth2ClientMachineOrganizationAccessService(
             db_session=session
         )

@@ -7,9 +7,10 @@ from app.db.models.organization import OrganizationDB
 from app.db.models.organization_membership import OrganizationMembershipDB
 from app.db.models.user import UserDB, UserEmailDB
 from app.identity.users.enums import OrganizationMembershipRole
-from fastapi import FastAPI
+from app.password.pwdlib_hasher import PwdlibPasswordHasher
 from pydantic import SecretStr
 from sqlalchemy import func, insert, select
+from sqlalchemy.ext.asyncio import async_sessionmaker, AsyncSession
 
 from tests.identifiers import format_public_id as format_organization_id
 
@@ -20,7 +21,8 @@ EXPECTED_ORGANIZATION_COUNT_WITH_COLLISIONS = 3
 
 @pytest.mark.asyncio
 async def test_bootstrap_creates_own_organization_when_display_names_collide(
-    app: FastAPI,
+    isolated_session_factory: async_sessionmaker[AsyncSession],
+    password_hasher: PwdlibPasswordHasher,
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     """Treat the bootstrap organization name as a non-unique display label."""
@@ -29,7 +31,7 @@ async def test_bootstrap_creates_own_organization_when_display_names_collide(
         operator_password=SecretStr("Bootstrap-Pass1!"),
         organization_name="Shared name",
     )
-    async with app.state.core_session_factory() as db_session:
+    async with isolated_session_factory() as db_session:
         await db_session.execute(
             insert(OrganizationDB),
             [{"name": "Shared name"}, {"name": "Shared name"}],
@@ -39,7 +41,7 @@ async def test_bootstrap_creates_own_organization_when_display_names_collide(
         await bootstrap_operator_user(
             db_session=db_session,
             settings=settings,
-            password_hasher=app.state.password_hasher,
+            password_hasher=password_hasher,
         )
         organization_count = await db_session.scalar(
             select(func.count()).select_from(OrganizationDB)
@@ -73,22 +75,25 @@ async def test_bootstrap_creates_own_organization_when_display_names_collide(
 
 
 @pytest.mark.asyncio
-async def test_bootstrap_is_idempotent_after_the_first_user(app: FastAPI) -> None:
+async def test_bootstrap_is_idempotent_after_the_first_user(
+    isolated_session_factory: async_sessionmaker[AsyncSession],
+    password_hasher: PwdlibPasswordHasher,
+) -> None:
     """Skip subsequent bootstrap attempts once one user exists."""
     settings = BootstrapSettings(
         operator_email="bootstrap@example.com",
         operator_password=SecretStr("Bootstrap-Pass1!"),
     )
-    async with app.state.core_session_factory() as db_session:
+    async with isolated_session_factory() as db_session:
         await bootstrap_operator_user(
             db_session=db_session,
             settings=settings,
-            password_hasher=app.state.password_hasher,
+            password_hasher=password_hasher,
         )
         await bootstrap_operator_user(
             db_session=db_session,
             settings=settings,
-            password_hasher=app.state.password_hasher,
+            password_hasher=password_hasher,
         )
         organization_count = await db_session.scalar(
             select(func.count()).select_from(OrganizationDB)

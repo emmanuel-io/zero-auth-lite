@@ -18,7 +18,7 @@ from app.security.organization_security_session_authorization import (
     OrganizationSecuritySessionAuthorizationService,
 )
 from app.security.principals import OAuth2ClientPrincipalContext
-from fastapi import FastAPI
+from sqlalchemy.ext.asyncio import async_sessionmaker, AsyncSession
 
 from tests.identifiers import deterministic_uuid, PublicId
 
@@ -29,7 +29,9 @@ pytestmark = pytest.mark.integration
 
 
 @pytest.mark.asyncio
-async def test_client_organization_policy_decision_branches(app: FastAPI) -> None:
+async def test_client_organization_policy_decision_branches(
+    isolated_session_factory: async_sessionmaker[AsyncSession],
+) -> None:
     """Cover unrestricted, selected, missing, disabled, and wrong-principal paths."""
 
     (
@@ -37,8 +39,8 @@ async def test_client_organization_policy_decision_branches(app: FastAPI) -> Non
         confidential_id,
         allowed_organization_id,
         denied_organization_id,
-    ) = await seed_clients(app)
-    async with app.state.core_session_factory() as session:
+    ) = await seed_clients(isolated_session_factory)
+    async with isolated_session_factory() as session:
         session.add_all(
             [
                 OAuth2ClientUserOrganizationDB(

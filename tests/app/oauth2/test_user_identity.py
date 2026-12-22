@@ -2,8 +2,7 @@
 
 import pytest
 from app.oauth2.user_identity import load_eligible_oauth2_user_identity
-from fastapi import FastAPI
-from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.ext.asyncio import async_sessionmaker, AsyncSession
 
 from tests.app.identity.services.helpers import create_organization, create_user
 
@@ -13,12 +12,14 @@ pytestmark = pytest.mark.integration
 
 @pytest.mark.asyncio
 async def test_loads_active_verified_user_in_expected_organization(
-    app: FastAPI, db_session: AsyncSession
+    isolated_session_factory: async_sessionmaker[AsyncSession], db_session: AsyncSession
 ) -> None:
     """Return the canonical identity when every OAuth2 invariant holds."""
-    organization = await create_organization(app, name="Eligible Organization")
+    organization = await create_organization(
+        isolated_session_factory, name="Eligible Organization"
+    )
     user = await create_user(
-        app,
+        isolated_session_factory,
         organization_id=organization.id,
         email="eligible@example.com",
     )
@@ -50,13 +51,17 @@ async def test_rejects_missing_user(
 
 @pytest.mark.asyncio
 async def test_rejects_user_from_another_organization(
-    app: FastAPI, db_session: AsyncSession
+    isolated_session_factory: async_sessionmaker[AsyncSession], db_session: AsyncSession
 ) -> None:
     """Bind OAuth2 user authority to the expected organization."""
-    organization = await create_organization(app, name="Member Organization")
-    other_organization = await create_organization(app, name="Other Organization")
+    organization = await create_organization(
+        isolated_session_factory, name="Member Organization"
+    )
+    other_organization = await create_organization(
+        isolated_session_factory, name="Other Organization"
+    )
     user = await create_user(
-        app,
+        isolated_session_factory,
         organization_id=organization.id,
         email="wrong-organization@example.com",
     )
@@ -71,11 +76,15 @@ async def test_rejects_user_from_another_organization(
 
 
 @pytest.mark.asyncio
-async def test_rejects_inactive_user(app: FastAPI, db_session: AsyncSession) -> None:
+async def test_rejects_inactive_user(
+    isolated_session_factory: async_sessionmaker[AsyncSession], db_session: AsyncSession
+) -> None:
     """Exclude inactive users from OAuth2 authority."""
-    organization = await create_organization(app, name="Inactive Organization")
+    organization = await create_organization(
+        isolated_session_factory, name="Inactive Organization"
+    )
     user = await create_user(
-        app,
+        isolated_session_factory,
         organization_id=organization.id,
         email="inactive@example.com",
         is_active=False,
@@ -91,11 +100,15 @@ async def test_rejects_inactive_user(app: FastAPI, db_session: AsyncSession) -> 
 
 
 @pytest.mark.asyncio
-async def test_rejects_unverified_user(app: FastAPI, db_session: AsyncSession) -> None:
+async def test_rejects_unverified_user(
+    isolated_session_factory: async_sessionmaker[AsyncSession], db_session: AsyncSession
+) -> None:
     """Exclude users without a verified current email from OAuth2 authority."""
-    organization = await create_organization(app, name="Unverified Organization")
+    organization = await create_organization(
+        isolated_session_factory, name="Unverified Organization"
+    )
     user = await create_user(
-        app,
+        isolated_session_factory,
         organization_id=organization.id,
         email="unverified@example.com",
         email_verified=False,

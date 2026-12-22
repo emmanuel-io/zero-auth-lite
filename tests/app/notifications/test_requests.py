@@ -11,8 +11,8 @@ from app.notifications.events import (
     PasswordResetRequested,
 )
 from app.notifications.requests import AuthNotificationRequestService
-from fastapi import FastAPI
 from sqlalchemy import insert
+from sqlalchemy.ext.asyncio import async_sessionmaker, AsyncSession
 
 
 pytestmark = pytest.mark.integration
@@ -31,10 +31,12 @@ class FakeNotificationPublisher:
 
 
 @pytest.mark.asyncio
-async def test_requests_bind_events_to_the_current_account(app: FastAPI) -> None:
+async def test_requests_bind_events_to_the_current_account(
+    isolated_session_factory: async_sessionmaker[AsyncSession],
+) -> None:
     """Capture both the stable account identifier and its expected email."""
     publisher = FakeNotificationPublisher()
-    async with app.state.core_session_factory() as session:
+    async with isolated_session_factory() as session:
         organization_id = await session.scalar(
             insert(OrganizationDB)
             .values(name="Request Organization")
@@ -86,10 +88,12 @@ async def test_requests_bind_events_to_the_current_account(app: FastAPI) -> None
 
 
 @pytest.mark.asyncio
-async def test_unknown_email_keeps_request_opaque_without_event(app: FastAPI) -> None:
+async def test_unknown_email_keeps_request_opaque_without_event(
+    isolated_session_factory: async_sessionmaker[AsyncSession],
+) -> None:
     """Silently ignore an unknown address so adapters can return the same response."""
     publisher = FakeNotificationPublisher()
-    async with app.state.core_session_factory() as session:
+    async with isolated_session_factory() as session:
         requests = AuthNotificationRequestService(
             db_session=session,
             notification_publisher=publisher,

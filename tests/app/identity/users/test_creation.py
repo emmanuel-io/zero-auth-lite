@@ -9,18 +9,20 @@ from app.db.models.user import UserDB, UserEmailDB
 from app.identity.users.commands import UserCreateCommand, UserOnboardingMode
 from app.identity.users.creation import create_user_identity
 from app.identity.users.enums import OrganizationMembershipRole, UserEmailStatus
-from fastapi import FastAPI
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
+from sqlalchemy.ext.asyncio import async_sessionmaker, AsyncSession
 
 
 pytestmark = pytest.mark.integration
 TEST_PASSWORD_HASH = "stored-password-hash"  # noqa: S105
 
 
-async def _create_organization(app: FastAPI, *, name: str) -> OrganizationDB:
+async def _create_organization(
+    isolated_session_factory: async_sessionmaker[AsyncSession], *, name: str
+) -> OrganizationDB:
     """Persist an organization required by identity creation."""
-    async with app.state.core_session_factory() as session:
+    async with isolated_session_factory() as session:
         organization = OrganizationDB(name=name)
         session.add(organization)
         await session.commit()
@@ -30,11 +32,13 @@ async def _create_organization(app: FastAPI, *, name: str) -> OrganizationDB:
 @pytest.mark.asyncio
 @pytest.mark.parametrize("email_verified", [False, True])
 async def test_create_user_identity_persists_required_rows(
-    app: FastAPI, *, email_verified: bool
+    isolated_session_factory: async_sessionmaker[AsyncSession], *, email_verified: bool
 ) -> None:
     """Create the user, membership, and correctly verified current email."""
-    organization = await _create_organization(app, name=f"Creation {email_verified}")
-    async with app.state.core_session_factory() as session:
+    organization = await _create_organization(
+        isolated_session_factory, name=f"Creation {email_verified}"
+    )
+    async with isolated_session_factory() as session:
         user, membership, user_email = await create_user_identity(
             session,
             command=UserCreateCommand(
@@ -71,10 +75,14 @@ async def test_create_user_identity_persists_required_rows(
 
 
 @pytest.mark.asyncio
-async def test_create_user_identity_does_not_commit(app: FastAPI) -> None:
+async def test_create_user_identity_does_not_commit(
+    isolated_session_factory: async_sessionmaker[AsyncSession],
+) -> None:
     """Leave commit ownership with the calling service."""
-    organization = await _create_organization(app, name="Creation Rollback")
-    async with app.state.core_session_factory() as session:
+    organization = await _create_organization(
+        isolated_session_factory, name="Creation Rollback"
+    )
+    async with isolated_session_factory() as session:
         await create_user_identity(
             session,
             command=UserCreateCommand(
@@ -85,7 +93,7 @@ async def test_create_user_identity_does_not_commit(app: FastAPI) -> None:
             hashed_password=TEST_PASSWORD_HASH,
         )
 
-    async with app.state.core_session_factory() as session:
+    async with isolated_session_factory() as session:
         persisted_email = await session.scalar(
             select(UserEmailDB).where(
                 UserEmailDB.normalized_email == "creation-rollback@example.com"
@@ -96,15 +104,19 @@ async def test_create_user_identity_does_not_commit(app: FastAPI) -> None:
 
 
 @pytest.mark.asyncio
-async def test_create_user_identity_propagates_email_collision(app: FastAPI) -> None:
+async def test_create_user_identity_propagates_email_collision(
+    isolated_session_factory: async_sessionmaker[AsyncSession],
+) -> None:
     """Let the calling service translate an integrity collision."""
-    organization = await _create_organization(app, name="Creation Collision")
+    organization = await _create_organization(
+        isolated_session_factory, name="Creation Collision"
+    )
     command = UserCreateCommand(
         organization_id=organization.id,
         email="creation-collision@example.com",
         onboarding=UserOnboardingMode.INVITATION,
     )
-    async with app.state.core_session_factory() as session:
+    async with isolated_session_factory() as session:
         await create_user_identity(
             session,
             command=command,
@@ -112,7 +124,7 @@ async def test_create_user_identity_propagates_email_collision(app: FastAPI) -> 
         )
         await session.commit()
 
-    async with app.state.core_session_factory() as session:
+    async with isolated_session_factory() as session:
         with pytest.raises(IntegrityError):
             async with session.begin_nested():
                 await create_user_identity(

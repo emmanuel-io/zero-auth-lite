@@ -9,9 +9,8 @@ from app.identity.services.organization_metadata import OrganizationMetadataServ
 from app.identity.services.server_organizations import ServerOrganizationsService
 from app.security.principals import BrowserUserPrincipalContext
 from app.security.roles import Role
-from fastapi import FastAPI
 from sqlalchemy import func, insert, select
-from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.ext.asyncio import async_sessionmaker, AsyncSession
 
 from tests.identifiers import PublicId
 
@@ -61,9 +60,11 @@ def operator_service(
 
 
 @pytest.mark.asyncio
-async def test_get_organization_returns_current_organization(app: FastAPI) -> None:
+async def test_get_organization_returns_current_organization(
+    isolated_session_factory: async_sessionmaker[AsyncSession],
+) -> None:
     """Return the organization selected by the current principal."""
-    async with app.state.core_session_factory() as db_session:
+    async with isolated_session_factory() as db_session:
         organization = (
             await db_session.execute(
                 insert(OrganizationDB)
@@ -83,9 +84,11 @@ async def test_get_organization_returns_current_organization(app: FastAPI) -> No
 
 
 @pytest.mark.asyncio
-async def test_get_organization_raises_when_missing(app: FastAPI) -> None:
+async def test_get_organization_raises_when_missing(
+    isolated_session_factory: async_sessionmaker[AsyncSession],
+) -> None:
     """Raise when the current organization no longer exists."""
-    async with app.state.core_session_factory() as db_session:
+    async with isolated_session_factory() as db_session:
         service = organization_service(
             db_session,
             organization_id=999999,
@@ -95,14 +98,16 @@ async def test_get_organization_raises_when_missing(app: FastAPI) -> None:
 
 
 @pytest.mark.asyncio
-async def test_create_organization_leaves_commit_to_the_caller(app: FastAPI) -> None:
+async def test_create_organization_leaves_commit_to_the_caller(
+    isolated_session_factory: async_sessionmaker[AsyncSession],
+) -> None:
     """Allow a caller-owned transaction to roll back organization creation."""
-    async with app.state.core_session_factory() as db_session:
+    async with isolated_session_factory() as db_session:
         service = operator_service(db_session, organization_id=1)
         await service.create(dto=OrganizationCreateDTO(name="Composed Organization"))
         await db_session.rollback()
 
-    async with app.state.core_session_factory() as db_session:
+    async with isolated_session_factory() as db_session:
         count = await db_session.scalar(
             select(func.count())
             .select_from(OrganizationDB)
@@ -112,9 +117,11 @@ async def test_create_organization_leaves_commit_to_the_caller(app: FastAPI) -> 
 
 
 @pytest.mark.asyncio
-async def test_organizations_can_share_the_same_name(app: FastAPI) -> None:
+async def test_organizations_can_share_the_same_name(
+    isolated_session_factory: async_sessionmaker[AsyncSession],
+) -> None:
     """Treat organization names as display labels rather than identifiers."""
-    async with app.state.core_session_factory() as db_session:
+    async with isolated_session_factory() as db_session:
         current_organization = (
             await db_session.execute(
                 insert(OrganizationDB)
@@ -132,7 +139,7 @@ async def test_organizations_can_share_the_same_name(app: FastAPI) -> None:
         await db_session.commit()
 
     assert updated.name == "Shared name"
-    async with app.state.core_session_factory() as db_session:
+    async with isolated_session_factory() as db_session:
         count = await db_session.scalar(
             select(func.count())
             .select_from(OrganizationDB)
@@ -143,10 +150,10 @@ async def test_organizations_can_share_the_same_name(app: FastAPI) -> None:
 
 @pytest.mark.asyncio
 async def test_organization_integrity_error_preserves_callers_transaction(
-    app: FastAPI,
+    isolated_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
     """Rollback only an update rejected by a database invariant."""
-    async with app.state.core_session_factory() as db_session:
+    async with isolated_session_factory() as db_session:
         current_organization = (
             await db_session.execute(
                 insert(OrganizationDB)
@@ -166,7 +173,7 @@ async def test_organization_integrity_error_preserves_callers_transaction(
             await service.update(dto=invalid_update)
         await db_session.commit()
 
-    async with app.state.core_session_factory() as db_session:
+    async with isolated_session_factory() as db_session:
         names = set(await db_session.scalars(select(OrganizationDB.name)))
     assert "Current organization" in names
     assert "Caller-owned organization" in names
@@ -175,12 +182,12 @@ async def test_organization_integrity_error_preserves_callers_transaction(
 @pytest.mark.asyncio
 @pytest.mark.parametrize("surface", ["organization", "operator"])
 async def test_organization_update_is_reversible_when_refresh_fails(
-    app: FastAPI,
+    isolated_session_factory: async_sessionmaker[AsyncSession],
     monkeypatch: pytest.MonkeyPatch,
     surface: str,
 ) -> None:
     """Leave a failed update reversible by the caller-owned transaction."""
-    async with app.state.core_session_factory() as db_session:
+    async with isolated_session_factory() as db_session:
         organization = (
             await db_session.execute(
                 insert(OrganizationDB)
@@ -216,7 +223,7 @@ async def test_organization_update_is_reversible_when_refresh_fails(
             await update
         await db_session.rollback()
 
-    async with app.state.core_session_factory() as db_session:
+    async with isolated_session_factory() as db_session:
         persisted_name = await db_session.scalar(
             select(OrganizationDB.name).where(OrganizationDB.id == organization_id)
         )
@@ -227,10 +234,10 @@ async def test_organization_update_is_reversible_when_refresh_fails(
 @pytest.mark.negative
 @pytest.mark.parametrize("operation", ["read", "update"])
 async def test_organization_metadata_requires_organization_admin_role(
-    app: FastAPI, operation: str
+    isolated_session_factory: async_sessionmaker[AsyncSession], operation: str
 ) -> None:
     """Keep organization-admin enforcement inside the service boundary."""
-    async with app.state.core_session_factory() as db_session:
+    async with isolated_session_factory() as db_session:
         service = OrganizationMetadataService(
             db_session=db_session,
             actor_ctx=BrowserUserPrincipalContext(

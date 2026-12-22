@@ -6,7 +6,7 @@ from app.identity.services.server_users import ServerUsersService
 from app.identity.users.criteria import ServerUserSearchCriteriaDTO
 from app.identity.users.dtos import ServerUserCreateDTO
 from app.security.roles import Role
-from fastapi import FastAPI
+from sqlalchemy.ext.asyncio import async_sessionmaker, AsyncSession
 
 from tests.identifiers import PublicId
 
@@ -18,26 +18,28 @@ EXPECTED_USER_COUNT = 2
 
 
 @pytest.mark.asyncio
-async def test_operator_service_searches_across_organizations(app: FastAPI) -> None:
+async def test_operator_service_searches_across_organizations(
+    isolated_session_factory: async_sessionmaker[AsyncSession],
+) -> None:
     """Return organization identifiers without per-user follow-up queries."""
-    first = await create_organization(app, name="Operator First")
-    second = await create_organization(app, name="Operator Second")
+    first = await create_organization(isolated_session_factory, name="Operator First")
+    second = await create_organization(isolated_session_factory, name="Operator Second")
     actor = await create_user(
-        app,
+        isolated_session_factory,
         organization_id=first.id,
         email="operator-actor@example.com",
         is_operator=True,
     )
     target = await create_user(
-        app,
+        isolated_session_factory,
         organization_id=second.id,
         email="operator-target@example.com",
     )
-    async with app.state.core_session_factory() as db_session:
+    async with isolated_session_factory() as db_session:
         service = ServerUsersService(
             db_session=db_session,
             actor_ctx=user_context(actor, role=Role.OPERATOR),
-            lifecycle=build_lifecycle(app, db_session),
+            lifecycle=build_lifecycle(isolated_session_factory, db_session),
         )
         page = await service.search(criteria=ServerUserSearchCriteriaDTO())
         stable_page = await service.search(
@@ -53,40 +55,50 @@ async def test_operator_service_searches_across_organizations(app: FastAPI) -> N
 
 
 @pytest.mark.asyncio
-async def test_operator_service_requires_operator_role(app: FastAPI) -> None:
+async def test_operator_service_requires_operator_role(
+    isolated_session_factory: async_sessionmaker[AsyncSession],
+) -> None:
     """Reject direct global administration by an ordinary user."""
-    organization = await create_organization(app, name="Operator Guard")
+    organization = await create_organization(
+        isolated_session_factory, name="Operator Guard"
+    )
     actor = await create_user(
-        app,
+        isolated_session_factory,
         organization_id=organization.id,
         email="operator-ordinary@example.com",
     )
-    async with app.state.core_session_factory() as db_session:
+    async with isolated_session_factory() as db_session:
         service = ServerUsersService(
             db_session=db_session,
             actor_ctx=user_context(actor),
-            lifecycle=build_lifecycle(app, db_session),
+            lifecycle=build_lifecycle(isolated_session_factory, db_session),
         )
         with pytest.raises(ForbiddenOperationError):
             await service.search(criteria=ServerUserSearchCriteriaDTO())
 
 
 @pytest.mark.asyncio
-async def test_operator_service_selects_target_organization(app: FastAPI) -> None:
+async def test_operator_service_selects_target_organization(
+    isolated_session_factory: async_sessionmaker[AsyncSession],
+) -> None:
     """Resolve only public organization identifiers at the operator boundary."""
-    first = await create_organization(app, name="Operator Actor Organization")
-    target = await create_organization(app, name="Operator Target Organization")
+    first = await create_organization(
+        isolated_session_factory, name="Operator Actor Organization"
+    )
+    target = await create_organization(
+        isolated_session_factory, name="Operator Target Organization"
+    )
     actor = await create_user(
-        app,
+        isolated_session_factory,
         organization_id=first.id,
         email="operator-create@example.com",
         is_operator=True,
     )
-    async with app.state.core_session_factory() as db_session:
+    async with isolated_session_factory() as db_session:
         service = ServerUsersService(
             db_session=db_session,
             actor_ctx=user_context(actor, role=Role.OPERATOR),
-            lifecycle=build_lifecycle(app, db_session),
+            lifecycle=build_lifecycle(isolated_session_factory, db_session),
         )
         created = await service.create(
             dto=ServerUserCreateDTO(
@@ -99,25 +111,29 @@ async def test_operator_service_selects_target_organization(app: FastAPI) -> Non
 
 
 @pytest.mark.asyncio
-async def test_operator_service_returns_session_target(app: FastAPI) -> None:
+async def test_operator_service_returns_session_target(
+    isolated_session_factory: async_sessionmaker[AsyncSession],
+) -> None:
     """Return the internal identifier and email in one authorized lookup."""
-    organization = await create_organization(app, name="Operator Session Target")
+    organization = await create_organization(
+        isolated_session_factory, name="Operator Session Target"
+    )
     actor = await create_user(
-        app,
+        isolated_session_factory,
         organization_id=organization.id,
         email="operator-session-actor@example.com",
         is_operator=True,
     )
     target = await create_user(
-        app,
+        isolated_session_factory,
         organization_id=organization.id,
         email="operator-session-target@example.com",
     )
-    async with app.state.core_session_factory() as db_session:
+    async with isolated_session_factory() as db_session:
         service = ServerUsersService(
             db_session=db_session,
             actor_ctx=user_context(actor, role=Role.OPERATOR),
-            lifecycle=build_lifecycle(app, db_session),
+            lifecycle=build_lifecycle(isolated_session_factory, db_session),
         )
         session_target = await service.get_session_target(
             user_id=PublicId(target.public_id)
