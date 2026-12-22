@@ -26,8 +26,10 @@ control-plane APIs are application-owned contracts under `/api/v1`.
 | `/oauth2`, `/.well-known/*` | OAuth2/OIDC protocols | Endpoint-specific | Required only for cookie-authenticated browser decisions |
 | `/`, `/login`, `/consent`, workflow pages | Built-in web presentation | Anonymous or browser session | Hidden form token plus origin validation for state-changing forms |
 
-Server support routes are mounted independently from the optional application
-and protocol surfaces:
+Health routes are always available. Documentation routes are public by
+default. Set `ZA_APP__OPENAPI_ENABLED=false` to disable the four documentation
+routes while retaining health and the configured application and protocol
+surfaces.
 
 | Method | Path | Authentication | Success | Purpose |
 | --- | --- | --- | --- | --- |

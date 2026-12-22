@@ -40,12 +40,13 @@ with `AppError` under `app/core/errors/` because domain exceptions, FastAPI
 handlers, and OpenAPI adapters must serialize and document the same payload.
 Routes still declare explicitly which application error classes they expose.
 
-Service inputs and outputs live in feature-local `dtos.py` modules. Every
-service transfer object ends in `DTO`; supporting protocols, enums, and
-principal contexts keep names that describe their role. A versioned route
-converts its request schema to a DTO before calling a service and exposes a
-response schema rather than returning a service type as its public contract.
-Services do not import modules under `app/api/`.
+Use ordinary typed parameters when a few validated values express the service
+operation. Structured inputs and results that carry a service contract or
+validation rules live in feature-local `dtos.py` modules. Every service
+transfer object ends in `DTO`. Supporting protocols, enums, and principal
+contexts keep names that describe their role. A versioned route maps its
+request schema to those parameters or a DTO and exposes a separate HTTP
+response schema. Services remain independent of `app/api/`.
 
 An actor-neutral lifecycle mutation may normalize several actor-specific DTOs
 into one feature-local command. These immutable `*Command` models live in a
