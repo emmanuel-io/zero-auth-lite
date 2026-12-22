@@ -8,7 +8,7 @@ from app.settings.root import Settings
 from fastapi import FastAPI
 
 
-pytestmark = pytest.mark.unit
+pytestmark = pytest.mark.contract
 DEFAULT_PAGE_LIMIT = 20
 MAX_PAGE_LIMIT = 100
 

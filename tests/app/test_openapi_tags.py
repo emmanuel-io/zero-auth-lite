@@ -14,7 +14,7 @@ from app.settings.ui import (
 )
 
 
-pytestmark = pytest.mark.unit
+pytestmark = pytest.mark.contract
 
 HTTP_METHODS = {"delete", "get", "head", "options", "patch", "post", "put", "trace"}
 

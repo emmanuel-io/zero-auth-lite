@@ -8,6 +8,7 @@ from app.settings.root import Settings
 from starlette.status import HTTP_200_OK, HTTP_404_NOT_FOUND
 
 
+@pytest.mark.contract
 @pytest.mark.asyncio
 async def test_openapi_exposure_can_be_disabled() -> None:
     """Hide the documentation endpoints while preserving ordinary routing."""

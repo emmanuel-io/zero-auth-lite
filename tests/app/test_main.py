@@ -24,7 +24,7 @@ from starlette.requests import Request
 from starlette.routing import NoMatchFound
 
 
-pytestmark = pytest.mark.unit
+pytestmark = pytest.mark.contract
 EXTERNAL_LOGIN_URL = "https://frontend.test/login"
 
 
