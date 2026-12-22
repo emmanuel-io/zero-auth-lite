@@ -23,7 +23,7 @@ from fastapi import FastAPI
 from sqlalchemy import insert
 
 from tests.fixtures.app import open_test_client
-from tests.fixtures.auth import UserCredentials
+from tests.fixtures.auth import UserCredentials, VERIFIED_USER_CREDENTIALS
 from tests.fixtures.database import require_closed_template
 from tests.fixtures.settings import build_test_settings, configure_test_environment
 
@@ -91,12 +91,11 @@ def browser_client_factory(app: FastAPI) -> BrowserClientFactory:
 
 
 @pytest_asyncio.fixture
-async def verified_user_credentials(app: FastAPI) -> UserCredentials:
+async def verified_user_credentials(
+    app: FastAPI, verified_user_password_hash: str
+) -> UserCredentials:
     """Create a verified active user and return its login credentials."""
-    credentials = UserCredentials(
-        email="admin@example.com",
-        password="S3cretPass1",  # noqa: S106
-    )
+    credentials = VERIFIED_USER_CREDENTIALS
 
     async with app.state.core_session_factory() as session:
         organization = (
@@ -109,7 +108,7 @@ async def verified_user_credentials(app: FastAPI) -> UserCredentials:
         user = UserDB(
             first_name="Admin",
             last_name="User",
-            hashed_password=app.state.password_hasher.hash(credentials.password),
+            hashed_password=verified_user_password_hash,
             is_active=True,
             is_operator=True,
         )

@@ -41,6 +41,12 @@ class UserCredentials:
     password: str
 
 
+VERIFIED_USER_CREDENTIALS = UserCredentials(
+    email="admin@example.com",
+    password="S3cretPass1",  # noqa: S106
+)
+
+
 async def pre_session_csrf_headers(
     client: httpx.AsyncClient,
     *,

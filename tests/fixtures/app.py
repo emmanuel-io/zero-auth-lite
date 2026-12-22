@@ -20,7 +20,7 @@ from fastapi import FastAPI
 from sqlalchemy import insert
 from sqlalchemy.ext.asyncio import async_sessionmaker, AsyncEngine, AsyncSession
 
-from tests.fixtures.auth import UserCredentials
+from tests.fixtures.auth import UserCredentials, VERIFIED_USER_CREDENTIALS
 from tests.identifiers import TEST_USER_CLIENT_ID
 
 
@@ -84,16 +84,19 @@ def password_hasher() -> PwdlibPasswordHasher:
     return PwdlibPasswordHasher()
 
 
+@pytest.fixture(scope="session")
+def verified_user_password_hash() -> str:
+    """Hash the fixed seed password once per worker with the real hasher."""
+    return PwdlibPasswordHasher().hash(VERIFIED_USER_CREDENTIALS.password)
+
+
 @pytest_asyncio.fixture
 async def verified_user_credentials(
     isolated_session_factory: async_sessionmaker[AsyncSession],
-    password_hasher: PwdlibPasswordHasher,
+    verified_user_password_hash: str,
 ) -> UserCredentials:
     """Create a verified active user and return its login credentials."""
-    credentials = UserCredentials(
-        email="admin@example.com",
-        password="S3cretPass1",  # noqa: S106
-    )
+    credentials = VERIFIED_USER_CREDENTIALS
 
     async with isolated_session_factory() as session:
         organization = (
@@ -109,7 +112,7 @@ async def verified_user_credentials(
                 .values(
                     first_name="Admin",
                     last_name="User",
-                    hashed_password=password_hasher.hash(credentials.password),
+                    hashed_password=verified_user_password_hash,
                     is_active=True,
                     is_operator=True,
                 )
