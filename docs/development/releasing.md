@@ -20,7 +20,9 @@ tests on runners of both architectures.
 | `v0.1.1-rc.1` | `0.1.1rc1` | `0.1.1-rc.1` |
 
 Use the prerelease setting on GitHub for tags with an alpha, beta, or release
-candidate suffix. The workflow updates `latest` only for a stable release that
+candidate suffix. Publish an unsuffixed tag as an ordinary GitHub Release.
+This classification controls image publication. The project maturity described
+in the README still applies. The workflow updates `latest` only for a stable release that
 GitHub identifies as its current latest release. Keep published versions
 immutable and use the recorded digest when an exact image is required.
 

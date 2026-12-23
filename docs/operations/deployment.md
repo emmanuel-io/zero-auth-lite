@@ -148,6 +148,21 @@ SMTP. To try the ordinary registration flow, register a separate
 account at `http://localhost:8000/register`, open **Captured mail**, follow the
 verification link, submit the form, and sign in with that account.
 
+### Upgrading from 0.1.3
+
+Back up the persistent installation, then stop the old container before
+starting the new image. Recreate the container with the same `/data` volume,
+configuration mounts, environment, and public origin. The volume and
+configuration preserve the SQLite database, signing keys, and browser
+sessions. ZeroAuthLite 0.2.0 uses the same Alembic head as 0.1.3, and the
+standalone launcher checks it during startup.
+
+Wait for `/health/ready` and verify that existing sign-ins and background
+notification delivery still work. Published 0.2.0 images use Python 3.13.18.
+API documentation remains enabled by default. Set
+`ZA_APP__OPENAPI_ENABLED=false` to disable its endpoints. See
+[backup and restore](backups.md) and [database migrations](migrations.md).
+
 ### Generated state and configuration precedence
 
 The first start on empty storage writes `/data/.zero-auth-lite/zero-auth-lite.toml`
