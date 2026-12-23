@@ -6,8 +6,8 @@ from app.db.models.user import UserDB
 from app.identity.errors import CurrentPasswordMismatchError
 from app.identity.services.self import UserSelfService
 from app.identity.users.dtos import UserPasswordChangeDTO, UserSelfPatchDTO
-from fastapi import FastAPI
 from sqlalchemy import delete
+from sqlalchemy.ext.asyncio import async_sessionmaker, AsyncSession
 
 from .helpers import (
     build_lifecycle,
@@ -24,19 +24,23 @@ WRONG_PASSWORD = "wrong-password"  # noqa: S105
 
 
 @pytest.mark.asyncio
-async def test_self_service_reads_and_patches_only_current_user(app: FastAPI) -> None:
+async def test_self_service_reads_and_patches_only_current_user(
+    isolated_session_factory: async_sessionmaker[AsyncSession],
+) -> None:
     """Return public organization data and stage email changes for verification."""
-    organization = await create_organization(app, name="Self Service")
+    organization = await create_organization(
+        isolated_session_factory, name="Self Service"
+    )
     actor = await create_user(
-        app,
+        isolated_session_factory,
         organization_id=organization.id,
         email="self-service@example.com",
     )
-    async with app.state.core_session_factory() as db_session:
+    async with isolated_session_factory() as db_session:
         service = UserSelfService(
             db_session=db_session,
             user_ctx=user_context(actor),
-            lifecycle=build_lifecycle(app, db_session),
+            lifecycle=build_lifecycle(isolated_session_factory, db_session),
         )
         before = await service.read()
         after = await service.patch(
@@ -49,19 +53,23 @@ async def test_self_service_reads_and_patches_only_current_user(app: FastAPI) ->
 
 
 @pytest.mark.asyncio
-async def test_self_service_rejects_wrong_current_password(app: FastAPI) -> None:
+async def test_self_service_rejects_wrong_current_password(
+    isolated_session_factory: async_sessionmaker[AsyncSession],
+) -> None:
     """Require the persisted credential before changing a password."""
-    organization = await create_organization(app, name="Self Password")
+    organization = await create_organization(
+        isolated_session_factory, name="Self Password"
+    )
     actor = await create_user(
-        app,
+        isolated_session_factory,
         organization_id=organization.id,
         email="self-password@example.com",
     )
-    async with app.state.core_session_factory() as db_session:
+    async with isolated_session_factory() as db_session:
         service = UserSelfService(
             db_session=db_session,
             user_ctx=user_context(actor),
-            lifecycle=build_lifecycle(app, db_session),
+            lifecycle=build_lifecycle(isolated_session_factory, db_session),
         )
         with pytest.raises(CurrentPasswordMismatchError):
             await service.change_password(
@@ -73,19 +81,23 @@ async def test_self_service_rejects_wrong_current_password(app: FastAPI) -> None
 
 
 @pytest.mark.asyncio
-async def test_self_service_changes_password(app: FastAPI) -> None:
+async def test_self_service_changes_password(
+    isolated_session_factory: async_sessionmaker[AsyncSession],
+) -> None:
     """Delegate password replacement through the shared lifecycle."""
-    organization = await create_organization(app, name="Self Password Change")
+    organization = await create_organization(
+        isolated_session_factory, name="Self Password Change"
+    )
     actor = await create_user(
-        app,
+        isolated_session_factory,
         organization_id=organization.id,
         email="self-password-change@example.com",
     )
-    async with app.state.core_session_factory() as db_session:
+    async with isolated_session_factory() as db_session:
         service = UserSelfService(
             db_session=db_session,
             user_ctx=user_context(actor),
-            lifecycle=build_lifecycle(app, db_session),
+            lifecycle=build_lifecycle(isolated_session_factory, db_session),
         )
         await service.change_password(
             data=UserPasswordChangeDTO(
@@ -96,17 +108,23 @@ async def test_self_service_changes_password(app: FastAPI) -> None:
 
 
 @pytest.mark.asyncio
-async def test_empty_self_patch_preserves_the_current_profile(app: FastAPI) -> None:
+async def test_empty_self_patch_preserves_the_current_profile(
+    isolated_session_factory: async_sessionmaker[AsyncSession],
+) -> None:
     """An omitted patch leaves profile and security authority unchanged."""
-    organization = await create_organization(app, name="Self no-op")
-    actor = await create_user(
-        app, organization_id=organization.id, email="self-noop@example.com"
+    organization = await create_organization(
+        isolated_session_factory, name="Self no-op"
     )
-    async with app.state.core_session_factory() as session:
+    actor = await create_user(
+        isolated_session_factory,
+        organization_id=organization.id,
+        email="self-noop@example.com",
+    )
+    async with isolated_session_factory() as session:
         service = UserSelfService(
             db_session=session,
             user_ctx=user_context(actor),
-            lifecycle=build_lifecycle(app, session),
+            lifecycle=build_lifecycle(isolated_session_factory, session),
         )
         assert await service.patch(data=UserSelfPatchDTO()) == await service.read()
 
@@ -114,21 +132,25 @@ async def test_empty_self_patch_preserves_the_current_profile(app: FastAPI) -> N
 @pytest.mark.asyncio
 @pytest.mark.parametrize("operation", ["read", "password"])
 async def test_self_service_rejects_a_deleted_identity(
-    app: FastAPI, operation: str
+    isolated_session_factory: async_sessionmaker[AsyncSession], operation: str
 ) -> None:
     """Stale service contexts cannot read or change an identity that was deleted."""
-    organization = await create_organization(app, name="Deleted self")
+    organization = await create_organization(
+        isolated_session_factory, name="Deleted self"
+    )
     actor = await create_user(
-        app, organization_id=organization.id, email="deleted-self@example.com"
+        isolated_session_factory,
+        organization_id=organization.id,
+        email="deleted-self@example.com",
     )
     context = user_context(actor)
-    async with app.state.core_session_factory.begin() as session:
+    async with isolated_session_factory.begin() as session:
         await session.execute(delete(UserDB).where(UserDB.id == actor.id))
-    async with app.state.core_session_factory() as session:
+    async with isolated_session_factory() as session:
         service = UserSelfService(
             db_session=session,
             user_ctx=context,
-            lifecycle=build_lifecycle(app, session),
+            lifecycle=build_lifecycle(isolated_session_factory, session),
         )
         if operation == "read":
             with pytest.raises(ObjectNotFoundError):

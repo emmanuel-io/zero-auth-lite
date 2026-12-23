@@ -5,8 +5,8 @@ import base64
 from app.db.models.oauth2_client import OAuth2ClientDB
 from app.db.models.organization import OrganizationDB
 from app.password.pwdlib_hasher import PwdlibPasswordHasher
-from fastapi import FastAPI
 from sqlalchemy import insert
+from sqlalchemy.ext.asyncio import async_sessionmaker, AsyncSession
 
 from tests.identifiers import deterministic_uuid
 
@@ -25,9 +25,11 @@ def basic(client_id: str, secret: str) -> str:
     return f"Basic {encoded}"
 
 
-async def seed_clients(app: FastAPI) -> tuple[int, int, int, int]:
+async def seed_clients(
+    isolated_session_factory: async_sessionmaker[AsyncSession],
+) -> tuple[int, int, int, int]:
     """Create public, confidential, inactive, and machine clients."""
-    async with app.state.core_session_factory() as session:
+    async with isolated_session_factory() as session:
         organization_ids = (
             (
                 await session.execute(

@@ -1,12 +1,11 @@
 """OAuth2 authorization server metadata route factory."""
 
-from fastapi import APIRouter, Request
+from fastapi import Request
 
 from app.oauth2.grants.types import OAuth2GrantType
 from app.oauth2.schemas import OAuth2AuthorizationServerMetadata
 from app.oauth2.settings import OAuth2Settings
-from app.oauth2.urls import authorization_server_metadata_path, public_route_url
-from app.openapi_tags import OAUTH2_DISCOVERY_TAG
+from app.oauth2.urls import public_route_url
 from app.settings.dependencies import OAuth2SettingsDep
 
 
@@ -131,17 +130,3 @@ async def oauth_authorization_server_metadata(
 ) -> OAuth2AuthorizationServerMetadata:
     """Return OAuth2 Authorization Server Metadata."""
     return _build_metadata(request, settings)
-
-
-def create_oauth_metadata_router(settings: OAuth2Settings) -> APIRouter:
-    """Create the issuer-derived OAuth metadata route."""
-    router = APIRouter(tags=[OAUTH2_DISCOVERY_TAG])
-    router.add_api_route(
-        authorization_server_metadata_path(settings.issuer),
-        oauth_authorization_server_metadata,
-        methods=["GET"],
-        response_model=OAuth2AuthorizationServerMetadata,
-        response_model_exclude_none=True,
-        name="oauth_authorization_server_metadata",
-    )
-    return router

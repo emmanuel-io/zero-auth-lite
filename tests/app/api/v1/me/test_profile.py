@@ -10,14 +10,12 @@ from app.browser_sessions.response_transport import (
     BrowserSessionCookieMutation,
     BrowserSessionCookieMutationKind,
 )
-from app.security.principals import BrowserUserPrincipalContext
 from fastapi import status
 from fastapi.responses import Response
 from pydantic import ValidationError
 from starlette.requests import Request
 
 from tests.fixtures.api import TEST_PASSWORD
-from tests.identifiers import PublicId
 from tests.mocks.api import FakeUserSelfService
 
 
@@ -29,20 +27,11 @@ NEW_PASSWORD = "N3wSecretPass2!"  # noqa: S105
 async def test_me_routes_call_user_service() -> None:
     """Assert /me route handlers return service results."""
     service = FakeUserSelfService()
-    user_ctx = BrowserUserPrincipalContext(
-        user_id=1,
-        organization_id=1,
-        raw_session_id="session",
-        user_public_id=PublicId(1),
-        organization_public_id=PublicId(1),
-    )
 
     get_response = await get_me(
-        _principal=user_ctx,
         user_service=service,  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
     )
     patch_response = await patch_me(
-        _principal=user_ctx,
         payload=CurrentUserProfilePatchRequest(email="patched@example.com"),
         user_service=service,  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
     )

@@ -152,7 +152,7 @@ rotation, SMTP infrastructure, backups, and monitoring. Review
 
 ## Development and contribution
 
-Development uses Python 3.14 by default and requires a POSIX environment and
+Development uses Python 3.13.18 by default and requires a POSIX environment and
 `uv`. Python 3.12 is the minimum supported version. Start with
 [development setup](docs/development/setup.md) for native execution, checks,
 coverage reports, and documentation builds. See the

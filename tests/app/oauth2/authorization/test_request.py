@@ -20,7 +20,7 @@ from app.oauth2.authorization.result import (
 )
 from app.oauth2.settings import OAuth2Settings
 from app.security.principals import BrowserUserPrincipalContext
-from fastapi import FastAPI
+from app.settings.root import Settings
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -36,7 +36,7 @@ pytestmark = pytest.mark.integration
 @pytest.mark.parametrize("decision", [None, "deny", "approve"])
 @pytest.mark.parametrize("state", [None, "opaque-state"])
 async def test_consent_decisions_preserve_callback_and_optional_state(
-    app: FastAPI,
+    test_settings: Settings,
     db_session: AsyncSession,
     verified_user_credentials: UserCredentials,
     decision: str | None,
@@ -64,7 +64,7 @@ async def test_consent_decisions_preserve_callback_and_optional_state(
         state=state,
     )
     service = AuthorizationRequestService(
-        settings=app.state.settings.oauth2, db_session=db_session
+        settings=test_settings.oauth2, db_session=db_session
     )
     validated = await service.validate_request(request)
     assert not isinstance(validated, AuthorizationRedirect)

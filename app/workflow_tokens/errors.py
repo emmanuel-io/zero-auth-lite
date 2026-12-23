@@ -1,6 +1,6 @@
 """Exceptions for single-use workflow tokens."""
 
-from fastapi import status
+from starlette import status
 
 from app.core.errors.base import AppError
 

@@ -57,6 +57,28 @@ def test_module_entrypoint_selects_its_process(
     configured_logging.assert_called_once_with(settings.app.log_level)
 
 
+@pytest.mark.unit
+@pytest.mark.parametrize("module_name", ["app.notifications.worker", "app.workers"])
+def test_worker_imports_without_fastapi(module_name: str) -> None:
+    """Keep the worker's shared application errors independent of FastAPI."""
+    script = (
+        "import importlib, sys\n"
+        "importlib.import_module(sys.argv[1])\n"
+        "if 'fastapi' in sys.modules:\n"
+        "    raise SystemExit('Worker imported FastAPI')\n"
+    )
+    result = subprocess.run(  # noqa: S603
+        [sys.executable, "-c", script, module_name],
+        cwd=PROJECT_ROOT,
+        capture_output=True,
+        text=True,
+        timeout=30,
+        check=False,
+    )
+
+    assert result.returncode == 0, result.stdout + result.stderr
+
+
 @pytest.mark.integration
 def test_standalone_browser_session_cleanup(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch

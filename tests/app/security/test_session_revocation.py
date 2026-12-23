@@ -10,8 +10,8 @@ from app.db.models.oauth2_token_state import OAuth2TokenStateDB
 from app.db.models.organization_membership import OrganizationMembershipDB
 from app.db.models.user import UserDB, UserEmailDB
 from app.security.session_revocation import SecuritySessionRevocationService
-from fastapi import FastAPI
 from sqlalchemy import select
+from sqlalchemy.ext.asyncio import async_sessionmaker, AsyncSession
 
 from tests.fixtures.auth import UserCredentials
 from tests.identifiers import deterministic_uuid
@@ -21,13 +21,13 @@ pytestmark = pytest.mark.integration
 
 
 async def seed_security_sessions(
-    app: FastAPI,
+    isolated_session_factory: async_sessionmaker[AsyncSession],
     credentials: UserCredentials,
 ) -> tuple[int, int]:
     """Persist one browser session and token family for the fixture organization."""
 
     now = datetime.now(UTC)
-    async with app.state.core_session_factory() as db_session:
+    async with isolated_session_factory() as db_session:
         user = await db_session.scalar(
             select(UserDB)
             .join(UserEmailDB, UserEmailDB.user_id == UserDB.id)
@@ -73,15 +73,15 @@ async def seed_security_sessions(
 
 @pytest.mark.asyncio
 async def test_organization_security_revocation_rolls_back_as_one_transaction(
-    app: FastAPI,
+    isolated_session_factory: async_sessionmaker[AsyncSession],
     verified_user_credentials: UserCredentials,
 ) -> None:
     """Restore every session type when the request transaction rolls back."""
     organization_id, oauth2_session_id = await seed_security_sessions(
-        app,
+        isolated_session_factory,
         verified_user_credentials,
     )
-    async with app.state.core_session_factory() as db_session:
+    async with isolated_session_factory() as db_session:
         service = SecuritySessionRevocationService(db_session=db_session)
         await service.revoke_organization_security_sessions(
             organization_id=organization_id,
@@ -91,7 +91,7 @@ async def test_organization_security_revocation_rolls_back_as_one_transaction(
         )
         await db_session.rollback()
 
-    async with app.state.core_session_factory() as db_session:
+    async with isolated_session_factory() as db_session:
         user = await db_session.scalar(
             select(UserDB)
             .join(UserEmailDB, UserEmailDB.user_id == UserDB.id)
@@ -113,20 +113,20 @@ async def test_organization_security_revocation_rolls_back_as_one_transaction(
 
 @pytest.mark.asyncio
 async def test_clear_organization_oauth2_sessions_preserves_browser_sessions(
-    app: FastAPI,
+    isolated_session_factory: async_sessionmaker[AsyncSession],
     verified_user_credentials: UserCredentials,
 ) -> None:
     """Delete organization OAuth2 families without deleting browser sessions."""
     organization_id, oauth2_session_id = await seed_security_sessions(
-        app,
+        isolated_session_factory,
         verified_user_credentials,
     )
-    async with app.state.core_session_factory.begin() as db_session:
+    async with isolated_session_factory.begin() as db_session:
         deleted = await SecuritySessionRevocationService(
             db_session=db_session
         ).clear_organization_oauth2_sessions(organization_id=organization_id)
 
-    async with app.state.core_session_factory() as db_session:
+    async with isolated_session_factory() as db_session:
         browser = await db_session.get(BrowserSessionDB, "rollback-browser-session")
         oauth2_session = await db_session.get(OAuth2SessionDB, oauth2_session_id)
         token_state = await db_session.get(OAuth2TokenStateDB, oauth2_session_id)
@@ -139,15 +139,15 @@ async def test_clear_organization_oauth2_sessions_preserves_browser_sessions(
 
 @pytest.mark.asyncio
 async def test_clear_user_oauth2_sessions_preserves_browser_sessions(
-    app: FastAPI,
+    isolated_session_factory: async_sessionmaker[AsyncSession],
     verified_user_credentials: UserCredentials,
 ) -> None:
     """Delete one user's OAuth2 families without deleting browser sessions."""
     _, oauth2_session_id = await seed_security_sessions(
-        app,
+        isolated_session_factory,
         verified_user_credentials,
     )
-    async with app.state.core_session_factory.begin() as db_session:
+    async with isolated_session_factory.begin() as db_session:
         oauth2_session = await db_session.get(OAuth2SessionDB, oauth2_session_id)
         assert oauth2_session is not None
         assert oauth2_session.user_id is not None
@@ -155,7 +155,7 @@ async def test_clear_user_oauth2_sessions_preserves_browser_sessions(
             db_session=db_session
         ).clear_user_oauth2_sessions(user_id=oauth2_session.user_id)
 
-    async with app.state.core_session_factory() as db_session:
+    async with isolated_session_factory() as db_session:
         browser = await db_session.get(BrowserSessionDB, "rollback-browser-session")
         oauth2_session = await db_session.get(OAuth2SessionDB, oauth2_session_id)
         token_state = await db_session.get(OAuth2TokenStateDB, oauth2_session_id)
@@ -168,20 +168,20 @@ async def test_clear_user_oauth2_sessions_preserves_browser_sessions(
 
 @pytest.mark.asyncio
 async def test_clear_all_oauth2_sessions_preserves_browser_sessions(
-    app: FastAPI,
+    isolated_session_factory: async_sessionmaker[AsyncSession],
     verified_user_credentials: UserCredentials,
 ) -> None:
     """Delete all OAuth2 families without deleting browser sessions."""
     _, oauth2_session_id = await seed_security_sessions(
-        app,
+        isolated_session_factory,
         verified_user_credentials,
     )
-    async with app.state.core_session_factory.begin() as db_session:
+    async with isolated_session_factory.begin() as db_session:
         deleted = await SecuritySessionRevocationService(
             db_session=db_session
         ).clear_all_oauth2_sessions()
 
-    async with app.state.core_session_factory() as db_session:
+    async with isolated_session_factory() as db_session:
         browser = await db_session.get(BrowserSessionDB, "rollback-browser-session")
         oauth2_session = await db_session.get(OAuth2SessionDB, oauth2_session_id)
         token_state = await db_session.get(OAuth2TokenStateDB, oauth2_session_id)
@@ -194,22 +194,22 @@ async def test_clear_all_oauth2_sessions_preserves_browser_sessions(
 
 @pytest.mark.asyncio
 async def test_revoke_all_security_sessions_ends_every_session_type(
-    app: FastAPI,
+    isolated_session_factory: async_sessionmaker[AsyncSession],
     verified_user_credentials: UserCredentials,
 ) -> None:
     """Invalidate users and end all retained browser and OAuth2 authority."""
     _, oauth2_session_id = await seed_security_sessions(
-        app,
+        isolated_session_factory,
         verified_user_credentials,
     )
-    async with app.state.core_session_factory.begin() as db_session:
+    async with isolated_session_factory.begin() as db_session:
         await SecuritySessionRevocationService(
             db_session=db_session
         ).revoke_all_security_sessions(
             browser_reason=BrowserSessionRevocationReason.SERVER_SESSIONS_REVOKED
         )
 
-    async with app.state.core_session_factory() as db_session:
+    async with isolated_session_factory() as db_session:
         user = await db_session.scalar(
             select(UserDB)
             .join(UserEmailDB, UserEmailDB.user_id == UserDB.id)

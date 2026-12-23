@@ -3,20 +3,15 @@
 from logging import getLogger
 from typing import Annotated
 
-from fastapi import APIRouter, Path, Request, status
+from fastapi import Path, Request
 from pydantic import UUID4
 
-from app.api.error_responses import app_error_responses
 from app.api.schemas import PaginatedResponse
 from app.api.v1.me.errors import (
     BrowserSessionNotFoundError,
     CurrentSessionRequiresLogoutError,
 )
 from app.api.v1.me.mapping import current_user_browser_session_response
-from app.api.v1.me.openapi_responses import (
-    BROWSER_SESSION_AUTH_ERROR_RESPONSES,
-    BROWSER_SESSION_WRITE_AUTH_ERROR_RESPONSES,
-)
 from app.api.v1.me.schemas import (
     CurrentUserBrowserSessionListQueryDep,
     CurrentUserBrowserSessionResponse,
@@ -30,11 +25,9 @@ from app.browser_sessions.service_dependencies import (
     BrowserSessionLifecycleServiceDep,
     BrowserSessionRevocationServiceDep,
 )
-from app.openapi_tags import IDENTITY_PROFILE_V1_TAG
 from app.settings.dependencies import BrowserSessionSettingsDep
 
 
-router = APIRouter(tags=[IDENTITY_PROFILE_V1_TAG])
 logger = getLogger(__name__)
 CurrentUserBrowserSessionListResponse = PaginatedResponse[
     CurrentUserBrowserSessionResponse
@@ -111,31 +104,3 @@ async def revoke_session(
         str(user_ctx.user_public_id),
         session_id,
     )
-
-
-router.add_api_route(
-    "/sessions",
-    list_sessions,
-    methods=["GET"],
-    summary="List current user's browser sessions",
-    operation_id="listMeSessions",
-    responses=BROWSER_SESSION_AUTH_ERROR_RESPONSES,
-)
-router.add_api_route(
-    "/sessions/{session_id}",
-    revoke_session,
-    methods=["DELETE"],
-    status_code=status.HTTP_204_NO_CONTENT,
-    summary="Revoke another browser session owned by the current user",
-    operation_id="deleteMeSession",
-    responses=BROWSER_SESSION_WRITE_AUTH_ERROR_RESPONSES
-    | app_error_responses(
-        BrowserSessionNotFoundError,
-        CurrentSessionRequiresLogoutError,
-        descriptions={
-            404: "Browser session not found.",
-            409: "Current session must be ended through logout.",
-        },
-    )
-    | {204: {"description": "Browser session revoked."}},
-)

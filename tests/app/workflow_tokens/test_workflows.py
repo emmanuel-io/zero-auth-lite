@@ -23,22 +23,24 @@ from app.notifications.events import (
     InviteCreated,
     PasswordResetRequested,
 )
+from app.password.pwdlib_hasher import PwdlibPasswordHasher
 from app.security.session_revocation import SecuritySessionRevocationService
 from app.settings.ui import UIURLs
 from app.workflow_tokens.confirmation_service import WorkflowTokenConfirmationService
 from app.workflow_tokens.errors import InvalidWorkflowTokenError
 from app.workflow_tokens.service import WorkflowTokenService
 from app.workflow_tokens.settings import WorkflowTokenSettings
-from fastapi import FastAPI
 from sqlalchemy import (
     insert,
     select,
     update as sa_update,
 )
-from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.ext.asyncio import async_sessionmaker, AsyncSession
 
 from tests.identifiers import deterministic_uuid, PublicId
 
+
+PASSWORD_HASHER = PwdlibPasswordHasher()
 
 pytestmark = pytest.mark.integration
 
@@ -69,14 +71,14 @@ class FakeMailService:
 
 
 async def seed_user(
-    app: FastAPI,
+    isolated_session_factory: async_sessionmaker[AsyncSession],
     *,
     verified: bool = False,
     active: bool = True,
     invitation_pending: bool = False,
 ) -> int:
     """Create a test user and return its database ID."""
-    async with app.state.core_session_factory() as session:
+    async with isolated_session_factory() as session:
         organization = (
             await session.execute(
                 insert(OrganizationDB)
@@ -118,9 +120,11 @@ async def seed_user(
         return int(user.id)
 
 
-async def user_public_id_for_email(app: FastAPI, email: str) -> UUID:
+async def user_public_id_for_email(
+    isolated_session_factory: async_sessionmaker[AsyncSession], email: str
+) -> UUID:
     """Return the generated public id for a test user."""
-    async with app.state.core_session_factory() as session:
+    async with isolated_session_factory() as session:
         public_id = await session.scalar(
             select(UserDB.public_id)
             .join(UserEmailDB, UserEmailDB.user_id == UserDB.id)
@@ -134,13 +138,13 @@ async def user_public_id_for_email(app: FastAPI, email: str) -> UUID:
 
 
 async def email_id_for_user(
-    app: FastAPI,
+    isolated_session_factory: async_sessionmaker[AsyncSession],
     user_id: int,
     *,
     status: UserEmailStatus = UserEmailStatus.CURRENT,
 ) -> int:
     """Return the active email row used by one workflow event."""
-    async with app.state.core_session_factory() as session:
+    async with isolated_session_factory() as session:
         email_id = await session.scalar(
             select(UserEmailDB.id).where(
                 UserEmailDB.user_id == user_id,
@@ -175,12 +179,12 @@ async def retire_current_email(
 
 
 async def build_services(
-    app: FastAPI,
+    isolated_session_factory: async_sessionmaker[AsyncSession],
 ) -> tuple[
     AuthNotificationBuilder, WorkflowTokenConfirmationService, ServiceSessionManager
 ]:
     """Create app notification and core confirmation services."""
-    session_manager = app.state.core_session_factory()
+    session_manager = isolated_session_factory()
     db_session = await session_manager.__aenter__()
     workflow_token_service = WorkflowTokenService(
         db_session=db_session,
@@ -201,8 +205,8 @@ async def build_services(
         security_revocation=SecuritySessionRevocationService(
             db_session=db_session,
         ),
-        password_hasher=app.state.password_hasher,
-        session_factory=app.state.core_session_factory,
+        password_hasher=PASSWORD_HASHER,
+        session_factory=isolated_session_factory,
     )
     return (
         notification_builder,
@@ -240,13 +244,15 @@ async def build_and_send(
 
 @pytest.mark.asyncio
 async def test_verification_email_uses_app_mail_and_core_token(
-    app: FastAPI,
+    isolated_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
     """Assert app email delivery is separate from core token confirmation."""
-    user_id = await seed_user(app)
-    user_email_id = await email_id_for_user(app, user_id)
+    user_id = await seed_user(isolated_session_factory)
+    user_email_id = await email_id_for_user(isolated_session_factory, user_id)
     mail = FakeMailService()
-    notification, confirmation, session_manager = await build_services(app)
+    notification, confirmation, session_manager = await build_services(
+        isolated_session_factory
+    )
     try:
         await build_and_send(
             notification,
@@ -261,7 +267,7 @@ async def test_verification_email_uses_app_mail_and_core_token(
     finally:
         await close_services(session_manager)
 
-    async with app.state.core_session_factory() as session:
+    async with isolated_session_factory() as session:
         verified_at = await session.scalar(
             select(UserEmailDB.verified_at).where(UserEmailDB.id == user_email_id)
         )
@@ -276,13 +282,15 @@ async def test_verification_email_uses_app_mail_and_core_token(
 @pytest.mark.asyncio
 @pytest.mark.negative
 async def test_verification_token_cannot_verify_a_replaced_email(
-    app: FastAPI,
+    isolated_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
     """Reject a link when its original recipient is no longer the user email."""
-    user_id = await seed_user(app)
-    user_email_id = await email_id_for_user(app, user_id)
+    user_id = await seed_user(isolated_session_factory)
+    user_email_id = await email_id_for_user(isolated_session_factory, user_id)
     mail = FakeMailService()
-    notification, confirmation, session_manager = await build_services(app)
+    notification, confirmation, session_manager = await build_services(
+        isolated_session_factory
+    )
     try:
         await build_and_send(
             notification,
@@ -303,7 +311,7 @@ async def test_verification_token_cannot_verify_a_replaced_email(
     finally:
         await close_services(session_manager)
 
-    async with app.state.core_session_factory() as session:
+    async with isolated_session_factory() as session:
         verified_at = await session.scalar(
             select(UserEmailDB.verified_at).where(UserEmailDB.id == user_email_id)
         )
@@ -313,11 +321,13 @@ async def test_verification_token_cannot_verify_a_replaced_email(
 
 @pytest.mark.asyncio
 @pytest.mark.negative
-async def test_delayed_event_cannot_target_a_replaced_email(app: FastAPI) -> None:
+async def test_delayed_event_cannot_target_a_replaced_email(
+    isolated_session_factory: async_sessionmaker[AsyncSession],
+) -> None:
     """Discard an event when its account no longer owns the captured address."""
-    user_id = await seed_user(app)
-    user_email_id = await email_id_for_user(app, user_id)
-    notification, _, session_manager = await build_services(app)
+    user_id = await seed_user(isolated_session_factory)
+    user_email_id = await email_id_for_user(isolated_session_factory, user_id)
+    notification, _, session_manager = await build_services(isolated_session_factory)
     try:
         await retire_current_email(
             notification.db_session,
@@ -341,16 +351,16 @@ async def test_delayed_event_cannot_target_a_replaced_email(app: FastAPI) -> Non
 @pytest.mark.asyncio
 @pytest.mark.negative
 async def test_password_change_discards_an_older_pending_reset_event(
-    app: FastAPI,
+    isolated_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
     """Do not issue a recovery token requested before a credential change."""
-    user_id = await seed_user(app, verified=True)
-    user_email_id = await email_id_for_user(app, user_id)
+    user_id = await seed_user(isolated_session_factory, verified=True)
+    user_email_id = await email_id_for_user(isolated_session_factory, user_id)
     event = PasswordResetRequested(
         user_public_id=USER_PUBLIC_ID,
         user_email_id=user_email_id,
     )
-    notification, _, session_manager = await build_services(app)
+    notification, _, session_manager = await build_services(isolated_session_factory)
     try:
         await notification.db_session.execute(
             sa_update(UserDB)
@@ -369,16 +379,16 @@ async def test_password_change_discards_an_older_pending_reset_event(
 @pytest.mark.asyncio
 @pytest.mark.negative
 async def test_password_change_discards_an_older_pending_invite_event(
-    app: FastAPI,
+    isolated_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
     """Do not issue an invitation requested before a credential change."""
-    user_id = await seed_user(app, invitation_pending=True)
-    user_email_id = await email_id_for_user(app, user_id)
+    user_id = await seed_user(isolated_session_factory, invitation_pending=True)
+    user_email_id = await email_id_for_user(isolated_session_factory, user_id)
     event = InviteCreated(
         user_public_id=USER_PUBLIC_ID,
         user_email_id=user_email_id,
     )
-    notification, _, session_manager = await build_services(app)
+    notification, _, session_manager = await build_services(isolated_session_factory)
     try:
         await notification.db_session.execute(
             sa_update(UserDB)
@@ -397,13 +407,15 @@ async def test_password_change_discards_an_older_pending_invite_event(
 @pytest.mark.asyncio
 @pytest.mark.negative
 async def test_reset_token_cannot_update_a_replaced_email_identity(
-    app: FastAPI,
+    isolated_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
     """Reject a reset link after its recipient stops identifying the user."""
-    user_id = await seed_user(app)
-    user_email_id = await email_id_for_user(app, user_id)
+    user_id = await seed_user(isolated_session_factory)
+    user_email_id = await email_id_for_user(isolated_session_factory, user_id)
     mail = FakeMailService()
-    notification, confirmation, session_manager = await build_services(app)
+    notification, confirmation, session_manager = await build_services(
+        isolated_session_factory
+    )
     try:
         await build_and_send(
             notification,
@@ -424,7 +436,7 @@ async def test_reset_token_cannot_update_a_replaced_email_identity(
     finally:
         await close_services(session_manager)
 
-    async with app.state.core_session_factory() as session:
+    async with isolated_session_factory() as session:
         password_hash = await session.scalar(
             select(UserDB.hashed_password).where(UserDB.id == user_id)
         )
@@ -435,12 +447,12 @@ async def test_reset_token_cannot_update_a_replaced_email_identity(
 @pytest.mark.asyncio
 @pytest.mark.negative
 async def test_inactive_user_does_not_receive_password_reset_token(
-    app: FastAPI,
+    isolated_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
     """Ignore reset requests for inactive accounts without issuing a token."""
-    user_id = await seed_user(app, active=False)
-    user_email_id = await email_id_for_user(app, user_id)
-    notification, _, session_manager = await build_services(app)
+    user_id = await seed_user(isolated_session_factory, active=False)
+    user_email_id = await email_id_for_user(isolated_session_factory, user_id)
+    notification, _, session_manager = await build_services(isolated_session_factory)
     try:
         message = await notification.build(
             PasswordResetRequested(
@@ -458,12 +470,16 @@ async def test_inactive_user_does_not_receive_password_reset_token(
 
 @pytest.mark.asyncio
 @pytest.mark.negative
-async def test_reset_token_cannot_change_an_inactive_user(app: FastAPI) -> None:
+async def test_reset_token_cannot_change_an_inactive_user(
+    isolated_session_factory: async_sessionmaker[AsyncSession],
+) -> None:
     """Reject a previously issued reset token after account deactivation."""
-    user_id = await seed_user(app)
-    user_email_id = await email_id_for_user(app, user_id)
+    user_id = await seed_user(isolated_session_factory)
+    user_email_id = await email_id_for_user(isolated_session_factory, user_id)
     mail = FakeMailService()
-    notification, confirmation, session_manager = await build_services(app)
+    notification, confirmation, session_manager = await build_services(
+        isolated_session_factory
+    )
     try:
         await build_and_send(
             notification,
@@ -482,7 +498,7 @@ async def test_reset_token_cannot_change_an_inactive_user(app: FastAPI) -> None:
     finally:
         await close_services(session_manager)
 
-    async with app.state.core_session_factory() as session:
+    async with isolated_session_factory() as session:
         password_hash = await session.scalar(
             select(UserDB.hashed_password).where(UserDB.id == user_id)
         )
@@ -493,13 +509,15 @@ async def test_reset_token_cannot_change_an_inactive_user(app: FastAPI) -> None:
 @pytest.mark.asyncio
 @pytest.mark.negative
 async def test_token_cannot_be_reused_or_used_for_wrong_purpose(
-    app: FastAPI,
+    isolated_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
     """Assert used and wrong-purpose tokens are rejected."""
-    user_id = await seed_user(app)
-    user_email_id = await email_id_for_user(app, user_id)
+    user_id = await seed_user(isolated_session_factory)
+    user_email_id = await email_id_for_user(isolated_session_factory, user_id)
     mail = FakeMailService()
-    notification, confirmation, session_manager = await build_services(app)
+    notification, confirmation, session_manager = await build_services(
+        isolated_session_factory
+    )
     try:
         await build_and_send(
             notification,
@@ -521,12 +539,16 @@ async def test_token_cannot_be_reused_or_used_for_wrong_purpose(
 
 @pytest.mark.asyncio
 @pytest.mark.negative
-async def test_expired_token_is_rejected(app: FastAPI) -> None:
+async def test_expired_token_is_rejected(
+    isolated_session_factory: async_sessionmaker[AsyncSession],
+) -> None:
     """Assert expired tokens cannot be consumed."""
-    user_id = await seed_user(app)
-    user_email_id = await email_id_for_user(app, user_id)
+    user_id = await seed_user(isolated_session_factory)
+    user_email_id = await email_id_for_user(isolated_session_factory, user_id)
     mail = FakeMailService()
-    notification, confirmation, session_manager = await build_services(app)
+    notification, confirmation, session_manager = await build_services(
+        isolated_session_factory
+    )
     try:
         await build_and_send(
             notification,
@@ -552,12 +574,12 @@ async def test_expired_token_is_rejected(app: FastAPI) -> None:
 
 @pytest.mark.asyncio
 async def test_reset_password_updates_password_and_revokes_sessions(
-    app: FastAPI,
+    isolated_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
     """Reset credentials, verify the recipient email, and revoke sessions."""
-    user_id = await seed_user(app, verified=False)
-    user_email_id = await email_id_for_user(app, user_id)
-    async with app.state.core_session_factory() as session:
+    user_id = await seed_user(isolated_session_factory, verified=False)
+    user_email_id = await email_id_for_user(isolated_session_factory, user_id)
+    async with isolated_session_factory() as session:
         now = datetime.now(UTC)
         organization_id = await session.scalar(
             select(OrganizationMembershipDB.organization_id).where(
@@ -598,7 +620,9 @@ async def test_reset_password_updates_password_and_revokes_sessions(
         await session.commit()
 
     mail = FakeMailService()
-    notification, confirmation, session_manager = await build_services(app)
+    notification, confirmation, session_manager = await build_services(
+        isolated_session_factory
+    )
     try:
         await build_and_send(
             notification,
@@ -613,7 +637,7 @@ async def test_reset_password_updates_password_and_revokes_sessions(
     finally:
         await close_services(session_manager)
 
-    async with app.state.core_session_factory() as session:
+    async with isolated_session_factory() as session:
         user = (
             await session.execute(
                 select(UserDB)
@@ -630,7 +654,7 @@ async def test_reset_password_updates_password_and_revokes_sessions(
             select(OAuth2SessionDB.ended_at).where(OAuth2SessionDB.user_id == user_id)
         )
 
-    assert app.state.password_hasher.verify(
+    assert PASSWORD_HASHER.verify(
         password=NEW_PASSWORD,
         password_hash=user.hashed_password,
     )
@@ -640,13 +664,19 @@ async def test_reset_password_updates_password_and_revokes_sessions(
 
 
 @pytest.mark.asyncio
-async def test_invite_acceptance_is_application_owned(app: FastAPI) -> None:
+async def test_invite_acceptance_is_application_owned(
+    isolated_session_factory: async_sessionmaker[AsyncSession],
+) -> None:
     """Assert the canonical server owns invite token application behavior."""
-    user_id = await seed_user(app, invitation_pending=True)
-    user_email_id = await email_id_for_user(app, user_id)
-    user_public_id = await user_public_id_for_email(app, "email-user@example.com")
+    user_id = await seed_user(isolated_session_factory, invitation_pending=True)
+    user_email_id = await email_id_for_user(isolated_session_factory, user_id)
+    user_public_id = await user_public_id_for_email(
+        isolated_session_factory, "email-user@example.com"
+    )
     mail = FakeMailService()
-    notification, confirmation, session_manager = await build_services(app)
+    notification, confirmation, session_manager = await build_services(
+        isolated_session_factory
+    )
     try:
         await build_and_send(
             notification,
@@ -664,7 +694,7 @@ async def test_invite_acceptance_is_application_owned(app: FastAPI) -> None:
     finally:
         await close_services(session_manager)
 
-    async with app.state.core_session_factory() as session:
+    async with isolated_session_factory() as session:
         user = (
             await session.execute(
                 select(UserDB)
@@ -673,7 +703,7 @@ async def test_invite_acceptance_is_application_owned(app: FastAPI) -> None:
             )
         ).scalar_one()
 
-    assert app.state.password_hasher.verify(
+    assert PASSWORD_HASHER.verify(
         password=INVITE_PASSWORD,
         password_hash=user.hashed_password,
     )
@@ -684,13 +714,15 @@ async def test_invite_acceptance_is_application_owned(app: FastAPI) -> None:
 @pytest.mark.asyncio
 @pytest.mark.negative
 async def test_password_reset_invalidates_an_existing_invitation(
-    app: FastAPI,
+    isolated_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
     """Reject an old invitation after recovery establishes a password."""
-    user_id = await seed_user(app, invitation_pending=True)
-    user_email_id = await email_id_for_user(app, user_id)
+    user_id = await seed_user(isolated_session_factory, invitation_pending=True)
+    user_email_id = await email_id_for_user(isolated_session_factory, user_id)
     mail = FakeMailService()
-    notification, confirmation, session_manager = await build_services(app)
+    notification, confirmation, session_manager = await build_services(
+        isolated_session_factory
+    )
     try:
         await build_and_send(
             notification,
@@ -720,7 +752,7 @@ async def test_password_reset_invalidates_an_existing_invitation(
     finally:
         await close_services(session_manager)
 
-    async with app.state.core_session_factory() as session:
+    async with isolated_session_factory() as session:
         invitation_pending = await session.scalar(
             select(UserDB.invitation_pending).where(UserDB.id == user_id)
         )
@@ -731,13 +763,15 @@ async def test_password_reset_invalidates_an_existing_invitation(
 @pytest.mark.asyncio
 @pytest.mark.negative
 async def test_invite_acceptance_invalidates_an_existing_reset_token(
-    app: FastAPI,
+    isolated_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
     """Reject an old recovery link after invitation acceptance sets a password."""
-    user_id = await seed_user(app, invitation_pending=True)
-    user_email_id = await email_id_for_user(app, user_id)
+    user_id = await seed_user(isolated_session_factory, invitation_pending=True)
+    user_email_id = await email_id_for_user(isolated_session_factory, user_id)
     mail = FakeMailService()
-    notification, confirmation, session_manager = await build_services(app)
+    notification, confirmation, session_manager = await build_services(
+        isolated_session_factory
+    )
     try:
         await build_and_send(
             notification,
@@ -773,12 +807,14 @@ async def test_invite_acceptance_invalidates_an_existing_reset_token(
 
 @pytest.mark.asyncio
 async def test_email_change_token_promotes_pending_email_and_revokes_sessions(
-    app: FastAPI,
+    isolated_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
     """Assert email-change confirmation promotes pending email safely."""
-    user_id = await seed_user(app, verified=True)
-    user_public_id = await user_public_id_for_email(app, "email-user@example.com")
-    async with app.state.core_session_factory() as session:
+    user_id = await seed_user(isolated_session_factory, verified=True)
+    user_public_id = await user_public_id_for_email(
+        isolated_session_factory, "email-user@example.com"
+    )
+    async with isolated_session_factory() as session:
         now = datetime.now(UTC)
         organization_id = await session.scalar(
             select(OrganizationMembershipDB.organization_id).where(
@@ -831,7 +867,9 @@ async def test_email_change_token_promotes_pending_email_and_revokes_sessions(
         await session.commit()
 
     mail = FakeMailService()
-    notification, confirmation, session_manager = await build_services(app)
+    notification, confirmation, session_manager = await build_services(
+        isolated_session_factory
+    )
     try:
         await build_and_send(
             notification,
@@ -846,7 +884,7 @@ async def test_email_change_token_promotes_pending_email_and_revokes_sessions(
     finally:
         await close_services(session_manager)
 
-    async with app.state.core_session_factory() as session:
+    async with isolated_session_factory() as session:
         user = (
             await session.execute(
                 select(UserDB)

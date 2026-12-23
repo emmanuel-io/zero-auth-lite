@@ -24,18 +24,19 @@ from starlette.requests import Request
 from starlette.routing import NoMatchFound
 
 
-pytestmark = pytest.mark.unit
+pytestmark = pytest.mark.contract
 EXTERNAL_LOGIN_URL = "https://frontend.test/login"
 
 
-def test_settings_alias_replacement_does_not_reconfigure_application() -> None:
+@pytest.mark.asyncio
+async def test_settings_alias_replacement_does_not_reconfigure_application() -> None:
     """Keep dependencies and lazy OpenAPI bound to the construction snapshot."""
     original = Settings()
     app = create_app(original)
     app.state.settings = Settings(oauth2=OAuth2Settings.disabled())
     request = Request({"type": "http", "app": app})
 
-    resolved = get_settings(request)
+    resolved = await get_settings(request)
     schema = app.openapi()
 
     assert resolved is original

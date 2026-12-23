@@ -1,6 +1,6 @@
 """OAuth2 client credential management actions."""
 
-from fastapi import APIRouter, Request, Response
+from fastapi import Request, Response
 
 from app.browser_sessions.service_dependencies import BrowserSessionLifecycleServiceDep
 from app.oauth2.clients.management.dependencies import (
@@ -12,13 +12,8 @@ from app.web.management.errors import raise_management_oauth2_client_error
 from app.web.management.forms import ConfirmedFormDep
 from app.web.management.ids import OAuth2ClientIdPath
 from app.web.management.responses import render_management_page
-from app.web.routes import ManagementPageRoute
 
 
-router = APIRouter(route_class=ManagementPageRoute)
-
-
-@router.post("/oauth2/clients/{client_id}/rotate-secret")
 async def rotate_secret(
     client_id: OAuth2ClientIdPath,
     request: Request,

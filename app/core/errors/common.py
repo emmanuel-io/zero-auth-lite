@@ -3,7 +3,7 @@
 from collections.abc import Mapping
 from typing import ClassVar
 
-from fastapi import status
+from starlette import status
 
 from app.core.errors.base import AppError
 

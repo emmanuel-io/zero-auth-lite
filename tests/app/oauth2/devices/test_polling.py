@@ -9,8 +9,8 @@ from app.db.models.oauth2_device_authorization import OAuth2DeviceAuthorizationD
 from app.db.models.organization_membership import OrganizationMembershipDB
 from app.db.models.user import UserDB
 from app.oauth2.devices.polling import DevicePollStatus, evaluate_device_poll
-from fastapi import FastAPI
 from sqlalchemy import select
+from sqlalchemy.ext.asyncio import async_sessionmaker, AsyncSession
 
 from app.oauth2.devices import polling
 from tests.fixtures.auth import UserCredentials
@@ -37,7 +37,7 @@ pytestmark = pytest.mark.integration
     ],
 )
 async def test_polling_persists_only_the_selected_state_transition(
-    app: FastAPI,
+    isolated_session_factory: async_sessionmaker[AsyncSession],
     verified_user_credentials: UserCredentials,
     state: str,
     expected: DevicePollStatus,
@@ -50,7 +50,7 @@ async def test_polling_persists_only_the_selected_state_transition(
     clock.now.return_value = now
     monkeypatch.setattr(polling, "datetime", clock)
     client = oauth2_client()
-    async with app.state.core_session_factory.begin() as session:
+    async with isolated_session_factory.begin() as session:
         session.add(OAuth2ClientDB(**client.model_dump()))
         await session.flush()
         user = await session.scalar(select(UserDB))
@@ -86,7 +86,7 @@ async def test_polling_persists_only_the_selected_state_transition(
         if state != "missing":
             session.add(row)
     decision = await evaluate_device_poll(
-        session_factory=app.state.core_session_factory,
+        session_factory=isolated_session_factory,
         device_code_hash="device-digest",
         client_id=deterministic_uuid("other-client")
         if state == "wrong-client"
@@ -97,7 +97,7 @@ async def test_polling_persists_only_the_selected_state_transition(
         expected is DevicePollStatus.APPROVED
     )
     if state in {"pending", "recent"}:
-        async with app.state.core_session_factory() as session:
+        async with isolated_session_factory() as session:
             stored = await session.scalar(select(OAuth2DeviceAuthorizationDB))
             assert stored is not None
             assert stored.last_polled_at is not None

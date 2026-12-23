@@ -10,6 +10,7 @@ description: >-
 ├── app/
 │   ├── main.py                 # Canonical FastAPI entrypoint
 │   ├── openapi.py              # Global OpenAPI policy composition
+│   ├── route_registration.py   # Ordered declarations for the application routes
 │   ├── browser_sessions/       # Browser sessions, CSRF, cookies, and services
 │   ├── oauth2/                 # OAuth2/OIDC flows and scoped session administration
 │   ├── workflow_tokens/        # Single-use verification/reset token lifecycle
@@ -102,18 +103,17 @@ and machine-organization access. Their URLs remain under
 
 Route ownership follows a simple mount rule:
 
-- `app/main.py` mounts only top-level server surfaces such as `/oauth2`,
-  `/api`, `/health/*`, and the settings-driven built-in web UI.
+- `app/main.py` owns the factory and delegates registration to
+  `app/route_registration.py`, which declares the server surfaces in order.
 - `app/web/` owns HTML adapters and assets, while authentication and protocol
   services continue to own validation and business behavior.
 - `app/api/v1/` contains only versioned API modules.
 - App-owned auth workflows that may evolve belong under `/api/v1/auth`.
-- Current-organization administration routes are grouped in `app/api/v1/organization/`;
-  its router composes metadata, user, and optional OAuth2 session administration
-  from explicitly named subpackages.
+- Current-organization administration handlers live in
+  `app/api/v1/organization/` alongside their request and response models.
 - Browser-session behavior stays in `app/browser_sessions/`; its JSON transport
-  adapter lives in `app/api/v1/browser_sessions/`, and the versioned route
-  composition belongs to `app/api/v1/router.py`.
+  adapter lives in `app/api/v1/browser_sessions/` and is registered under
+  `/api/v1/sessions`.
 - External OAuth2 interaction adapters live in
   `app/api/v1/oauth2_interactions/`; OAuth2 protocol validation and persisted
   interaction state remain in `app/oauth2/`.
@@ -129,10 +129,9 @@ Route ownership follows a simple mount rule:
 
 The management presentation is grouped under `app/web/management/`, including
 the dashboard and account self-service route. Actor-specific routes live under
-`operator/` and `organization/`; their small composers include user, session,
-and OAuth2-client routers only when the corresponding capability is enabled.
-Operator and organization user-session adapters declare their FastAPI routes
-explicitly. They share only actor-independent confirmation, mutation, cookie,
+`operator/` and `organization/`. The central registry declares the user,
+session, and OAuth2-client routes for the enabled capabilities. Operator and
+organization adapters share actor-independent confirmation, mutation, cookie,
 and redirect behavior through `app/web/management/user_session_actions.py`.
 
 ## Persistence
@@ -148,10 +147,10 @@ Alembic migrations live at the repository root under `alembic/`, and
 `app/db/alembic.py` exists only to expose the canonical relational metadata to
 that migration tool.
 
-`app/api/v1/auth/` owns the versioned authentication request schemas,
-domain-specific endpoint adapters, route paths, and startup-time composition.
-Its router mounts registration and new self-registration verification requests
-under `identity_workflow.registration_enabled`. Within an enabled interactive
+`app/api/v1/auth/` owns the versioned authentication request schemas and
+endpoint adapters. The central registry uses
+`identity_workflow.registration_enabled` to select registration and new
+self-registration verification routes. Within an enabled interactive
 JSON transport, verification confirmation remains mounted for issued tokens,
 while email changes, password recovery, and invitation acceptance remain
 independently available. Built-in HTML confirmation is selected separately by

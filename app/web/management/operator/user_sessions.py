@@ -1,6 +1,6 @@
 """Server-operator user security-session browser routes."""
 
-from fastapi import APIRouter, Request, Response
+from fastapi import Request, Response
 
 from app.browser_sessions.enums import BrowserSessionRevocationReason
 from app.browser_sessions.service_dependencies import (
@@ -23,11 +23,9 @@ from app.web.management.user_session_actions import (
     revoke_user_sessions,
     UserSessionOperation,
 )
-from app.web.routes import ManagementPageRoute
 
 
 USER_PATH_PREFIX = "/management/operator/users"
-router = APIRouter(route_class=ManagementPageRoute)
 
 
 def _operator_user_path(user_id: UserIdPath) -> str:
@@ -35,7 +33,6 @@ def _operator_user_path(user_id: UserIdPath) -> str:
     return f"{USER_PATH_PREFIX}/{user_id}"
 
 
-@router.get("/users/{user_id}/sessions/browser/delete")
 async def confirm_operator_user_browser_session_deletion(
     user_id: UserIdPath,
     request: Request,
@@ -55,7 +52,6 @@ async def confirm_operator_user_browser_session_deletion(
     )
 
 
-@router.get("/users/{user_id}/sessions/oauth2/delete")
 async def confirm_operator_user_oauth2_session_deletion(
     user_id: UserIdPath,
     request: Request,
@@ -75,7 +71,6 @@ async def confirm_operator_user_oauth2_session_deletion(
     )
 
 
-@router.get("/users/{user_id}/sessions/revoke")
 async def confirm_operator_user_session_revocation(
     user_id: UserIdPath,
     request: Request,
@@ -95,7 +90,6 @@ async def confirm_operator_user_session_revocation(
     )
 
 
-@router.post("/users/{user_id}/sessions/browser/delete")
 async def delete_operator_user_browser_sessions(
     user_id: UserIdPath,
     request: Request,
@@ -115,7 +109,6 @@ async def delete_operator_user_browser_sessions(
     )
 
 
-@router.post("/users/{user_id}/sessions/oauth2/delete")
 async def delete_operator_user_oauth2_sessions(
     user_id: UserIdPath,
     request: Request,
@@ -134,7 +127,6 @@ async def delete_operator_user_oauth2_sessions(
     )
 
 
-@router.post("/users/{user_id}/sessions/revoke")
 async def revoke_operator_user_sessions(
     user_id: UserIdPath,
     request: Request,

@@ -8,7 +8,9 @@ import subprocess
 import time
 import tomllib
 from html import unescape
-from urllib.error import URLError
+from http import HTTPStatus
+from pathlib import Path
+from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode, urlsplit
 from urllib.request import (
     build_opener,
@@ -23,6 +25,12 @@ ORIGIN = "http://localhost:8000"
 CONFIG = "/data/.zero-auth-lite/zero-auth-lite.toml"
 STARTUP_SECONDS = 240
 CAPTURE_SECONDS = 60
+DOCS_PATHS = (
+    "/api/docs/openapi.json",
+    "/api/docs",
+    "/api/redocs",
+    "/docs/oauth2-redirect",
+)
 
 
 def docker(*args: str) -> str:
@@ -145,6 +153,75 @@ def verify_registration(browser: OpenerDirector) -> str:
     return detail_path
 
 
+def start_container(image: str, platform: str, name: str, *options: str) -> None:
+    """Run the image with the disposable volume and optional Docker settings."""
+    docker(
+        "run",
+        "--detach",
+        "--name",
+        name,
+        "--platform",
+        platform,
+        "--pull",
+        "never",
+        "--stop-timeout",
+        "30",
+        "--publish",
+        "127.0.0.1:8000:8000",
+        "--mount",
+        f"type=volume,source={name},target=/data",
+        *options,
+        image,
+    )
+
+
+def stop_container(name: str) -> None:
+    """Verify that the standalone supervisor reports a clean shutdown."""
+    docker("stop", name)
+    require(docker("inspect", "-f", "{{.State.ExitCode}}", name) == "0", "Unclean stop")
+
+
+def verify_runtime(name: str) -> None:
+    """Check the deployed interpreter and that SQLite is at the Alembic head."""
+    dockerfile = Path(__file__).resolve().parents[1] / "docker/Dockerfile"
+    pin = re.search(
+        r"^FROM python:(\d+\.\d+\.\d+)-",
+        dockerfile.read_text(encoding="utf-8"),
+        re.MULTILINE,
+    )
+    if pin is None:
+        msg = "Expected an exact Python version in the Dockerfile."
+        raise RuntimeError(msg)
+    require(
+        docker("exec", name, "python", "--version") == f"Python {pin[1]}",
+        "Unexpected Python version",
+    )
+    docker(
+        "exec",
+        "--env",
+        f"ZA_CONFIG_FILE={CONFIG}",
+        name,
+        "alembic",
+        "current",
+        "--check-heads",
+    )
+
+
+def verify_docs_disabled(browser: OpenerDirector) -> None:
+    """Verify that explicit configuration disables all documentation endpoints."""
+    for path in DOCS_PATHS:
+        try:
+            html_page(browser, path)
+        except HTTPError as error:
+            with error:
+                require(
+                    error.code == HTTPStatus.NOT_FOUND, f"Expected HTTP 404 for {path}"
+                )
+        else:
+            msg = f"Documentation remained available at {path}"
+            raise RuntimeError(msg)
+
+
 def smoke(image: str, platform: str) -> None:
     """Check bootstrap, login, capture, discovery and a persistent restart."""
     name = f"zero-auth-lite-smoke-{secrets.token_hex(8)}"
@@ -152,24 +229,11 @@ def smoke(image: str, platform: str) -> None:
     registrant = build_opener(ProxyHandler({}), HTTPCookieProcessor())
     docker("volume", "create", name)
     try:
-        docker(
-            "run",
-            "--detach",
-            "--name",
-            name,
-            "--platform",
-            platform,
-            "--pull",
-            "never",
-            "--stop-timeout",
-            "30",
-            "--publish",
-            "127.0.0.1:8000:8000",
-            "--mount",
-            f"type=volume,source={name},target=/data",
-            image,
-        )
+        start_container(image, platform, name)
         wait_ready(operator, name)
+        verify_runtime(name)
+        for path in DOCS_PATHS:
+            html_page(operator, path)
         credentials = tomllib.loads(
             docker(
                 "exec",
@@ -191,16 +255,21 @@ def smoke(image: str, platform: str) -> None:
         jwks = discovery_keys(operator)
         detail_path = verify_registration(registrant)
 
-        docker("stop", name)
-        require(
-            docker("inspect", "-f", "{{.State.ExitCode}}", name) == "0", "Unclean stop"
-        )
+        stop_container(name)
         docker("start", name)
         wait_ready(operator, name)
         html_page(operator, "/management/operator")
         html_page(registrant, "/management/account")
         html_page(registrant, detail_path)
         require(discovery_keys(operator) == jwks, "Signing keys changed on restart")
+        stop_container(name)
+        docker("rm", name)
+
+        start_container(image, platform, name, "--env", "ZA_APP__OPENAPI_ENABLED=false")
+        wait_ready(operator, name)
+        verify_docs_disabled(operator)
+        html_page(operator, "/management/operator")
+        stop_container(name)
     finally:
         subprocess.run(  # noqa: S603
             ["docker", "rm", "--force", name],  # noqa: S607

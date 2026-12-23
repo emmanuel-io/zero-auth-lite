@@ -6,8 +6,9 @@ from uuid import uuid4
 import pytest
 from app.db.models.notification_outbox import NotificationOutboxDB
 from app.notifications.lease import _claim_pending, _retry_delay_seconds
-from fastapi import FastAPI
+from app.settings.root import Settings
 from sqlalchemy import update
+from sqlalchemy.ext.asyncio import async_sessionmaker, AsyncSession
 
 
 pytestmark = pytest.mark.integration
@@ -26,12 +27,14 @@ def test_retry_delay_reaches_configured_ceiling(
 
 @pytest.mark.asyncio
 async def test_claim_is_exclusive_and_expired_lease_is_recoverable(
-    app: FastAPI,
+    isolated_session_factory: async_sessionmaker[AsyncSession],
+    test_settings: Settings,
 ) -> None:
     """Only one worker owns a live lease, while a crashed lease is reclaimed."""
     now = datetime.now(UTC)
     event_id = uuid4().hex
-    async with app.state.core_session_factory() as seed_session:
+    correlation_id = uuid4().hex
+    async with isolated_session_factory() as seed_session:
         seed_session.add(
             NotificationOutboxDB(
                 event_id=event_id,
@@ -39,43 +42,43 @@ async def test_claim_is_exclusive_and_expired_lease_is_recoverable(
                 payload={},
                 occurred_at=now,
                 available_at=now,
+                correlation_id=correlation_id,
             )
         )
         await seed_session.commit()
 
-    async with app.state.core_session_factory() as first_session:
+    async with isolated_session_factory() as first_session:
         first = await _claim_pending(
             first_session,
             worker_id="worker-one",
             now=now,
-            settings=app.state.settings.notification_outbox,
+            settings=test_settings.notification_outbox,
         )
-    async with app.state.core_session_factory() as second_session:
+    async with isolated_session_factory() as second_session:
         second = await _claim_pending(
             second_session,
             worker_id="worker-two",
             now=now,
-            settings=app.state.settings.notification_outbox,
+            settings=test_settings.notification_outbox,
         )
         await second_session.execute(
             update(NotificationOutboxDB)
             .where(NotificationOutboxDB.event_id == event_id)
             .values(
                 claimed_at=now
-                - timedelta(
-                    seconds=app.state.settings.notification_outbox.lease_seconds + 1
-                )
+                - timedelta(seconds=test_settings.notification_outbox.lease_seconds + 1)
             )
         )
         await second_session.commit()
-    async with app.state.core_session_factory() as recovered_session:
+    async with isolated_session_factory() as recovered_session:
         recovered = await _claim_pending(
             recovered_session,
             worker_id="worker-two",
             now=now,
-            settings=app.state.settings.notification_outbox,
+            settings=test_settings.notification_outbox,
         )
 
     assert len(first) == 1
+    assert first[0][1] == correlation_id
     assert second == []
     assert recovered == first

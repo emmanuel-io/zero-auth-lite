@@ -78,6 +78,7 @@ markers = [
     "unit: isolated tests without external infrastructure",
     "integration: tests using concrete persistence or infrastructure",
     "api: tests through the fully wired ASGI HTTP interface",
+    "contract: application composition and generated HTTP or OpenAPI contracts",
     "system: complete multi-request application workflows",
     "negative: verifies that invalid, unauthorized, unsafe, unsupported, or inconsistent behavior is rejected",
 ]
@@ -98,6 +99,9 @@ norecursedirs = ["__pycache__"]
 [tool.coverage.run]
 # SQLAlchemy's async bridge switches greenlets; aiosqlite also uses threads.
 concurrency = ["greenlet", "thread"]
+patch = ["subprocess"]
+# Uvicorn re-raises SIGTERM after completing its graceful shutdown.
+sigterm = true
 
 [tool.ruff]
 src = ["app", "tests", "scripts"]

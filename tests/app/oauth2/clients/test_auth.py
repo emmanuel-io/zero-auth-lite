@@ -13,9 +13,9 @@ from app.oauth2.clients.auth import (
 )
 from app.oauth2.clients.auth_dependencies import decode_basic_credentials
 from app.oauth2.errors import InvalidClientError, OAuth2ProtocolError
-from fastapi import FastAPI
 from fastapi.security import HTTPBasicCredentials
 from sqlalchemy import select, update
+from sqlalchemy.ext.asyncio import async_sessionmaker, AsyncSession
 
 from tests.identifiers import deterministic_uuid
 
@@ -65,10 +65,12 @@ def test_basic_credentials_decode_form_encoded_components() -> None:
 
 @pytest.mark.integration
 @pytest.mark.asyncio
-async def test_client_authentication_decision_branches(app: FastAPI) -> None:
+async def test_client_authentication_decision_branches(
+    isolated_session_factory: async_sessionmaker[AsyncSession],
+) -> None:
     """Cover public, Basic, post, inactive, unknown, and mixed credentials."""
-    await seed_clients(app)
-    async with app.state.core_session_factory() as session:
+    await seed_clients(isolated_session_factory)
+    async with isolated_session_factory() as session:
         public = await authenticate_token_client(
             db_session=session,
             password_hasher=HASHER,
@@ -137,18 +139,18 @@ async def test_client_authentication_decision_branches(app: FastAPI) -> None:
 @pytest.mark.integration
 @pytest.mark.asyncio
 async def test_token_client_lock_rejects_a_concurrent_secret_rotation(
-    app: FastAPI,
+    isolated_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
     """Do not issue from client credentials invalidated during verification."""
-    await seed_clients(app)
-    async with app.state.core_session_factory() as token_session:
+    await seed_clients(isolated_session_factory)
+    async with isolated_session_factory() as token_session:
         client_auth = await authenticate_token_client(
             db_session=token_session,
             password_hasher=HASHER,
             basic_credentials=parsed_basic(str(CONFIDENTIAL_ID), PASSWORD),
         )
         rotated_secret_hash = HASHER.hash("rotated-client-secret")
-        async with app.state.core_session_factory.begin() as admin_session:
+        async with isolated_session_factory.begin() as admin_session:
             await admin_session.execute(
                 update(OAuth2ClientDB)
                 .where(OAuth2ClientDB.client_id == CONFIDENTIAL_ID)
@@ -162,11 +164,11 @@ async def test_token_client_lock_rejects_a_concurrent_secret_rotation(
 @pytest.mark.integration
 @pytest.mark.asyncio
 async def test_client_authentication_conditionally_upgrades_the_secret_hash(
-    app: FastAPI,
+    isolated_session_factory: async_sessionmaker[AsyncSession],
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Persist a provider-requested client-secret hash upgrade before issuance."""
-    await seed_clients(app)
+    await seed_clients(isolated_session_factory)
     replacement_hash = "replacement-client-secret-hash"
 
     async def accept_with_upgrade(
@@ -183,7 +185,7 @@ async def test_client_authentication_conditionally_upgrades_the_secret_hash(
         "verify_and_update_password",
         accept_with_upgrade,
     )
-    async with app.state.core_session_factory() as token_session:
+    async with isolated_session_factory() as token_session:
         client_auth = await authenticate_token_client(
             db_session=token_session,
             password_hasher=HASHER,
@@ -191,7 +193,7 @@ async def test_client_authentication_conditionally_upgrades_the_secret_hash(
         )
         current_auth = await lock_and_reload_token_client(token_session, client_auth)
 
-    async with app.state.core_session_factory() as read_session:
+    async with isolated_session_factory() as read_session:
         persisted_hash = await read_session.scalar(
             select(OAuth2ClientDB.client_secret).where(
                 OAuth2ClientDB.client_id == CONFIDENTIAL_ID
@@ -204,10 +206,12 @@ async def test_client_authentication_conditionally_upgrades_the_secret_hash(
 
 @pytest.mark.integration
 @pytest.mark.asyncio
-async def test_token_client_lock_leaves_read_boundary_to_caller(app: FastAPI) -> None:
+async def test_token_client_lock_leaves_read_boundary_to_caller(
+    isolated_session_factory: async_sessionmaker[AsyncSession],
+) -> None:
     """Keep transaction completion outside the client locking helper."""
-    await seed_clients(app)
-    async with app.state.core_session_factory() as token_session:
+    await seed_clients(isolated_session_factory)
+    async with isolated_session_factory() as token_session:
         client_auth = await authenticate_token_client(
             db_session=token_session,
             password_hasher=HASHER,

@@ -12,7 +12,7 @@ from app.oauth2.tokens.access import create_client_access_token_payload
 from app.oauth2.tokens.dtos import NewTokenSessionDTO
 from app.oauth2.tokens.hash import hash_oauth2_token
 from app.oauth2.tokens.issuance import TokenIssuanceService
-from fastapi import FastAPI
+from app.settings.root import Settings
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -25,11 +25,11 @@ ROTATED_ACCESS_LIFETIME_SECONDS = 299
 
 @pytest.mark.asyncio
 async def test_issuance_persists_one_hashed_machine_token_session(
-    app: FastAPI, db_session: AsyncSession
+    test_settings: Settings, db_session: AsyncSession
 ) -> None:
     """Persist new-session authority without storing bearer material."""
 
-    settings = app.state.settings.oauth2
+    settings = test_settings.oauth2
     service = TokenIssuanceService(
         db_session=db_session,
         settings=settings,
@@ -93,10 +93,10 @@ async def test_issuance_persists_one_hashed_machine_token_session(
 
 @pytest.mark.asyncio
 async def test_rotation_creation_preserves_the_existing_family_deadline(
-    app: FastAPI, db_session: AsyncSession
+    test_settings: Settings, db_session: AsyncSession
 ) -> None:
     """Create replacement material without extending refresh-family lifetime."""
-    settings = app.state.settings.oauth2
+    settings = test_settings.oauth2
     service = TokenIssuanceService(
         db_session=db_session,
         settings=settings,

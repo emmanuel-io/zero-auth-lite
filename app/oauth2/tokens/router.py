@@ -3,14 +3,9 @@
 import logging
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Form, Response, status
+from fastapi import Depends, Form, Response, status
 
 from app.db.dependencies import DbSessionDep, DbSessionFactoryDep
-from app.http_paths import (
-    OAUTH2_INTROSPECTION_PATH,
-    OAUTH2_REVOCATION_PATH,
-    OAUTH2_TOKEN_PATH,
-)
 from app.oauth2.authorization.code_exchange import handle_authorization_code_grant
 from app.oauth2.clients.auth import ClientAuth, lock_and_reload_token_client
 from app.oauth2.clients.auth_dependencies import (
@@ -29,10 +24,7 @@ from app.oauth2.grants.request import (
     DeviceCodeGrantRequest,
     RefreshTokenGrantRequest,
 )
-from app.oauth2.protocol_parameters import reject_repeated_protocol_parameters
-from app.oauth2.protocol_route import OAuth2ProtocolRoute
 from app.oauth2.schemas import (
-    OAuth2ErrorResponse,
     OAuth2TokenResponse,
     TokenIntrospectionResponse,
 )
@@ -43,7 +35,6 @@ from app.oauth2.tokens.dependencies import (
 from app.oauth2.tokens.forms import TokenManagementForm
 from app.oauth2.tokens.refresh import handle_refresh_token_grant
 from app.oauth2.tokens.revocation import TokenRevocationServiceDep
-from app.openapi_tags import OAUTH2_TOKEN_PROTOCOL_TAG
 from app.settings.dependencies import OAuth2SettingsDep
 
 
@@ -56,32 +47,6 @@ def _prevent_token_response_caching(response: Response) -> None:
     response.headers["Pragma"] = "no-cache"
 
 
-router = APIRouter(
-    route_class=OAuth2ProtocolRoute,
-    tags=[OAUTH2_TOKEN_PROTOCOL_TAG],
-    dependencies=[Depends(reject_repeated_protocol_parameters)],
-)
-
-
-@router.post(
-    OAUTH2_TOKEN_PATH,
-    openapi_extra={"security": [{"OAuth2ClientBasic": []}, {}]},
-    responses={
-        200: {
-            "description": (
-                "Access token issued, with refresh and ID tokens when applicable."
-            )
-        },
-        400: {
-            "description": "Unsupported grant type or malformed request.",
-            "model": OAuth2ErrorResponse,
-        },
-        401: {
-            "description": "Invalid OAuth2 client authentication.",
-            "model": OAuth2ErrorResponse,
-        },
-    },
-)
 # Typed form fields stay visible so invalid requests can be translated at the
 # OAuth2 route boundary without losing the OpenAPI contract.
 async def issue_token(  # noqa: PLR0913
@@ -151,21 +116,6 @@ async def issue_token(  # noqa: PLR0913
             raise OAuth2ProtocolError(error=OAuth2ErrorCode.INVALID_REQUEST)
 
 
-@router.post(
-    OAUTH2_REVOCATION_PATH,
-    openapi_extra={"security": [{"OAuth2ClientBasic": []}, {}]},
-    responses={
-        200: {"description": "Token revoked or already invalid."},
-        400: {
-            "description": "Missing token or malformed request.",
-            "model": OAuth2ErrorResponse,
-        },
-        401: {
-            "description": "Invalid OAuth2 client authentication.",
-            "model": OAuth2ErrorResponse,
-        },
-    },
-)
 async def revoke_token(
     response: Response,
     revocation_service: TokenRevocationServiceDep,
@@ -194,17 +144,6 @@ async def revoke_token(
     return response
 
 
-@router.post(
-    OAUTH2_INTROSPECTION_PATH,
-    response_model_exclude_none=True,
-    responses={
-        400: {"description": "Malformed request.", "model": OAuth2ErrorResponse},
-        401: {
-            "description": "Invalid OAuth2 client authentication.",
-            "model": OAuth2ErrorResponse,
-        },
-    },
-)
 # Client credentials and the token form field are separate protocol inputs.
 async def introspect_token(
     *,

@@ -39,6 +39,7 @@ file fails startup.
 | --- | --- | --- |
 | `ZA_APP__ENVIRONMENT` | `development` | Use `deployment` to reject local secrets and missing baseline security controls. |
 | `ZA_APP__LOG_LEVEL` | `INFO` | Application log threshold for the console (`stdout`) handler. ZeroAuthLite does not configure syslog directly. |
+| `ZA_APP__OPENAPI_ENABLED` | `true` | Expose OpenAPI JSON, Swagger UI, ReDoc, and the Swagger OAuth2 callback. |
 | `ZA_APP__TRUSTED_HOSTS` | empty | Hosts accepted by trusted-host middleware. Deployment mode requires a non-empty restrictive list and rejects `*`. |
 | `ZA_APP__TRUSTED_PROXY_IPS` | empty | Valid IP addresses or CIDR networks trusted when resolving source addresses. Deployment mode rejects malformed entries. |
 | `ZA_DEFAULT_REDIRECT_URL` | unset | Trusted application URL used after a standalone interactive login when no protocol flow or internal return target takes priority. Deployment mode requires HTTPS and rejects local-only hosts. |

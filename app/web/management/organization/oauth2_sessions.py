@@ -2,7 +2,7 @@
 
 from typing import Annotated
 
-from fastapi import APIRouter, Query, Request, Response
+from fastapi import Query, Request, Response
 
 from app.browser_sessions.service_dependencies import BrowserSessionLifecycleServiceDep
 from app.oauth2.organization_oauth2_sessions.dependencies import (
@@ -23,13 +23,8 @@ from app.web.management.organization.views import OrganizationOAuth2SessionView
 from app.web.management.pagination import page_url
 from app.web.management.queries import ManagementPagination
 from app.web.management.responses import mutation_success, render_management_page
-from app.web.routes import ManagementPageRoute
 
 
-router = APIRouter(route_class=ManagementPageRoute)
-
-
-@router.get("/oauth2/sessions")
 async def oauth2_sessions(  # noqa: PLR0913, PLR0917
     request: Request,
     service: OrganizationOAuth2SessionServiceDep,
@@ -87,7 +82,6 @@ async def oauth2_sessions(  # noqa: PLR0913, PLR0917
     )
 
 
-@router.post("/oauth2/sessions/{session_id}/revoke")
 async def revoke_oauth2_session(
     session_id: OAuth2SessionIdPath,
     request: Request,
@@ -107,7 +101,6 @@ async def revoke_oauth2_session(
     )
 
 
-@router.post("/oauth2/clients/{client_id}/revoke")
 async def revoke_client_sessions(
     client_id: OAuth2ClientIdPath,
     request: Request,

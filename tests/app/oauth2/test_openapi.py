@@ -30,7 +30,7 @@ USER_ID_PATTERN = UUID4_PATTERN
 OAUTH2_SESSION_ID_PATTERN = UUID4_PATTERN
 
 
-pytestmark = pytest.mark.unit
+pytestmark = pytest.mark.contract
 EXTERNAL_LOGIN_URL = "https://frontend.test/login"
 
 

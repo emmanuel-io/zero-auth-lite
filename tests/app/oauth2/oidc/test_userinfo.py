@@ -14,8 +14,8 @@ from app.oauth2.oidc.userinfo import OIDCUserInfoService
 from app.oauth2.settings import OAuth2Settings
 from app.oauth2.user_identity import load_eligible_oauth2_user_identity
 from app.security.principals import OAuth2UserPrincipalContext
-from fastapi import FastAPI
 from sqlalchemy import insert, select
+from sqlalchemy.ext.asyncio import async_sessionmaker, AsyncSession
 
 from tests.app.oauth2.clients.helpers import seed_clients
 from tests.identifiers import deterministic_uuid, PublicId
@@ -25,11 +25,13 @@ pytestmark = pytest.mark.integration
 
 
 @pytest.mark.asyncio
-async def test_userinfo_direct_service_security_branches(app: FastAPI) -> None:
+async def test_userinfo_direct_service_security_branches(
+    isolated_session_factory: async_sessionmaker[AsyncSession],
+) -> None:
     """Cover OIDC enablement, scopes, identity eligibility, and optional claims."""
 
-    _, _, organization_id, _ = await seed_clients(app)
-    async with app.state.core_session_factory() as session:
+    _, _, organization_id, _ = await seed_clients(isolated_session_factory)
+    async with isolated_session_factory() as session:
         user = (
             await session.execute(
                 insert(UserDB)

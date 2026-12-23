@@ -11,8 +11,9 @@ from app.db.errors import CheckViolationError
 from app.identity.dtos import RegisteredUserDTO, RegistrationCreateDTO
 from app.identity.services.registration import RegistrationService
 from app.notifications.publisher import NotificationOutboxPublisher
-from fastapi import FastAPI
+from app.password.pwdlib_hasher import PwdlibPasswordHasher
 from sqlalchemy.exc import IntegrityError
+from sqlalchemy.ext.asyncio import async_sessionmaker, AsyncSession
 
 
 pytestmark = pytest.mark.unit
@@ -21,14 +22,15 @@ UUID_VERSION = 4
 
 @pytest.mark.asyncio
 async def test_registration_keeps_public_ids_typed_inside_the_service(
-    app: FastAPI,
+    isolated_session_factory: async_sessionmaker[AsyncSession],
+    password_hasher: PwdlibPasswordHasher,
 ) -> None:
     """Leave public identifier formatting to the HTTP response boundary."""
-    async with app.state.core_session_factory() as session:
+    async with isolated_session_factory() as session:
         result = await RegistrationService(
             db_session=session,
             notification_publisher=NotificationOutboxPublisher(session),
-            password_hasher=app.state.password_hasher,
+            password_hasher=password_hasher,
         ).register(
             registration=RegistrationCreateDTO(
                 email="typed-registration@example.com",
@@ -56,7 +58,8 @@ async def test_registration_keeps_public_ids_typed_inside_the_service(
     ],
 )
 async def test_registration_classifies_integrity_errors_by_domain(
-    app: FastAPI,
+    isolated_session_factory: async_sessionmaker[AsyncSession],
+    password_hasher: PwdlibPasswordHasher,
     monkeypatch: pytest.MonkeyPatch,
     sqlite_message: str,
     expected_error: type[ObjectAlreadyExistsError | CheckViolationError],
@@ -73,11 +76,11 @@ async def test_registration_classifies_integrity_errors_by_domain(
         "create_user_identity",
         fail_identity_creation,
     )
-    async with app.state.core_session_factory() as session:
+    async with isolated_session_factory() as session:
         service = RegistrationService(
             db_session=session,
             notification_publisher=NotificationOutboxPublisher(session),
-            password_hasher=app.state.password_hasher,
+            password_hasher=password_hasher,
         )
         with pytest.raises(expected_error):
             await service.register(

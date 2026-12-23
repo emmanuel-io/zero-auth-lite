@@ -2,7 +2,7 @@
 
 from typing import Annotated
 
-from fastapi import APIRouter, Security, status
+from fastapi import Depends, Security
 
 from app.api.dependencies.ids import OrganizationIdPath
 from app.api.error_responses import app_error_responses
@@ -23,15 +23,15 @@ from app.core.errors.common import (
     ObjectNotFoundError,
     UnauthorizedError,
 )
+from app.db.dependencies import DbSessionDep
 from app.db.errors import CheckViolationError
-from app.identity.dependencies import ServerOrganizationsServiceDep
 from app.identity.organizations.dtos import OrganizationCreateDTO, OrganizationUpdateDTO
+from app.identity.services.server_organizations import ServerOrganizationsService
 from app.security.authorization import require_operator_permission
 from app.security.permissions import Permission
 from app.security.principals import UserPrincipalContext
 
 
-router = APIRouter(prefix="/organizations")
 OrganizationListResponse = PaginatedResponse[ServerOrganizationResponse]
 AUTH_ERROR_RESPONSES = app_error_responses(
     UnauthorizedError,
@@ -79,15 +79,40 @@ ServerOrganizationsWriteDep = Annotated[
 ]
 
 
-@router.get(
-    "",
-    status_code=status.HTTP_200_OK,
-    summary="List organizations across the server",
-    responses=AUTH_ERROR_RESPONSES,
-)
+def get_server_organizations_read_service(
+    actor: ServerOrganizationsReadDep,
+    db_session: DbSessionDep,
+) -> ServerOrganizationsService:
+    """Bind the service to the authorized read actor."""
+    return ServerOrganizationsService(
+        db_session=db_session,
+        actor_ctx=actor,
+    )
+
+
+ServerOrganizationsReadServiceDep = Annotated[
+    ServerOrganizationsService, Depends(get_server_organizations_read_service)
+]
+
+
+def get_server_organizations_write_service(
+    actor: ServerOrganizationsWriteDep,
+    db_session: DbSessionDep,
+) -> ServerOrganizationsService:
+    """Bind the service to the authorized write actor."""
+    return ServerOrganizationsService(
+        db_session=db_session,
+        actor_ctx=actor,
+    )
+
+
+ServerOrganizationsWriteServiceDep = Annotated[
+    ServerOrganizationsService, Depends(get_server_organizations_write_service)
+]
+
+
 async def list_organizations(
-    organizations_service: ServerOrganizationsServiceDep,
-    _operator_ctx: ServerOrganizationsReadDep,
+    organizations_service: ServerOrganizationsReadServiceDep,
     query: ServerOrganizationListQueryDep,
 ) -> OrganizationListResponse:
     """List organizations through the server control plane."""
@@ -101,16 +126,9 @@ async def list_organizations(
     )
 
 
-@router.post(
-    "",
-    status_code=status.HTTP_201_CREATED,
-    summary="Create an organization across the server",
-    responses=WRITE_AUTH_ERROR_RESPONSES | ORGANIZATION_CONFLICT_RESPONSE,
-)
 async def create_organization(
     payload: ServerOrganizationCreateRequest,
-    organizations_service: ServerOrganizationsServiceDep,
-    _operator_ctx: ServerOrganizationsWriteDep,
+    organizations_service: ServerOrganizationsWriteServiceDep,
 ) -> ServerOrganizationResponse:
     """Create an organization through the server control plane."""
     dto = OrganizationCreateDTO(name=payload.name)
@@ -118,37 +136,19 @@ async def create_organization(
     return server_organization_response(result)
 
 
-@router.get(
-    "/{organization_id}",
-    status_code=status.HTTP_200_OK,
-    summary="Get an organization across the server",
-    responses=AUTH_ERROR_RESPONSES | ORGANIZATION_NOT_FOUND_RESPONSE,
-)
 async def get_organization(
     organization_id: OrganizationIdPath,
-    organizations_service: ServerOrganizationsServiceDep,
-    _operator_ctx: ServerOrganizationsReadDep,
+    organizations_service: ServerOrganizationsReadServiceDep,
 ) -> ServerOrganizationResponse:
     """Retrieve one organization through the server control plane."""
     result = await organizations_service.get(organization_id=organization_id)
     return server_organization_response(result)
 
 
-@router.patch(
-    "/{organization_id}",
-    status_code=status.HTTP_200_OK,
-    summary="Patch an organization across the server",
-    responses=(
-        WRITE_AUTH_ERROR_RESPONSES
-        | ORGANIZATION_NOT_FOUND_RESPONSE
-        | ORGANIZATION_CONFLICT_RESPONSE
-    ),
-)
 async def patch_organization(
     organization_id: OrganizationIdPath,
     payload: ServerOrganizationPatchRequest,
-    organizations_service: ServerOrganizationsServiceDep,
-    _operator_ctx: ServerOrganizationsWriteDep,
+    organizations_service: ServerOrganizationsWriteServiceDep,
 ) -> ServerOrganizationResponse:
     """Patch one organization through the server control plane."""
     dto = OrganizationUpdateDTO(name=payload.name)

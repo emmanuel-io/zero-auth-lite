@@ -1,21 +1,19 @@
 """Server-operator dashboard route."""
 
+from collections.abc import Awaitable, Callable
 from typing import Annotated
 
-from fastapi import APIRouter, Query, Request, Response
+from fastapi import Query, Request, Response
 
 from app.browser_sessions.service_dependencies import BrowserSessionLifecycleServiceDep
 from app.settings.root import Settings
 from app.web.management.dependencies import OperatorUIDep
 from app.web.management.responses import render_management_page
-from app.web.routes import ManagementPageRoute
 
 
-def create_dashboard_router(settings: Settings) -> APIRouter:
-    """Create the operator dashboard route."""
-    router = APIRouter(route_class=ManagementPageRoute)
+def create_dashboard(settings: Settings) -> Callable[..., Awaitable[Response]]:
+    """Bind the operator dashboard to its startup settings."""
 
-    @router.get("")
     async def dashboard(
         request: Request,
         lifecycle_service: BrowserSessionLifecycleServiceDep,
@@ -32,4 +30,4 @@ def create_dashboard_router(settings: Settings) -> APIRouter:
             notice=notice,
         )
 
-    return router
+    return dashboard

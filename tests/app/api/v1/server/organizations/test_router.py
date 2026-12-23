@@ -12,7 +12,6 @@ from app.api.v1.server.organizations.schemas import (
     ServerOrganizationListQuery,
     ServerOrganizationPatchRequest,
 )
-from app.security.principals import BrowserUserPrincipalContext
 
 from tests.fixtures.api import (
     TEST_LIST_LIMIT,
@@ -32,19 +31,10 @@ pytestmark = pytest.mark.unit
 async def test_operator_organization_routes_call_service() -> None:
     """Assert operator organization handlers return direct response models."""
     service = FakeServerOrganizationsService()
-    operator_ctx = BrowserUserPrincipalContext(
-        user_id=1,
-        organization_id=1,
-        raw_session_id="session",
-        user_public_id=PublicId(1),
-        organization_public_id=PublicId(1),
-        roles=frozenset(),
-    )
     path_id = PublicId(TEST_ORGANIZATION_PUBLIC_ID)
 
     list_response = await list_organizations(
         organizations_service=service,  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
-        _operator_ctx=operator_ctx,
         query=ServerOrganizationListQuery(
             offset=TEST_LIST_OFFSET,
             limit=TEST_LIST_LIMIT,
@@ -53,18 +43,15 @@ async def test_operator_organization_routes_call_service() -> None:
     create_response = await create_organization(
         payload=ServerOrganizationCreateRequest(name="Created Organization"),
         organizations_service=service,  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
-        _operator_ctx=operator_ctx,
     )
     get_response = await get_organization(
         organization_id=path_id,
         organizations_service=service,  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
-        _operator_ctx=operator_ctx,
     )
     patch_response = await patch_organization(
         organization_id=path_id,
         payload=ServerOrganizationPatchRequest(name="Updated Organization"),
         organizations_service=service,  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
-        _operator_ctx=operator_ctx,
     )
 
     assert list_response.total == 1

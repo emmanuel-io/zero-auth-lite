@@ -9,9 +9,7 @@ from asgi_correlation_id import CorrelationIdMiddleware
 from fastapi import FastAPI
 from starlette.middleware.cors import CORSMiddleware
 from starlette.middleware.trustedhost import TrustedHostMiddleware
-from starlette.staticfiles import StaticFiles
 
-from app.api.router import create_api_router
 from app.browser_sessions.response_transport import (
     BrowserSessionResponseTransportMiddleware,
 )
@@ -21,27 +19,19 @@ from app.core.logs.correlation import (
     normalize_correlation_id,
 )
 from app.core.logs.middleware import RequestLoggingMiddleware
-from app.health.router import router as health_router
 from app.http_composition import add_exception_handlers, effective_cors_headers
-from app.http_paths import API_PREFIX
 from app.lifespan import lifespan
 from app.oauth2.error_handler import oauth2_protocol_error_handler
 from app.oauth2.errors import OAuth2ProtocolError
-from app.oauth2.router import create_oauth2_router
 from app.openapi import configure_openapi
 from app.openapi_tags import create_openapi_tags
 from app.password.pwdlib_hasher import PwdlibPasswordHasher
+from app.route_registration import register_routes
 from app.settings.root import load_settings, Settings
 from app.settings.state import set_settings_snapshot
 from app.version import get_application_version
-from app.web.composition import (
-    authentication_ui_enabled,
-    mail_reader_enabled,
-    management_ui_enabled,
-)
+from app.web.composition import mail_reader_enabled
 from app.web.mail.security import MailReaderSecurityMiddleware
-from app.web.rendering import STATIC_DIR
-from app.web.router import include_web_routes
 
 
 if TYPE_CHECKING:
@@ -81,7 +71,7 @@ def create_app(
         title="ZeroAuthLite",
         summary="Self-hosted identity provider.",
         description=description,
-        openapi_url="/api/docs/openapi.json",
+        openapi_url="/api/docs/openapi.json" if settings.app.openapi_enabled else None,
         docs_url="/api/docs",
         redoc_url="/api/redocs",
         version=get_application_version(),
@@ -131,25 +121,11 @@ def create_app(
             OAuth2ProtocolError,
             cast("ExceptionHandler", oauth2_protocol_error_handler),
         )
-        logger.info("Including OAuth2/OIDC routes")
-        app.include_router(create_oauth2_router(settings))
 
-    app.include_router(health_router)
-
-    has_authentication_ui = authentication_ui_enabled(settings)
-    has_management_ui = management_ui_enabled(settings)
-    has_mail_reader = mail_reader_enabled(settings)
-    if has_mail_reader:
+    if mail_reader_enabled(settings):
         app.add_middleware(MailReaderSecurityMiddleware)
-    if has_authentication_ui or has_management_ui or has_mail_reader:
-        app.mount("/static", StaticFiles(directory=STATIC_DIR), name="web-static")
-        if has_authentication_ui:
-            logger.info("Including Authentication UI routes")
-        if has_management_ui:
-            logger.info("Including Management UI routes")
-        include_web_routes(app.router, settings)
-    logger.info("Including versioned canonical server API routes")
-    app.include_router(create_api_router(settings), prefix=API_PREFIX)
+
+    register_routes(app.router, settings)
     configure_openapi(app)
 
     return app

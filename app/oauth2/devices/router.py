@@ -3,15 +3,12 @@
 from typing import Annotated
 
 from fastapi import (
-    APIRouter,
-    Depends,
     Form,
     Request,
     Response,
 )
 
 from app.db.dependencies import DbSessionDep
-from app.http_paths import OAUTH2_DEVICE_AUTHORIZATION_PATH
 from app.oauth2.clients.auth import authenticate_token_client
 from app.oauth2.clients.auth_dependencies import (
     decode_basic_credentials,
@@ -22,29 +19,11 @@ from app.oauth2.devices.dependencies import DeviceAuthorizationServiceDep
 from app.oauth2.devices.forms import (
     DeviceAuthorizationForm,
 )
-from app.oauth2.protocol_parameters import reject_repeated_protocol_parameters
-from app.oauth2.protocol_route import OAuth2ProtocolRoute
-from app.oauth2.schemas import DeviceAuthorizationResponse, OAuth2ErrorResponse
-from app.openapi_tags import OAUTH2_DEVICE_FLOW_TAG
+from app.oauth2.schemas import DeviceAuthorizationResponse
 from app.password.dependencies import PasswordHasherDep
 from app.settings.dependencies import SettingsDep
 
 
-router = APIRouter(
-    tags=[OAUTH2_DEVICE_FLOW_TAG],
-    route_class=OAuth2ProtocolRoute,
-    dependencies=[Depends(reject_repeated_protocol_parameters)],
-)
-
-
-@router.post(
-    OAUTH2_DEVICE_AUTHORIZATION_PATH,
-    openapi_extra={"security": [{"OAuth2ClientBasic": []}, {}]},
-    responses={
-        400: {"description": "Malformed request.", "model": OAuth2ErrorResponse},
-        401: {"description": "Invalid client.", "model": OAuth2ErrorResponse},
-    },
-)
 # Keep protocol transport fields explicit for FastAPI validation and OpenAPI.
 async def device_authorization(  # noqa: PLR0913
     *,

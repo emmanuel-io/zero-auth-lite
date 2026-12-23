@@ -1,6 +1,6 @@
 """OAuth2 client deletion pages and actions."""
 
-from fastapi import APIRouter, Request, Response
+from fastapi import Request, Response
 
 from app.browser_sessions.service_dependencies import BrowserSessionLifecycleServiceDep
 from app.oauth2.clients.management.dependencies import OAuth2ClientRegistryServiceDep
@@ -11,13 +11,8 @@ from app.web.management.forms import ConfirmedFormDep
 from app.web.management.ids import OAuth2ClientIdPath
 from app.web.management.notices import ManagementNotice
 from app.web.management.responses import mutation_success, render_management_page
-from app.web.routes import ManagementPageRoute
 
 
-router = APIRouter(route_class=ManagementPageRoute)
-
-
-@router.get("/oauth2/clients/{client_id}/delete")
 async def confirm_delete_client(
     client_id: OAuth2ClientIdPath,
     request: Request,
@@ -43,7 +38,6 @@ async def confirm_delete_client(
     )
 
 
-@router.post("/oauth2/clients/{client_id}/delete")
 async def delete_client(
     client_id: OAuth2ClientIdPath,
     request: Request,

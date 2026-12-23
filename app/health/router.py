@@ -3,12 +3,11 @@
 from logging import getLogger
 from typing import Literal
 
-from fastapi import APIRouter, Request, status
+from fastapi import Request, status
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
 from app.db.migrations import ensure_database_is_migrated
-from app.openapi_tags import HEALTH_TAG
 
 
 logger = getLogger(__name__)
@@ -22,28 +21,11 @@ class HealthResponse(BaseModel):
     )
 
 
-router = APIRouter(prefix="/health", tags=[HEALTH_TAG])
-
-
-@router.get("/live")
 async def liveness() -> HealthResponse:
     """Report that the application process can serve requests."""
     return HealthResponse(status="ok")
 
 
-@router.get(
-    "/ready",
-    responses={
-        status.HTTP_200_OK: {
-            "model": HealthResponse,
-            "description": "SQLite is reachable and its Alembic schema is current.",
-        },
-        status.HTTP_503_SERVICE_UNAVAILABLE: {
-            "model": HealthResponse,
-            "description": "SQLite or its Alembic schema is not ready.",
-        },
-    },
-)
 async def readiness(request: Request) -> JSONResponse:
     """Report whether SQLite is reachable and migrated to the current heads."""
     try:

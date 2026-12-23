@@ -3,7 +3,7 @@
 from typing import Annotated
 from urllib.parse import urlencode, urlsplit, urlunsplit
 
-from fastapi import APIRouter, Form, Query, Request, Response, status
+from fastapi import Form, Query, Request, Response, status
 from starlette.responses import HTMLResponse
 
 from app.browser_sessions.dependencies import (
@@ -14,17 +14,10 @@ from app.browser_sessions.service_dependencies import BrowserSessionLifecycleSer
 from app.oauth2.devices.dependencies import DeviceAuthorizationServiceDep
 from app.oauth2.devices.forms import DeviceVerificationForm
 from app.oauth2.specs import OAuth2Specs
-from app.openapi_tags import OAUTH2_DEVICE_FLOW_TAG
 from app.settings.dependencies import SettingsDep
-from app.settings.ui import BUILTIN_DEVICE_INTERACTION_PATH
 from app.web.rendering import no_store_redirect, render_page
-from app.web.routes import BrowserPageRoute
 
 
-router = APIRouter(tags=[OAUTH2_DEVICE_FLOW_TAG], route_class=BrowserPageRoute)
-
-
-@router.get(BUILTIN_DEVICE_INTERACTION_PATH, name="device_verify_page")
 async def device_verify_page(  # noqa: PLR0913
     *,
     request: Request,
@@ -79,7 +72,6 @@ async def device_verify_page(  # noqa: PLR0913
     )
 
 
-@router.post(BUILTIN_DEVICE_INTERACTION_PATH)
 async def device_verify_submit(
     request: Request,
     device_authorization_service: DeviceAuthorizationServiceDep,

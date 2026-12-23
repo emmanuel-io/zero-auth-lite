@@ -2,7 +2,7 @@
 
 from dataclasses import dataclass
 from datetime import datetime, UTC
-from typing import cast
+from uuid import UUID
 
 from app.db.models.organization import OrganizationDB
 from app.db.models.organization_membership import OrganizationMembershipDB
@@ -15,9 +15,8 @@ from app.password.pwdlib_hasher import PwdlibPasswordHasher
 from app.security.principals import BrowserUserPrincipalContext
 from app.security.roles import Role
 from app.security.session_revocation import SecuritySessionRevocationService
-from fastapi import FastAPI
 from sqlalchemy import insert, select
-from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.ext.asyncio import async_sessionmaker, AsyncSession
 from sqlalchemy.orm.attributes import set_committed_value
 
 from tests.identifiers import PublicId
@@ -40,7 +39,7 @@ class CreatedUser:
         return self.user.id
 
     @property
-    def public_id(self) -> PublicId:
+    def public_id(self) -> UUID:
         """Return the public user identifier."""
         return self.user.public_id
 
@@ -62,20 +61,22 @@ class FakeNotificationPublisher:
         self.events.append(event)
 
 
-async def create_organization(app: FastAPI, *, name: str) -> OrganizationDB:
+async def create_organization(
+    isolated_session_factory: async_sessionmaker[AsyncSession], *, name: str
+) -> OrganizationDB:
     """Persist an organization for a service test."""
-    async with app.state.core_session_factory() as db_session:
+    async with isolated_session_factory() as db_session:
         organization = (
             await db_session.execute(
                 insert(OrganizationDB).values(name=name).returning(OrganizationDB)
             )
         ).scalar_one()
         await db_session.commit()
-        return cast("OrganizationDB", organization)
+        return organization
 
 
 async def create_user(  # noqa: PLR0913
-    app: FastAPI,
+    isolated_session_factory: async_sessionmaker[AsyncSession],
     *,
     organization_id: int,
     email: str,
@@ -85,7 +86,7 @@ async def create_user(  # noqa: PLR0913
     email_verified: bool = True,
 ) -> CreatedUser:
     """Persist a user for a service test."""
-    async with app.state.core_session_factory() as db_session:
+    async with isolated_session_factory() as db_session:
         user = (
             await db_session.execute(
                 insert(UserDB)
@@ -118,10 +119,7 @@ async def create_user(  # noqa: PLR0913
             )
         ).scalar_one()
         await db_session.commit()
-        return CreatedUser(
-            user=cast("UserDB", user),
-            membership=cast("OrganizationMembershipDB", membership),
-        )
+        return CreatedUser(user=user, membership=membership)
 
 
 async def load_user(db_session: AsyncSession, user_id: int) -> UserDB:
@@ -148,7 +146,7 @@ def user_context(
 
 
 def build_lifecycle(
-    app: FastAPI,
+    isolated_session_factory: async_sessionmaker[AsyncSession],
     db_session: AsyncSession,
     *,
     publisher: FakeNotificationPublisher | None = None,
@@ -156,8 +154,8 @@ def build_lifecycle(
     """Build the concrete lifecycle collaborators for a test transaction."""
     return UserLifecycleService(
         db_session=db_session,
-        password_hasher=app.state.password_hasher,
+        password_hasher=PASSWORD_HASHER,
         notification_publisher=publisher or FakeNotificationPublisher(),
         security_revocation=SecuritySessionRevocationService(db_session=db_session),
-        session_factory=app.state.core_session_factory,
+        session_factory=isolated_session_factory,
     )

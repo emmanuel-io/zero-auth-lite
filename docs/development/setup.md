@@ -5,7 +5,7 @@ description: >-
 
 # Development Setup
 
-ZeroAuthLite defaults to Python 3.14 for development and standalone containers.
+ZeroAuthLite defaults to Python 3.13.18 for development and standalone containers.
 The minimum supported version is Python 3.12. Set `UV_PYTHON=3.12` in your
 development shell to select that version for `uv` commands.
 
@@ -44,7 +44,60 @@ uv run mypy --explicit-package-bases app
 uv run ty check app
 ```
 
+### Test boundaries
+
+Start with the smallest boundary that exercises the behavior.
+
+- Use unit tests in `tests/app/` for functions, schemas, and service or
+  router behavior that can be called directly. Use concrete values and
+  narrow doubles for external I/O, fault injection, or explicit
+  collaboration checks.
+- Use `isolated_session_factory` in persistence and service tests that
+  need real transactions. Use `db_session` when one session is enough.
+  Each case owns a file-backed SQLite database and engine. The empty ORM
+  schema is built once per pytest worker and copied after the template
+  engine closes. Seed only the rows the test needs.
+- Use `tests/routes/` for public HTTP behavior. Each case gets a fresh
+  app with the real lifespan, an isolated copy of a migrated database,
+  and a fresh HTTPX client. The lifespan closes the engine. Use
+  `browser_client_factory` for separate cookie jars within a case.
+  The narrower feature app fixture supports custom test routes and
+  request dependencies against the service database.
+- Use contract tests for route composition and generated OpenAPI.
+  Read-only schema checks can share a module-scoped app for one
+  configuration profile. Create a fresh app when a test changes settings,
+  routes, overrides, or application state.
+- Keep dedicated lifecycle, migration, worker, and concurrency tests
+  on the resources whose behavior they verify, including fresh migration,
+  subprocesses, loopback SMTP, and independent SQLite connections.
+  Security regressions belong at the boundary that applies the policy.
+
+Use pytest's `monkeypatch` for temporary state and keep FastAPI dependency
+overrides on a test-owned app. Fixed seed credentials can share a
+worker-local password hash. Tests of password creation, upgrades, and
+verification exercise the relevant application path.
+
+Run a focused family or marker locally. Use four workers for the same
+parallel setup as the Quality workflow.
+
+```bash
+uv run pytest --no-cov tests/app/identity/services/
+uv run pytest --no-cov -m contract
+uv run pytest --no-cov tests/routes/oauth2/
+uv run pytest --no-cov -n 2 tests/routes/api/v1/sessions/
+./scripts/check.sh ruff
+uv run ruff format --check app tests scripts
+./scripts/check.sh mypy
+PYTEST_ADDOPTS="-n 4" ./scripts/check.sh test
+```
+
 ### Coverage reports
+
+The default pytest run measures application lines and branches in the pytest
+processes and in Python subprocesses, including the standalone web and worker
+processes. Coverage.py saves data per process, including when Uvicorn re-raises
+SIGTERM after graceful shutdown, and pytest-cov combines it before reporting.
+The same configuration applies to the four-worker GitHub Quality run.
 
 `./scripts/check.sh coverage` runs the full suite with branch coverage, writes
 LCOV data to `reports/coverage/coverage.lcov`, and builds two HTML reports:

@@ -13,7 +13,7 @@ from app.oauth2.grants.types import OAuth2GrantType
 from app.oauth2.settings import OAuth2Settings
 from app.security.principals import BrowserUserPrincipalContext
 from app.security.roles import Role
-from fastapi import FastAPI
+from sqlalchemy.ext.asyncio import async_sessionmaker, AsyncSession
 
 from tests.app.oauth2.clients.helpers import (
     CONFIDENTIAL_ID,
@@ -30,10 +30,10 @@ pytestmark = pytest.mark.integration
 
 @pytest.mark.asyncio
 async def test_client_administration_direct_persistence_branches(
-    app: FastAPI,
+    isolated_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
     """Exercise client reads, updates, validation, and deletion."""
-    _, _, first_organization_id, _ = await seed_clients(app)
+    _, _, first_organization_id, _ = await seed_clients(isolated_session_factory)
     ordinary_ctx = BrowserUserPrincipalContext(
         user_id=1,
         organization_id=first_organization_id,
@@ -54,7 +54,7 @@ async def test_client_administration_direct_persistence_branches(
         client_credentials_enabled=True,
         refresh_token_enabled=True,
     )
-    async with app.state.core_session_factory() as session:
+    async with isolated_session_factory() as session:
         registry_service = OAuth2ClientRegistryService(
             db_session=session, policy=OAuth2ClientPolicy(settings)
         )

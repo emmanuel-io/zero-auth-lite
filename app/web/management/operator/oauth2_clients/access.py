@@ -2,7 +2,7 @@
 
 from typing import Annotated
 
-from fastapi import APIRouter, Form, Request, Response
+from fastapi import Form, Request, Response
 
 from app.oauth2.clients.dtos import (
     OAuth2ClientMachineOrganizationUpdateDTO,
@@ -23,14 +23,9 @@ from app.web.management.operator.forms import (
     UserOrganizationForm,
 )
 from app.web.management.responses import mutation_success
-from app.web.routes import ManagementPageRoute
 from app.web.validation import validated_model
 
 
-router = APIRouter(route_class=ManagementPageRoute)
-
-
-@router.post("/oauth2/clients/{client_id}/user-organizations")
 async def update_user_organizations(
     client_id: OAuth2ClientIdPath,
     request: Request,
@@ -59,7 +54,6 @@ async def update_user_organizations(
     )
 
 
-@router.post("/oauth2/clients/{client_id}/machine-organizations")
 async def update_machine_organizations(
     client_id: OAuth2ClientIdPath,
     request: Request,

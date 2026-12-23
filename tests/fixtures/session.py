@@ -10,7 +10,6 @@ from app.db.models.organization import OrganizationDB
 from app.db.models.organization_membership import OrganizationMembershipDB
 from app.db.models.user import UserDB, UserEmailDB
 from app.identity.users.enums import OrganizationMembershipRole, UserEmailStatus
-from fastapi import FastAPI
 from sqlalchemy import insert, select, update
 from sqlalchemy.ext.asyncio import async_sessionmaker, AsyncSession
 
@@ -65,10 +64,11 @@ class BrowserSessionFixture:
 
 @pytest_asyncio.fixture
 async def session_fixture(
-    app: FastAPI, db_session: AsyncSession
+    db_session: AsyncSession,
+    isolated_session_factory: async_sessionmaker[AsyncSession],
 ) -> BrowserSessionFixture:
     """Provide browser-session row setup for service integration tests."""
-    return BrowserSessionFixture(db_session, app.state.core_session_factory)
+    return BrowserSessionFixture(db_session, isolated_session_factory)
 
 
 @pytest_asyncio.fixture

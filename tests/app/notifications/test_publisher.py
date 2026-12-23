@@ -11,8 +11,8 @@ from app.notifications.events import (
 )
 from app.notifications.publisher import NotificationOutboxPublisher
 from asgi_correlation_id.context import correlation_id as correlation_id_context
-from fastapi import FastAPI
 from sqlalchemy import func, select
+from sqlalchemy.ext.asyncio import async_sessionmaker, AsyncSession
 
 from tests.identifiers import PublicId
 
@@ -33,10 +33,10 @@ def test_notification_event_registry_maps_every_supported_class() -> None:
 
 @pytest.mark.asyncio
 async def test_outbox_event_is_committed_with_the_caller_transaction(
-    app: FastAPI,
+    isolated_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
     """Persist an event only when its surrounding transaction commits."""
-    async with app.state.core_session_factory() as session:
+    async with isolated_session_factory() as session:
         event = PasswordResetRequested(
             user_public_id=USER_PUBLIC_ID,
             user_email_id=USER_EMAIL_ID,
@@ -44,7 +44,7 @@ async def test_outbox_event_is_committed_with_the_caller_transaction(
         await NotificationOutboxPublisher(session).publish(event)
         await session.commit()
 
-    async with app.state.core_session_factory() as session:
+    async with isolated_session_factory() as session:
         row = await session.scalar(
             select(NotificationOutboxDB).where(
                 NotificationOutboxDB.event_id == event.event_id
@@ -58,12 +58,14 @@ async def test_outbox_event_is_committed_with_the_caller_transaction(
 
 
 @pytest.mark.asyncio
-async def test_outbox_event_captures_request_correlation_id(app: FastAPI) -> None:
+async def test_outbox_event_captures_request_correlation_id(
+    isolated_session_factory: async_sessionmaker[AsyncSession],
+) -> None:
     """Persist causal request context outside the notification payload."""
     request_correlation_id = "b" * 32
     correlation_token = correlation_id_context.set(request_correlation_id)
     try:
-        async with app.state.core_session_factory() as session:
+        async with isolated_session_factory() as session:
             event = PasswordResetRequested(
                 user_public_id=PublicId(123),
                 user_email_id=USER_EMAIL_ID,
@@ -73,7 +75,7 @@ async def test_outbox_event_captures_request_correlation_id(app: FastAPI) -> Non
     finally:
         correlation_id_context.reset(correlation_token)
 
-    async with app.state.core_session_factory() as session:
+    async with isolated_session_factory() as session:
         row = await session.scalar(
             select(NotificationOutboxDB).where(
                 NotificationOutboxDB.event_id == event.event_id
@@ -87,16 +89,16 @@ async def test_outbox_event_captures_request_correlation_id(app: FastAPI) -> Non
 
 @pytest.mark.asyncio
 async def test_outbox_event_rolls_back_with_the_caller_transaction(
-    app: FastAPI,
+    isolated_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
     """Do not leak an event from a rolled-back composed command."""
-    async with app.state.core_session_factory() as session:
+    async with isolated_session_factory() as session:
         await NotificationOutboxPublisher(session).publish(
             InviteCreated(user_public_id=PublicId(123), user_email_id=USER_EMAIL_ID)
         )
         await session.rollback()
 
-    async with app.state.core_session_factory() as session:
+    async with isolated_session_factory() as session:
         count = await session.scalar(
             select(func.count()).select_from(NotificationOutboxDB)
         )
@@ -105,9 +107,11 @@ async def test_outbox_event_rolls_back_with_the_caller_transaction(
 
 
 @pytest.mark.asyncio
-async def test_outbox_rejects_unsupported_event_types(app: FastAPI) -> None:
+async def test_outbox_rejects_unsupported_event_types(
+    isolated_session_factory: async_sessionmaker[AsyncSession],
+) -> None:
     """Fail visibly when a caller publishes an event without a handler."""
-    async with app.state.core_session_factory() as session:
+    async with isolated_session_factory() as session:
         with pytest.raises(TypeError, match="Unsupported outbox event type"):
             await NotificationOutboxPublisher(session).publish(
                 NotificationEvent(event_type="unsupported.event")

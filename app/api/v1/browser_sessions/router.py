@@ -4,9 +4,8 @@ import secrets
 from logging import getLogger
 from typing import Annotated
 
-from fastapi import APIRouter, Body, Header, Request, Response, status
+from fastapi import Body, Header, Request, Response, status
 
-from app.api.error_responses import app_error_responses
 from app.api.v1.browser_sessions.schemas import LoginRequest, LogoutRequest
 from app.browser_sessions.cookies import get_session_cookie
 from app.browser_sessions.csrf import (
@@ -25,8 +24,6 @@ from app.browser_sessions.enums import (
 )
 from app.browser_sessions.errors import (
     BrowserSessionInvalidError,
-    CSRF_ERRORS,
-    InvalidLoginCredentialsError,
 )
 from app.browser_sessions.response_transport import (
     request_pre_session_csrf_cookie,
@@ -41,35 +38,12 @@ from app.browser_sessions.service_dependencies import (
 from app.browser_sessions.specs import BrowserSessionSpecs
 from app.browser_sessions.transport import apply_login_transport
 from app.core.request_ip import get_source_ip
-from app.http_paths import (
-    BROWSER_SESSION_CSRF_PATH,
-    BROWSER_SESSION_LOGIN_PATH,
-    BROWSER_SESSION_LOGOUT_PATH,
-)
-from app.openapi_tags import SESSION_TAG
 from app.settings.dependencies import BrowserSessionSettingsDep, CSRFSettingsDep
 
 
-router = APIRouter(tags=[SESSION_TAG])
 logger = getLogger(__name__)
 
 
-@router.post(
-    BROWSER_SESSION_LOGIN_PATH,
-    status_code=status.HTTP_204_NO_CONTENT,
-    responses=app_error_responses(
-        InvalidLoginCredentialsError,
-        *CSRF_ERRORS,
-        descriptions={
-            401: "Invalid email or password.",
-            403: "Missing or invalid pre-session CSRF proof.",
-        },
-    )
-    | {
-        204: {"description": "Browser session created and cookies/headers updated."},
-        400: {"description": "Invalid request."},
-    },
-)
 async def login(  # noqa: PLR0913
     *,
     response: Response,
@@ -117,24 +91,6 @@ async def login(  # noqa: PLR0913
     return response
 
 
-@router.post(
-    BROWSER_SESSION_LOGOUT_PATH,
-    status_code=status.HTTP_204_NO_CONTENT,
-    responses=app_error_responses(
-        BrowserSessionInvalidError,
-        *CSRF_ERRORS,
-        descriptions={
-            401: "The required browser session is missing or invalid.",
-            403: "Missing or invalid CSRF proof for a live browser session.",
-        },
-    )
-    | {
-        204: {
-            "description": "Selected browser sessions revoked; "
-            "current-session cookies cleared when selected."
-        }
-    },
-)
 async def logout(  # noqa: PLR0913
     *,
     lifecycle_service: BrowserSessionLifecycleServiceDep,
@@ -202,18 +158,6 @@ async def logout(  # noqa: PLR0913
     return response
 
 
-@router.get(
-    BROWSER_SESSION_CSRF_PATH,
-    status_code=status.HTTP_204_NO_CONTENT,
-    responses={
-        204: {
-            "description": (
-                "Pre-session or authenticated CSRF state exposed through the "
-                "configured transport."
-            )
-        }
-    },
-)
 async def get_csrf_token(
     request: Request,
     user_ctx: PublicOptionalBrowserUserContextDep,

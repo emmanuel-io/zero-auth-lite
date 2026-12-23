@@ -24,8 +24,6 @@ from tests.identifiers import (
 )
 
 
-pytestmark = pytest.mark.unit
-
 HTTP_METHODS = frozenset({"get", "post", "put", "patch", "delete"})
 DOCUMENTED_JSON_EXTENSION_MODELS: frozenset[str] = frozenset()
 EXTERNAL_LOGIN_URL = "https://frontend.test/login"
@@ -56,6 +54,7 @@ def _referenced_schema_name(body_schema: dict[str, Any]) -> str:
     return reference.rsplit("/", 1)[-1]
 
 
+@pytest.mark.unit
 def test_server_user_response_preserves_public_organization_contract() -> None:
     """Rename the internal field without exposing SQL or DTO vocabulary."""
     now = datetime.now(UTC)
@@ -82,6 +81,7 @@ def test_server_user_response_preserves_public_organization_contract() -> None:
     assert "internal_user_id" not in payload
 
 
+@pytest.mark.contract
 def test_non_protocol_json_requests_reject_unknown_properties(
     contract_app: FastAPI,
 ) -> None:
@@ -112,6 +112,7 @@ def test_non_protocol_json_requests_reject_unknown_properties(
     assert checked_models
 
 
+@pytest.mark.contract
 def test_openapi_never_exposes_public_id_vocabulary(contract_app: FastAPI) -> None:
     """Keep the persistence distinction out of every HTTP contract."""
 
@@ -128,6 +129,7 @@ def test_openapi_never_exposes_public_id_vocabulary(contract_app: FastAPI) -> No
     assert not contains_public_id(contract_app.openapi())
 
 
+@pytest.mark.contract
 def test_openapi_documents_uuid_public_ids(
     contract_app: FastAPI,
 ) -> None:
@@ -140,6 +142,7 @@ def test_openapi_documents_uuid_public_ids(
     assert "0001900000004123456" not in serialized
 
 
+@pytest.mark.contract
 def test_application_validation_errors_use_the_shared_error_response(
     contract_app: FastAPI,
 ) -> None:
@@ -173,6 +176,7 @@ def test_application_validation_errors_use_the_shared_error_response(
             assert example["details"]
 
 
+@pytest.mark.contract
 def test_application_routes_document_database_contention(
     contract_app: FastAPI,
 ) -> None:
@@ -200,6 +204,7 @@ def test_application_routes_document_database_contention(
             }
 
 
+@pytest.mark.contract
 def test_command_routes_document_empty_success_responses(
     contract_app: FastAPI,
 ) -> None:

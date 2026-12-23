@@ -9,6 +9,7 @@
 default_redirect_url = "http://localhost:8000/"
 
 [app]
+# openapi_enabled = true
 # environment = "development"
 log_level = "DEBUG"
 # trusted_hosts = []

@@ -97,10 +97,10 @@ outbox retry, and retention values are operational settings. A deployment may
 disable mail only when built-in and JSON identity-workflow presentation,
 browser sessions, and Refresh Token are all disabled.
 
-Router factories are retained only where configuration changes registered
-paths or version composition. `app/api/router.py` remains the API-version
-boundary, while v1 always includes the identity lifecycle and conditionally
-adds only routes belonging to optional authentication mechanisms.
+The registration functions in `app/route_registration.py` use the startup
+snapshot to select the enabled paths. The versioned JSON routes stay under
+`/api/v1`. Standardized protocol routes and issuer-derived discovery paths
+retain their own boundaries.
 
 ## Consequences
 

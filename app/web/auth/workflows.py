@@ -3,7 +3,7 @@
 from logging import getLogger
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Form, Query, Request, Response, status
+from fastapi import Form, Query, Request, Response, status
 from pydantic import ValidationError
 from starlette.responses import HTMLResponse, RedirectResponse
 
@@ -27,21 +27,16 @@ from app.identity.dependencies import RegistrationServiceDep
 from app.identity.dtos import RegistrationCreateDTO
 from app.identity.users.emails import validate_user_email
 from app.notifications.dependencies import AuthNotificationRequestServiceDep
-from app.openapi_tags import BUILTIN_AUTH_UI_TAG
 from app.settings.dependencies import (
     CSRFSettingsDep,
     SettingsDep,
 )
-from app.settings.root import Settings
-from app.settings.ui import BUILTIN_LOGOUT_PATH
 from app.web.auth.inputs import EmailRequestForm, RegistrationForm
-from app.web.navigation import prepare_browser_navigation
 from app.web.redirects import (
     management_authentication_entry_url,
     workflow_completion_url,
 )
 from app.web.rendering import no_store_redirect, render_page
-from app.web.routes import BrowserPageRoute
 
 
 logger = getLogger(__name__)
@@ -80,14 +75,6 @@ def _request_page(  # noqa: PLR0913
     return response
 
 
-router = APIRouter(tags=[BUILTIN_AUTH_UI_TAG], route_class=BrowserPageRoute)
-registration_router = APIRouter(
-    tags=[BUILTIN_AUTH_UI_TAG], route_class=BrowserPageRoute
-)
-session_router = APIRouter(tags=[BUILTIN_AUTH_UI_TAG], route_class=BrowserPageRoute)
-
-
-@registration_router.get("/register")
 async def registration_page(
     request: Request,
     csrf_settings: CSRFSettingsDep,
@@ -109,7 +96,6 @@ async def registration_page(
     return response
 
 
-@registration_router.post("/register")
 async def submit_registration(  # noqa: PLR0913
     *,
     request: Request,
@@ -150,7 +136,6 @@ async def submit_registration(  # noqa: PLR0913
     return _redirect(workflow_completion_url(settings, notice="registered"))
 
 
-@registration_router.get("/resend-verification")
 async def resend_verification_page(
     request: Request, csrf_settings: CSRFSettingsDep
 ) -> HTMLResponse:
@@ -165,7 +150,6 @@ async def resend_verification_page(
     )
 
 
-@registration_router.post("/resend-verification")
 async def submit_resend_verification(
     *,
     request: Request,
@@ -186,7 +170,6 @@ async def submit_resend_verification(
     return _redirect(workflow_completion_url(settings, notice="verification-sent"))
 
 
-@router.get("/forgot-password")
 async def forgot_password_page(
     request: Request, csrf_settings: CSRFSettingsDep
 ) -> HTMLResponse:
@@ -201,7 +184,6 @@ async def forgot_password_page(
     )
 
 
-@router.post("/forgot-password")
 async def submit_forgot_password(
     *,
     request: Request,
@@ -222,7 +204,6 @@ async def submit_forgot_password(
     return _redirect(workflow_completion_url(settings, notice="reset-sent"))
 
 
-@session_router.get(BUILTIN_LOGOUT_PATH)
 async def logout_page(
     request: Request,
     principal: PublicOptionalBrowserUserContextDep,
@@ -239,7 +220,6 @@ async def logout_page(
     return render_page(request, "auth/logout.html", csrf_token=session.csrf)
 
 
-@session_router.post(BUILTIN_LOGOUT_PATH)
 async def submit_logout(
     request: Request,
     principal: CurrentBrowserFormUserContextDep,
@@ -260,12 +240,3 @@ async def submit_logout(
     )
     request_session_cookie_clear_on_success(request)
     return _redirect(workflow_completion_url(settings, notice="signed-out"))
-
-
-def create_identity_workflow_router(settings: Settings) -> APIRouter:
-    """Compose built-in form workflows according to feature flags."""
-    composed = APIRouter(dependencies=[Depends(prepare_browser_navigation)])
-    composed.include_router(router)
-    if settings.identity_workflow.registration_enabled:
-        composed.include_router(registration_router)
-    return composed

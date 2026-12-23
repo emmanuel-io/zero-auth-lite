@@ -1,6 +1,6 @@
 ---
 description: >-
-  Understand how create_app composes the FastAPI authentication server, immutable settings, feature routers, request transactions, and worker lifecycles.
+  Understand how create_app composes the FastAPI authentication server, immutable settings, route registration, request transactions, and worker lifecycles.
 ---
 
 # Composition Reference
@@ -64,14 +64,12 @@ The route reference owns the complete
 The built-in authentication UI is enabled by default so a fresh server is
 usable without developing or deploying a separate frontend.
 
-`main.py` mounts only the top-level server surfaces: `/oauth2`, `/api`,
-`/health/*`, and the settings-driven web router. The web router keeps native
-authentication forms on their protocol and workflow paths and groups all
-session-backed HTML management pages below `/management`. Versioned application-owned
-API contracts, including browser-session transport, are assembled by
-`app/api/router.py`, which owns the inclusion of `/v1` and future API versions.
-Standardized OAuth2 and OIDC endpoints remain outside that application API
-boundary.
+`app/main.py` builds the application and delegates route declarations to
+`app/route_registration.py`. The registry maintains the order of the
+protocol, health, browser, and versioned API surfaces. Handler implementations
+remain in their owning features. Browser-session JSON transport lives under
+`/api/v1/sessions`, management HTML lives below `/management`, and standardized
+OAuth2 and OIDC endpoints stay at their protocol and issuer-derived paths.
 
 `app/openapi.py` is the global OpenAPI composition boundary invoked by
 `create_app()`. It applies generic response transformations from
@@ -80,18 +78,11 @@ boundary.
 `app/security/openapi.py`. Feature modules own their transformations; the root
 orchestrator only orders and combines them.
 
-Route composition follows three layers:
-
-- Leaf routers define endpoint handlers and export a plain `router`.
-- Feature composers assemble settings-driven route groups such as the OAuth2
-  and OIDC surface.
-- `create_app()` mounts only feature-level routers plus app-global middleware
-  and exception handlers, then delegates OpenAPI composition to `app/openapi.py`.
-
-Use a plain `router` when a module's route surface is static. Use a
-`create_*_router(settings)` factory when feature flags or issuer-derived paths
-change which routes exist. Settings-driven route selection belongs in feature
-composition, not in leaf endpoint modules.
+FastAPI generates the schema on demand. Set `app.openapi_enabled = false` in
+TOML or `ZA_APP__OPENAPI_ENABLED=false` to disable the documentation endpoints.
+See the [route reference](../reference/routes.md#route-families-and-authentication)
+for the affected paths and [Register Routes](router-mounting.md) for declaration
+and ordering rules.
 
 ## Relational Service Composition
 
@@ -99,6 +90,17 @@ Service dependencies live beside their feature and receive the request-scoped
 SQLAlchemy session directly. Browser-session services are not created when
 `browser_session.enabled` is false. OAuth2 session state is independent and remains
 available to machine-to-machine grants.
+
+An actor-bound JSON service takes its actor from the scoped guard for that
+operation. The guard checks the HTTP credentials, role, permissions, and
+scopes. The service uses the verified actor to enforce resource ownership and
+organization boundaries. HTML and HTMX handlers use their own browser and
+form guards and share business operations with the JSON API.
+
+Use typed functions for stateless operations with a clear argument list.
+Use a service class when it gives callers a meaningful interface or groups
+collaborators that jointly own a workflow, such as user lifecycle changes
+and session revocation.
 
 ## Request Context
 
@@ -112,6 +114,10 @@ dispatcher, so increasing the number of web workers does not implicitly
 increase delivery concurrency. See [Run the outbox
 worker](../operations/outbox-worker.md).
 
+Worker entry points depend on persistence, configuration, and the domain
+modules they run. Keep HTTP registration and presentation dependencies in the
+web process so workers can initialize independently.
+
 OAuth2 persistence cleanup does not run in the ASGI lifespan. A dedicated
 worker or one-shot scheduled command removes expired protocol state without
 starting one scheduler per web worker. See
@@ -124,7 +130,6 @@ cleanup](../operations/browser-session-cleanup.md).
 
 ## Lifecycle
 
-Construct the server through `create_app()`. Feature routes live in their
-feature folders, and feature-level composition factories translate one
-`Settings` snapshot into the mounted route surface. Restart the process to
-apply a new snapshot.
+Construct the server through `create_app()`. Route declarations use the same
+`Settings` snapshot as middleware and lifespan initialization. Restart the
+process to apply a new snapshot.
