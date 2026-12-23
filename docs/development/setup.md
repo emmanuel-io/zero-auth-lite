@@ -93,6 +93,12 @@ PYTEST_ADDOPTS="-n 4" ./scripts/check.sh test
 
 ### Coverage reports
 
+The default pytest run measures application lines and branches in the pytest
+processes and in Python subprocesses, including the standalone web and worker
+processes. Coverage.py saves data per process, including when Uvicorn re-raises
+SIGTERM after graceful shutdown, and pytest-cov combines it before reporting.
+The same configuration applies to the four-worker GitHub Quality run.
+
 `./scripts/check.sh coverage` runs the full suite with branch coverage, writes
 LCOV data to `reports/coverage/coverage.lcov`, and builds two HTML reports:
 

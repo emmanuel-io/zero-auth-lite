@@ -99,6 +99,9 @@ norecursedirs = ["__pycache__"]
 [tool.coverage.run]
 # SQLAlchemy's async bridge switches greenlets; aiosqlite also uses threads.
 concurrency = ["greenlet", "thread"]
+patch = ["subprocess"]
+# Uvicorn re-raises SIGTERM after completing its graceful shutdown.
+sigterm = true
 
 [tool.ruff]
 src = ["app", "tests", "scripts"]
