@@ -22,6 +22,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
 
       - name: Validate release version
@@ -40,28 +41,36 @@ jobs:
           platforms: arm64
 
       - name: Build standalone image
+        id: image
         env:
           RELEASE_VERSION: ${{ steps.release.outputs.version }}
         run: |
           source_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
-          version="${RELEASE_VERSION:-$GITHUB_SHA}"
+          revision="$(git rev-parse HEAD)"
+          version="${RELEASE_VERSION:-$(python3 -c 'from app.version import get_application_version; print(get_application_version())')}"
           description="ZeroAuthLite standalone identity provider"
           docker buildx build --file docker/Dockerfile --target standalone \
             --platform linux/amd64,linux/arm64 --load --tag "$CANDIDATE_IMAGE" \
             --label "org.opencontainers.image.title=ZeroAuthLite" \
             --label "org.opencontainers.image.description=$description" \
             --label "org.opencontainers.image.source=$source_url" \
-            --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+            --label "org.opencontainers.image.revision=$revision" \
             --label "org.opencontainers.image.version=$version" \
             --label "org.opencontainers.image.licenses=MIT" \
             --annotation "index:org.opencontainers.image.description=$description" \
             --annotation "index:org.opencontainers.image.source=$source_url" .
+          printf 'version=%s\n' "$version" >> "$GITHUB_OUTPUT"
 
       - name: Check both variants and smoke-test AMD64
+        env:
+          IMAGE_VERSION: ${{ steps.image.outputs.version }}
         run: |
+          revision="$(git rev-parse HEAD)"
           for platform in linux/amd64 linux/arm64; do
             actual=$(docker image inspect --platform "$platform" --format '{{.Os}}/{{.Architecture}}' "$CANDIDATE_IMAGE")
             test "$actual" = "$platform"
+            metadata=$(docker image inspect --platform "$platform" --format '{{index .Config.Labels "org.opencontainers.image.revision"}} {{index .Config.Labels "org.opencontainers.image.version"}}' "$CANDIDATE_IMAGE")
+            test "$metadata" = "$revision $IMAGE_VERSION"
           done
           python3 scripts/smoke_standalone.py --platform linux/amd64 "$CANDIDATE_IMAGE"
 
@@ -85,6 +94,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
       - uses: docker/setup-docker-action@73d4724fbf5a35e09681793722cf06186c27f833 # v5
         with:
