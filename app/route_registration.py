@@ -61,6 +61,7 @@ from app.api.v1.server.oauth2_clients import (
     credentials as client_credentials_api,
     machine_organizations as client_machine_organizations_api,
     registry as client_registry_api,
+    resources as resource_api,
     user_organizations as client_user_organizations_api,
 )
 from app.api.v1.server.oauth2_clients.openapi_responses import (
@@ -187,6 +188,7 @@ from app.web.management.operator.oauth2_clients import (
     credentials as client_credentials_pages,
     deletion as client_deletion_pages,
     registry as client_registry_pages,
+    resources as resource_pages,
 )
 from app.web.management.organization import (
     metadata as organization_metadata_pages,
@@ -881,6 +883,45 @@ def _register_organization_pages(router: APIRouter, settings: Settings) -> None:
         )
 
 
+def _register_resource_pages(router: APIRouter) -> None:
+    """Mount the operator's protected resource and client permission forms."""
+    router.add_api_route(
+        "/management/operator/oauth2/resources",
+        resource_pages.resources,
+        methods=["GET"],
+        tags=[OPERATOR_UI_TAG],
+        route_class_override=ManagementPageRoute,
+    )
+    router.add_api_route(
+        "/management/operator/oauth2/resources",
+        resource_pages.register,
+        methods=["POST"],
+        tags=[OPERATOR_UI_TAG],
+        route_class_override=ManagementPageRoute,
+    )
+    router.add_api_route(
+        "/management/operator/oauth2/resources/{resource_id}",
+        resource_pages.replace,
+        methods=["POST"],
+        tags=[OPERATOR_UI_TAG],
+        route_class_override=ManagementPageRoute,
+    )
+    router.add_api_route(
+        "/management/operator/oauth2/clients/{client_id}/resources",
+        resource_pages.client_resources,
+        methods=["GET"],
+        tags=[OPERATOR_UI_TAG],
+        route_class_override=ManagementPageRoute,
+    )
+    router.add_api_route(
+        "/management/operator/oauth2/clients/{client_id}/resources",
+        resource_pages.set_client_resources,
+        methods=["POST"],
+        tags=[OPERATOR_UI_TAG],
+        route_class_override=ManagementPageRoute,
+    )
+
+
 def _register_operator_pages(router: APIRouter, settings: Settings) -> None:
     """Register the server operator pages."""
     router.add_api_route(
@@ -1129,6 +1170,7 @@ def _register_operator_pages(router: APIRouter, settings: Settings) -> None:
         route_class_override=ManagementPageRoute,
     )
     if settings.oauth2.has_enabled_grants:
+        _register_resource_pages(router)
         router.add_api_route(
             "/management/operator/oauth2/clients",
             client_registry_pages.clients,
@@ -1930,6 +1972,55 @@ def _register_server_api(
         | USER_DELETE_CONFLICT_RESPONSES,
     )
     if settings.oauth2.has_enabled_grants:
+        router.add_api_route(
+            "/api/v1/server/oauth2/resources",
+            resource_api.list_resources,
+            methods=["GET"],
+            tags=[SERVER_CONTROL_PLANE_V1_TAG],
+            dependencies=no_store,
+            responses=database_busy | CLIENT_AUTH_ERROR_RESPONSES,
+        )
+        router.add_api_route(
+            "/api/v1/server/oauth2/resources",
+            resource_api.register_resource,
+            methods=["POST"],
+            tags=[SERVER_CONTROL_PLANE_V1_TAG],
+            dependencies=no_store,
+            status_code=status.HTTP_201_CREATED,
+            responses=database_busy | CLIENT_WRITE_AUTH_ERROR_RESPONSES,
+        )
+        router.add_api_route(
+            "/api/v1/server/oauth2/resources/{resource_id}",
+            resource_api.read_resource,
+            methods=["GET"],
+            tags=[SERVER_CONTROL_PLANE_V1_TAG],
+            dependencies=no_store,
+            responses=database_busy | CLIENT_AUTH_ERROR_RESPONSES,
+        )
+        router.add_api_route(
+            "/api/v1/server/oauth2/resources/{resource_id}",
+            resource_api.replace_resource,
+            methods=["PUT"],
+            tags=[SERVER_CONTROL_PLANE_V1_TAG],
+            dependencies=no_store,
+            responses=database_busy | CLIENT_WRITE_AUTH_ERROR_RESPONSES,
+        )
+        router.add_api_route(
+            "/api/v1/server/oauth2/clients/{client_id}/resources",
+            resource_api.read_policy,
+            methods=["GET"],
+            tags=[SERVER_CONTROL_PLANE_V1_TAG],
+            dependencies=no_store,
+            responses=database_busy | CLIENT_AUTH_ERROR_RESPONSES,
+        )
+        router.add_api_route(
+            "/api/v1/server/oauth2/clients/{client_id}/resources",
+            resource_api.replace_policy,
+            methods=["PUT"],
+            tags=[SERVER_CONTROL_PLANE_V1_TAG],
+            dependencies=no_store,
+            responses=database_busy | CLIENT_WRITE_AUTH_ERROR_RESPONSES,
+        )
         router.add_api_route(
             "/api/v1/server/oauth2/clients",
             client_registry_api.create_oauth2_client,

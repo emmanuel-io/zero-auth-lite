@@ -1,0 +1,28 @@
+{% extends "management/base.html" %}
+{% block title %}Protected resources · ZeroAuthLite{% endblock %}
+{% block content %}
+  <header class="page-header">
+    <h1>Protected resources</h1>
+    <a href="/management/operator/oauth2/clients">OAuth2 clients</a>
+  </header>
+  {% for resource in [none] + resources %}
+    {% set action = "/management/operator/oauth2/resources" ~ ("/" ~ resource.public_id if resource else "") %}
+    <section class="panel form-panel">
+      <form class="form-stack" method="post" action="{{ action }}" hx-post="{{ action }}" hx-target="main" hx-status:4xx="target:#form-feedback, swap:innerHTML">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        {% if resource %}
+          <h2>{{ resource.uri }}</h2>
+          <p>Resource ID <code>{{ resource.public_id }}</code></p>
+        {% else %}
+          <h2>Register a resource</h2>
+          <label>HTTPS URI <input name="uri" type="url" required maxlength="1024"></label>
+        {% endif %}
+        <label>Allowed scopes <input name="scopes" maxlength="512" value="{{ resource.scopes|join(' ') if resource else '' }}"></label>
+        <label class="checkbox"><input type="checkbox" name="is_active" value="true" {% if not resource or resource.is_active %}checked{% endif %}> Active</label>
+        <button class="button button--primary" type="submit">{{ "Save resource" if resource else "Register resource" }}</button>
+      </form>
+    </section>
+  {% endfor %}
+  {% if previous_url %}<a href="{{ previous_url }}">Previous</a>{% endif %}
+  {% if next_url %}<a href="{{ next_url }}">Next</a>{% endif %}
+{% endblock %}
