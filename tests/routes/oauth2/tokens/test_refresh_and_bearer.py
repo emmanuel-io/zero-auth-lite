@@ -34,6 +34,7 @@ from tests.fixtures.oauth2 import (
     request_user_token,
     SHA256_HEX_LENGTH,
 )
+from tests.fixtures.oauth2_resources import RESOURCE_A, setup_resource_client
 from tests.identifiers import deterministic_uuid, UUID4_PATTERN
 
 
@@ -337,17 +338,28 @@ async def test_refresh_token_rejects_reused_rotated_token(
 
 @pytest.mark.asyncio
 @pytest.mark.system
-async def test_refresh_cas_loser_does_not_revoke_successful_rotation(
+@pytest.mark.parametrize("resource", [None, RESOURCE_A])
+async def test_refresh_cas_loser_does_not_revoke_successful_rotation(  # noqa: PLR0913
     app: FastAPI,
     client: httpx.AsyncClient,
     verified_user_credentials: UserCredentials,
     monkeypatch: pytest.MonkeyPatch,
     caplog: pytest.LogCaptureFixture,
+    *,
+    resource: str | None,
 ) -> None:
-    """Assert a compare-and-swap loser does not revoke the winning token state."""
-    login_response = await request_user_token(app, client, verified_user_credentials)
-    assert login_response.status_code == status.HTTP_200_OK
-    original_refresh_token = login_response.json()["refresh_token"]
+    """A concurrent loser cannot invalidate the winner or change its audience."""
+    if resource is None:
+        login_response = await request_user_token(
+            app, client, verified_user_credentials
+        )
+        assert login_response.status_code == status.HTTP_200_OK
+        original_refresh_token = login_response.json()["refresh_token"]
+        client_id = str(deterministic_uuid("test-user-client"))
+    else:
+        handle = await setup_resource_client(client, verified_user_credentials)
+        original_refresh_token = (await handle.issue(resource))["refresh_token"]
+        client_id = handle.client_id
 
     original_lock = refresh_workflow.lock_and_reload_token_client
     refresh_reads_complete = asyncio.Barrier(2)
@@ -363,8 +375,10 @@ async def test_refresh_cas_loser_does_not_revoke_successful_rotation(
     request_data = {
         "grant_type": "refresh_token",
         "refresh_token": original_refresh_token,
-        "client_id": str(deterministic_uuid("test-user-client")),
+        "client_id": client_id,
     }
+    if resource is not None:
+        request_data["resource"] = resource
 
     with (
         monkeypatch.context() as race_patch,
@@ -394,13 +408,17 @@ async def test_refresh_cas_loser_does_not_revoke_successful_rotation(
     next_refresh_response = await client.post(
         "/oauth2/token",
         data={
-            "grant_type": "refresh_token",
+            **request_data,
             "refresh_token": successful_response.json()["refresh_token"],
-            "client_id": str(deterministic_uuid("test-user-client")),
         },
     )
 
     assert next_refresh_response.status_code == status.HTTP_200_OK
+    for response in (successful_response, next_refresh_response):
+        claims = decode_unverified_jwt_payload(response.json()["access_token"])
+        assert claims["aud"] == (
+            resource or app.state.settings.oauth2.access_token_audience
+        )
 
 
 @pytest.mark.asyncio

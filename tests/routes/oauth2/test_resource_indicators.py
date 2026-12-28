@@ -407,6 +407,11 @@ async def test_default_grant_cannot_be_upgraded_to_resource(
     }
     rejected = await client.post("/oauth2/token", data=form | {"resource": RESOURCE_A})
     assert rejected.json() == {"error": "invalid_target"}
+    missing_callback = await client.post(
+        "/oauth2/token",
+        data={key: value for key, value in form.items() if key != "redirect_uri"},
+    )
+    assert missing_callback.json()["error"] == "invalid_request"
     issued = await client.post("/oauth2/token", data=form)
     assert issued.status_code == status.HTTP_200_OK
     refresh = {
@@ -448,3 +453,90 @@ async def test_resource_reuse_revokes_the_rotated_family(
         "/oauth2/token", data=form | {"refresh_token": rotated.json()["refresh_token"]}
     )
     assert replacement.json()["error"] == "invalid_grant"
+
+
+@pytest.mark.asyncio
+async def test_client_scope_reduction_cannot_be_undone_by_expansion(
+    client: httpx.AsyncClient,
+    verified_user_credentials: UserCredentials,
+) -> None:
+    """Removing a client scope invalidates grants and prunes the assignment."""
+    handle = await setup_resource_client(client, verified_user_credentials)
+    token_pair = await handle.issue()
+    form = await handle.authorize()
+    path = f"{CLIENTS_PATH}/{handle.client_id}"
+    replacement = {
+        "name": "Test application",
+        "grant_types": ["authorization_code", "refresh_token"],
+        "redirect_uris": [CALLBACK],
+        "is_confidential": False,
+        "requires_consent": True,
+        "is_active": True,
+    }
+    for scopes in (["openid", "write"], ["openid", "write", "read"]):
+        result = await client.put(
+            path, headers=handle.headers, json=replacement | {"scopes": scopes}
+        )
+        assert result.status_code == status.HTTP_200_OK
+    policy = (await client.get(handle.policy_path, headers=handle.headers)).json()
+    assert policy["resource_policy"] == "resource_bound"
+    assert all("read" not in item["scopes"] for item in policy["assignments"])
+    assert (await client.post("/oauth2/token", data=form)).json()[
+        "error"
+    ] == "invalid_grant"
+    refresh = await client.post(
+        "/oauth2/token",
+        data={
+            "grant_type": "refresh_token",
+            "client_id": handle.client_id,
+            "refresh_token": token_pair["refresh_token"],
+            "resource": RESOURCE_A,
+        },
+    )
+    assert refresh.json()["error"] == "invalid_grant"
+    denied = await request_authorization_code(
+        client, client_id=handle.client_id, resource=RESOURCE_A
+    )
+    assert parse_qs(urlsplit(denied.headers["location"]).query)["error"] == [
+        "invalid_scope"
+    ]
+
+
+@pytest.mark.asyncio
+async def test_resource_disabled_during_consent_requires_new_authorization(
+    client: httpx.AsyncClient,
+    verified_user_credentials: UserCredentials,
+) -> None:
+    """An old consent page cannot resurrect an authorization after reactivation."""
+    handle = await setup_resource_client(client, verified_user_credentials)
+    start = await client.get(
+        "/oauth2/authorize",
+        params={
+            "client_id": handle.client_id,
+            "redirect_uri": CALLBACK,
+            "response_type": "code",
+            "scope": "read",
+            "resource": RESOURCE_A,
+            "code_challenge_method": "S256",
+            "code_challenge": create_s256_code_challenge(code_verifier=CODE_VERIFIER),
+        },
+    )
+    tx = parse_qs(urlsplit(start.headers["location"]).query)["transaction_id"][0]
+    consent = await client.get(start.headers["location"])
+    assert RESOURCE_A in consent.text
+    for active in (False, True):
+        result = await client.put(
+            f"{RESOURCES_PATH}/{handle.ids[RESOURCE_A]}",
+            headers=handle.headers,
+            json={"scopes": ["read", "write", "openid"], "is_active": active},
+        )
+        assert result.status_code == status.HTTP_200_OK
+    decision = await client.post(
+        "/oauth2/authorize/decision",
+        headers=handle.headers,
+        data={"transaction_id": tx, "decision": "approve"},
+    )
+    assert decision.status_code == status.HTTP_400_BAD_REQUEST
+    assert "location" not in decision.headers
+    tokens = await handle.issue()
+    assert decode_unverified_jwt_payload(tokens["access_token"])["aud"] == RESOURCE_A
