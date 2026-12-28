@@ -242,6 +242,51 @@ async def test_refresh_token_for_client_bound_pair_requires_client_authenticatio
 
 @pytest.mark.asyncio
 @pytest.mark.negative
+@pytest.mark.parametrize("expired", [False, True])
+async def test_refresh_cleanup_requires_issuing_client(
+    app: FastAPI,
+    client: httpx.AsyncClient,
+    verified_user_credentials: UserCredentials,
+    *,
+    expired: bool,
+) -> None:
+    """Reject foreign cleanup attempts and preserve legitimate reuse detection."""
+    await create_other_public_client(app)
+    issued = await request_user_token(app, client, verified_user_credentials)
+    form = {
+        "grant_type": "refresh_token",
+        "refresh_token": issued.json()["refresh_token"],
+        "client_id": str(deterministic_uuid("test-user-client")),
+    }
+    if expired:
+        async with app.state.core_session_factory.begin() as session:
+            await session.execute(
+                update(OAuth2TokenStateDB).values(
+                    refresh_expires_at=datetime.now(UTC) - timedelta(seconds=1)
+                )
+            )
+    else:
+        rotated = await client.post("/oauth2/token", data=form)
+        assert rotated.status_code == status.HTTP_200_OK
+
+    for credentials in (
+        {"client_id": str(deterministic_uuid("other-public-client"))},
+        {"client_id": ""},
+        {"client_id": form["client_id"], "client_secret": "invalid"},
+    ):
+        rejected = await client.post("/oauth2/token", data=form | credentials)
+        assert rejected.status_code in {400, 401}
+        assert await count_token_states(app) == 1
+        async with app.state.core_session_factory() as session:
+            assert await session.scalar(select(OAuth2SessionDB.ended_at)) is None
+
+    rejected = await client.post("/oauth2/token", data=form)
+    assert rejected.json()["error"] == "invalid_grant"
+    assert await count_token_states(app) == 0
+
+
+@pytest.mark.asyncio
+@pytest.mark.negative
 async def test_refresh_token_rejects_reused_rotated_token(
     app: FastAPI,
     client: httpx.AsyncClient,

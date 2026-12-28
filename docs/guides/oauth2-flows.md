@@ -66,6 +66,13 @@ A request that begins after rotation sees the token only in consumed-token
 history and still ends the family as reuse. Clients should serialize refreshes
 when practical and share the newest token across browser tabs.
 
+Both the current token lookup and the reuse history lookup require the
+issuing client ID before cleanup can end a family. A confidential client
+must prove possession of its registered secret. A public client supplies
+an identifier anyone can know. This prevents a different client ID from
+ending the family, but someone holding a stolen refresh token can still
+present it with the original public ID. Keep refresh tokens confidential.
+
 No new user authentication normally happens during refresh. A refresh token
 represents previously granted authorization. Revocation intentionally ends a
 token before expiry; browser cookie deletion does not do that.
