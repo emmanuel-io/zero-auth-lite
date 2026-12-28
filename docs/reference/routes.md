@@ -162,6 +162,9 @@ Server-operator HTML routes:
 | `GET`, `POST` | `/management/operator/sessions/browser/delete` | Confirm and delete every browser session. |
 | `GET`, `POST` | `/management/operator/sessions/oauth2/delete` | Confirm and delete every OAuth2 session. |
 | `GET`, `POST` | `/management/operator/sessions/revoke` | Confirm and revoke every browser and OAuth2 session. |
+| `GET`, `POST` | `/management/operator/oauth2/resources` | List or register protected resources. |
+| `POST` | `/management/operator/oauth2/resources/{resource_id}` | Replace scopes and active status. |
+| `GET`, `POST` | `/management/operator/oauth2/clients/{client_id}/resources` | Show or replace resource permissions. |
 | `GET`, `POST` | `/management/operator/oauth2/clients` | List or register clients when grants are enabled. |
 | `GET` | `/management/operator/oauth2/clients/new` | Show the client registration form. |
 | `GET`, `POST` | `/management/operator/oauth2/clients/{client_id}` | Show or replace a client. |
@@ -375,6 +378,9 @@ belong to the permanent identity baseline.
 | `GET`, `POST` | `/api/v1/server/users` | List users or invite an active, unverified user to any organization. |
 | `GET`, `PUT`, `PATCH`, `DELETE` | `/api/v1/server/users/{user_id}` | Manage one user across organizations. |
 | `POST` | `/api/v1/server/users/{user_id}/invitation` | Resend an invitation to a user in any organization. |
+| `GET`, `POST` | `/api/v1/server/oauth2/resources` | List or register protected resources. |
+| `GET`, `PUT` | `/api/v1/server/oauth2/resources/{resource_id}` | Read or replace resource scope and active policy. |
+| `GET`, `PUT` | `/api/v1/server/oauth2/clients/{client_id}/resources` | Read or replace audience mode, grant scopes and introspection permissions. |
 | `GET`, `POST` | `/api/v1/server/oauth2/clients` | List or create OAuth2 clients. |
 | `GET`, `PUT`, `DELETE` | `/api/v1/server/oauth2/clients/{client_id}` | Read, replace, or delete a client. |
 | `GET`, `PUT` | `/api/v1/server/oauth2/clients/{client_id}/user-organizations` | Read or replace allowed user organizations. |
@@ -383,8 +389,9 @@ belong to the permanent identity baseline.
 
 Client creation accepts `user_organization_access` and
 `user_organization_ids` together, while machine access starts at `none`. The
-general client `PUT` replaces registry fields only and preserves both
-organization policies. Each dedicated organization endpoint replaces its mode
+general client `PUT` replaces registry fields and preserves organization
+and resource policies. Use the dedicated [resource endpoints](../guides/oauth2-resources.md)
+to set the audience mode, assignment scopes and inspection rights. Each dedicated organization endpoint replaces its mode
 and assignments atomically. Client names are trimmed and must contain at least
 one visible character. User and machine assignment payloads accept at most 100
 distinct organization identifiers.
@@ -404,12 +411,14 @@ Operator privileges are global and distinct from organization-admin privileges.
 The operator-authorized routes in the server API use resource-specific
 `organizations:*`, `users:*`, `sessions:write`, and `oauth2_clients:*` scopes.
 
-Replacing a client policy revokes all of that client's OAuth2 sessions when
+Replacing a client or organization policy revokes all of that client's OAuth2 sessions when
 the replacement removes a scope, grant, active status, organization-access mode, or
 organization assignment. Capability additions leave existing sessions intact and do
 not expand the scopes already recorded in their tokens. Machine-organization
 assignments are current policy rather than token claims, so an existing machine token
 with `sessions:write` can use a newly assigned organization immediately.
+A resource policy reduction revokes the affected grants. Switching audience
+modes revokes all families for that client.
 
 Organization session revocation is the one explicit-organization control-plane operation
 that also accepts an OAuth2 client-credentials principal. The client must carry

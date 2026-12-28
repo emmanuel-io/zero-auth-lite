@@ -13,10 +13,13 @@ from fastapi import FastAPI, status
 
 from tests.fixtures.auth import UserCredentials
 from tests.fixtures.oauth2 import (
+    authorization_code_from_redirect,
     CODE_VERIFIER,
     create_confidential_machine_client,
     create_other_public_client,
+    create_public_authorization_code_client,
     decode_unverified_jwt_payload,
+    login_browser_session,
     request_authorization_code,
 )
 from tests.fixtures.oauth2_resources import (
@@ -28,7 +31,11 @@ from tests.fixtures.oauth2_resources import (
     RESOURCES_PATH,
     setup_resource_client,
 )
-from tests.identifiers import MACHINE_CLIENT_ID, OTHER_PUBLIC_CLIENT_ID
+from tests.identifiers import (
+    MACHINE_CLIENT_ID,
+    OTHER_PUBLIC_CLIENT_ID,
+    PUBLIC_CLIENT_ID,
+)
 
 
 @pytest.mark.asyncio
@@ -41,13 +48,23 @@ async def test_resource_binding_survives_conflicting_requests(
     """A code for A cannot issue for B, and refresh cannot move to C."""
     handle = await setup_resource_client(client, verified_user_credentials)
     form = await handle.authorize()
-    for target in (RESOURCE_B, "bad", ""):
+    for target in (RESOURCE_B, "bad", "", "x" * 1025):
         result = await client.post("/oauth2/token", data=form | {"resource": target})
         assert result.status_code == status.HTTP_400_BAD_REQUEST
         assert result.json() == {"error": "invalid_target"}
+    invalid_proof = await client.post(
+        "/oauth2/token", data=form | {"code_verifier": "x" * 43}
+    )
+    assert invalid_proof.json()["error"] == "invalid_grant"
     issued = await client.post("/oauth2/token", data=form)
     assert issued.status_code == status.HTTP_200_OK
     assert issued.json()["scope"] == "read"
+    repeated = await client.post(
+        "/oauth2/token",
+        content="grant_type=refresh_token&resource=A&resource=B",
+        headers={"Content-Type": "application/x-www-form-urlencoded"},
+    )
+    assert repeated.json() == {"error": "invalid_target"}
     assert (await client.post("/oauth2/token", data=form)).json()[
         "error"
     ] == "invalid_grant"
@@ -81,6 +98,11 @@ async def test_resource_binding_survives_conflicting_requests(
         claims = verify_access_token(**expected, access_token_audience=RESOURCE_A)
         assert claims.audience == RESOURCE_A
         assert claims.scope == "read"
+        with pytest.raises(OAuth2AccessTokenInvalidError):
+            verify_access_token(
+                **(expected | {"issuer": settings.issuer + "/"}),
+                access_token_audience=RESOURCE_A,
+            )
         for wrong in (RESOURCE_B, settings.access_token_audience):
             with pytest.raises(OAuth2AccessTokenInvalidError):
                 verify_access_token(**expected, access_token_audience=wrong)
@@ -364,3 +386,65 @@ async def test_scope_ceiling_restore_does_not_restore_assignment(
         },
     )
     assert refresh.json()["error"] == "invalid_grant"
+
+
+@pytest.mark.asyncio
+async def test_default_grant_cannot_be_upgraded_to_resource(
+    app: FastAPI,
+    client: httpx.AsyncClient,
+    verified_user_credentials: UserCredentials,
+) -> None:
+    """Legacy codes and refresh tokens cannot be retargeted."""
+    await create_public_authorization_code_client(app)
+    login = await login_browser_session(client, verified_user_credentials)
+    consent = await request_authorization_code(client, login_response=login)
+    form = {
+        "grant_type": "authorization_code",
+        "client_id": str(PUBLIC_CLIENT_ID),
+        "code": authorization_code_from_redirect(consent),
+        "redirect_uri": CALLBACK,
+        "code_verifier": CODE_VERIFIER,
+    }
+    rejected = await client.post("/oauth2/token", data=form | {"resource": RESOURCE_A})
+    assert rejected.json() == {"error": "invalid_target"}
+    issued = await client.post("/oauth2/token", data=form)
+    assert issued.status_code == status.HTTP_200_OK
+    refresh = {
+        "grant_type": "refresh_token",
+        "client_id": str(PUBLIC_CLIENT_ID),
+        "refresh_token": issued.json()["refresh_token"],
+    }
+    rejected = await client.post(
+        "/oauth2/token", data=refresh | {"resource": RESOURCE_A}
+    )
+    assert rejected.json() == {"error": "invalid_target"}
+    rotated = await client.post("/oauth2/token", data=refresh)
+    assert rotated.status_code == status.HTTP_200_OK
+    assert (
+        decode_unverified_jwt_payload(rotated.json()["access_token"])["aud"]
+        == app.state.settings.oauth2.access_token_audience
+    )
+
+
+@pytest.mark.asyncio
+async def test_resource_reuse_revokes_the_rotated_family(
+    client: httpx.AsyncClient,
+    verified_user_credentials: UserCredentials,
+) -> None:
+    """A later replay through the issuing client ends the same bound family."""
+    handle = await setup_resource_client(client, verified_user_credentials)
+    issued = await handle.issue()
+    form = {
+        "grant_type": "refresh_token",
+        "client_id": handle.client_id,
+        "refresh_token": issued["refresh_token"],
+        "resource": RESOURCE_A,
+    }
+    rotated = await client.post("/oauth2/token", data=form)
+    assert rotated.status_code == status.HTTP_200_OK
+    replay = await client.post("/oauth2/token", data=form)
+    assert replay.json()["error"] == "invalid_grant"
+    replacement = await client.post(
+        "/oauth2/token", data=form | {"refresh_token": rotated.json()["refresh_token"]}
+    )
+    assert replacement.json()["error"] == "invalid_grant"

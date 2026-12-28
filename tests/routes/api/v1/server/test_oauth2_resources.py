@@ -32,7 +32,7 @@ async def test_resource_management(
         await client.post(RESOURCES, headers=headers, json=registration)
     ).status_code == status.HTTP_409_CONFLICT
     assert (await client.get(RESOURCES, headers=headers)).json()["items"] == [resource]
-    resource_id = resource["public_id"]
+    resource_id = resource["id"]
     assert (
         await client.get(f"{RESOURCES}/{resource_id}", headers=headers)
     ).json() == resource

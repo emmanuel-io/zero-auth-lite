@@ -272,9 +272,26 @@ def test_external_oauth2_interaction_openapi_contract() -> None:
     ]
 
 
+def test_resource_management_openapi(app: FastAPI) -> None:
+    """Publish operator resource errors and public identifiers."""
+    path = "/api/v1/server/oauth2/resources"
+    response = _operation(app, path, "post")["responses"]
+    assert {"201", "400", "401", "403", "409", "503"} <= response.keys()
+    policy = _operation(
+        app, "/api/v1/server/oauth2/clients/{client_id}/resources", "put"
+    )
+    assert {"400", "404"} <= policy["responses"].keys()
+    schema = app.openapi()["components"]["schemas"]["ResourceView"]
+    assert schema["properties"]["id"]["format"] == "uuid4"
+
+
 def test_resource_grant_openapi(app: FastAPI) -> None:
     """Expose the target on code and refresh grants only."""
     schemas = app.openapi()["components"]["schemas"]
+    assert {"aud", "resource", "organization"} <= schemas["TokenIntrospectionResponse"][
+        "properties"
+    ].keys()
+    assert "scope" in schemas["OAuth2TokenResponse"]["properties"]
     for name in ("AuthorizationCode", "RefreshToken"):
         fields = schemas[f"OAuth2{name}GrantForm"]["properties"]
         assert fields["resource"]["maxLength"] == OAuth2Specs.RESOURCE_URI_LENGTH_MAX

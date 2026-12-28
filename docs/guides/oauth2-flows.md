@@ -29,8 +29,13 @@ server.
    collects only Allow or Deny.
 5. The server redirects to the client with a short-lived, single-use code.
 6. The client sends the code and verifier to `/oauth2/token`.
-7. The server consumes the code, verifies PKCE and client policy, and issues an
-   access token plus an optional refresh token and ID token.
+7. The server verifies PKCE, the current callback and client policy, consumes
+   the code once and issues an access token plus an optional refresh token
+   and ID token.
+
+For a [resource-bound client](oauth2-resources.md), the authorization request
+names one protected resource. Consent shows the target and scopes. The
+transaction, code and session carry the same resource binding.
 
 Authentication happens before code issuance. Authorization happens when the
 user and server approve the client and scopes. The client receives tokens but
@@ -46,7 +51,7 @@ expiring server-side transaction. It begins unbound, is atomically bound to the
 authenticated user, and is consumed once. The browser submits only
 `transaction_id`, `decision`, and CSRF proof to
 `/oauth2/authorize/decision`; it cannot edit the original client, callback,
-scope, nonce, state, or challenge. This decision POST requires the browser
+resource, scope, nonce, state, or challenge. This decision POST requires the browser
 session and configured CSRF header or hidden-form protection.
 
 ## Refresh Tokens And Revocation
@@ -77,8 +82,9 @@ No new user authentication normally happens during refresh. A refresh token
 represents previously granted authorization. Revocation intentionally ends a
 token before expiry; browser cookie deletion does not do that.
 
-Refresh scope narrowing is deliberately not supported: supplying `scope` is
-rejected deterministically with `invalid_grant`. Revocation returns bodyless
+Default clients omit `scope` on refresh. Resource-bound clients may repeat
+the original scope set. Narrowing or expanding it returns `invalid_grant`.
+Revocation returns bodyless
 `200` for valid, unknown, expired, and already-revoked tokens so token
 existence is not leaked. Introspection requires a confidential client and
 returns only `active: false` for unknown, inaccessible, expired, or revoked
@@ -136,13 +142,16 @@ dynamic client registration, PAR, JAR, DPoP, or token exchange.
 
 ## Introspection And Principal Resolution
 
-Introspection is for an authenticated client or resource server checking token
-state. Principal resolution verifies the signed token and then checks stored
+Confidential clients can inspect their own token families. A separately
+authorized resource server can inspect current access tokens for its assigned
+resources. See [protected resources](oauth2-resources.md) for the online and
+local validation guarantees. Principal resolution verifies the signed token
+and then checks stored
 token, OAuth2 session, client, identity, organization, and expiry state. Signature
 validity alone does not prove that a token remains active.
 
 The OAuth2 session owns the immutable authorization metadata: client, original
-grant, granted scope, and optional user and organization. The SQL token state
+grant, granted scope, optional resource, user and organization. The SQL token state
 contains only the current access and refresh material and is the expiry
 authority for its family. The refresh
 deadline is fixed when the family is issued, and every rotation preserves that
@@ -177,7 +186,9 @@ are different: authorization reloads the current assignment policy on every
 request. An existing client-credentials token that already carries the required
 scope can therefore use a newly assigned organization immediately. Redirect URI,
 display-name, and consent-policy changes do not alter already issued token
-authority and do not trigger revocation.
+authority and do not trigger revocation. Removing a registered callback
+invalidates pending authorizations and codes. Resource policy reductions
+revoke affected grants and preserve the explicit audience mode.
 
 ## Code Map
 

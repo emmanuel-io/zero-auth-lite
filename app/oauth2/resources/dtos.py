@@ -39,7 +39,7 @@ class ResourceView(ResourceRegistration):
     """Public registration data without internal database identifiers."""
 
     model_config = ConfigDict(from_attributes=True)
-    public_id: UUID4
+    id: UUID4 = Field(validation_alias="public_id")
 
 
 class ResourceAssignment(BaseModel):

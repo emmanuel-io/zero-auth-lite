@@ -87,7 +87,7 @@ async def setup_resource_client(
             json={"uri": uri, "scopes": ["read", "write", "openid"]},
         )
         assert registered.status_code == status.HTTP_201_CREATED
-        ids[uri] = registered.json()["public_id"]
+        ids[uri] = registered.json()["id"]
     result = await client.post(
         CLIENTS_PATH,
         headers=headers,

@@ -70,6 +70,9 @@ from app.api.v1.server.oauth2_clients.openapi_responses import (
     CLIENT_NOT_FOUND_RESPONSE,
     CREATE_CLIENT_RESPONSES,
     INVALID_CLIENT_RESPONSE,
+    INVALID_RESOURCE_RESPONSE,
+    RESOURCE_CONFLICT_RESPONSE,
+    RESOURCE_NOT_FOUND_RESPONSE,
     ROTATE_SECRET_RESPONSES,
     WRITE_AUTH_ERROR_RESPONSES as CLIENT_WRITE_AUTH_ERROR_RESPONSES,
 )
@@ -1988,7 +1991,10 @@ def _register_server_api(
             tags=[SERVER_CONTROL_PLANE_V1_TAG],
             dependencies=no_store,
             status_code=status.HTTP_201_CREATED,
-            responses=database_busy | CLIENT_WRITE_AUTH_ERROR_RESPONSES,
+            responses=database_busy
+            | CLIENT_WRITE_AUTH_ERROR_RESPONSES
+            | INVALID_RESOURCE_RESPONSE
+            | RESOURCE_CONFLICT_RESPONSE,
         )
         router.add_api_route(
             "/api/v1/server/oauth2/resources/{resource_id}",
@@ -1996,7 +2002,9 @@ def _register_server_api(
             methods=["GET"],
             tags=[SERVER_CONTROL_PLANE_V1_TAG],
             dependencies=no_store,
-            responses=database_busy | CLIENT_AUTH_ERROR_RESPONSES,
+            responses=database_busy
+            | CLIENT_AUTH_ERROR_RESPONSES
+            | RESOURCE_NOT_FOUND_RESPONSE,
         )
         router.add_api_route(
             "/api/v1/server/oauth2/resources/{resource_id}",
@@ -2004,7 +2012,10 @@ def _register_server_api(
             methods=["PUT"],
             tags=[SERVER_CONTROL_PLANE_V1_TAG],
             dependencies=no_store,
-            responses=database_busy | CLIENT_WRITE_AUTH_ERROR_RESPONSES,
+            responses=database_busy
+            | CLIENT_WRITE_AUTH_ERROR_RESPONSES
+            | INVALID_RESOURCE_RESPONSE
+            | RESOURCE_NOT_FOUND_RESPONSE,
         )
         router.add_api_route(
             "/api/v1/server/oauth2/clients/{client_id}/resources",
@@ -2012,7 +2023,9 @@ def _register_server_api(
             methods=["GET"],
             tags=[SERVER_CONTROL_PLANE_V1_TAG],
             dependencies=no_store,
-            responses=database_busy | CLIENT_AUTH_ERROR_RESPONSES,
+            responses=database_busy
+            | CLIENT_AUTH_ERROR_RESPONSES
+            | RESOURCE_NOT_FOUND_RESPONSE,
         )
         router.add_api_route(
             "/api/v1/server/oauth2/clients/{client_id}/resources",
@@ -2020,7 +2033,10 @@ def _register_server_api(
             methods=["PUT"],
             tags=[SERVER_CONTROL_PLANE_V1_TAG],
             dependencies=no_store,
-            responses=database_busy | CLIENT_WRITE_AUTH_ERROR_RESPONSES,
+            responses=database_busy
+            | CLIENT_WRITE_AUTH_ERROR_RESPONSES
+            | INVALID_RESOURCE_RESPONSE
+            | RESOURCE_NOT_FOUND_RESPONSE,
         )
         router.add_api_route(
             "/api/v1/server/oauth2/clients",

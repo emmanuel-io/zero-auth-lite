@@ -14,13 +14,24 @@ serialize validation failures with the application error envelope.
 
 The authorization endpoint redirects errors only after both the client and its
 exact redirect URI are trusted. Unknown clients, inactive clients,
-cross-organization clients, malformed redirect URIs, fragments, and unregistered
+malformed redirect URIs, fragments, and unregistered
 redirect URIs receive a direct error response and are never redirected.
 
 After the callback is trusted, errors such as `invalid_request`,
 `unauthorized_client`, `unsupported_response_type`, and `invalid_scope` are
 returned in the redirect query. The original `state` is preserved unchanged.
-A denied consent decision redirects with `access_denied`.
+A denied consent decision or disallowed user organization redirects with
+`access_denied` after callback validation.
+
+## Resource errors
+
+A missing required, malformed, unauthorized or conflicting resource
+indicator returns `invalid_target`. An unsupported scope for an authorized
+resource returns `invalid_scope`. Empty or repeated resource fields and
+transport length violations fail directly with HTTP 400. A trusted
+authorization request can receive `invalid_target` through its callback.
+At the token endpoint, a target mismatch leaves a valid code or current
+refresh token usable for the original resource.
 
 ## Endpoint Errors
 
