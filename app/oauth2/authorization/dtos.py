@@ -17,6 +17,7 @@ class AuthorizationCodeCreateDTO(BaseModel):
 
     code_hash: str
     client_id: UUID
+    resource_id: int | None = None
     redirect_uri: str
     scope: str = ""
     nonce: str | None = None
@@ -53,6 +54,7 @@ class AuthorizationTransactionCreateDTO(BaseModel):
         str, Field(max_length=OAuth2Specs.RESPONSE_TYPE_LENGTH_MAX)
     ]
     client_id: UUID
+    resource_id: int | None = None
     redirect_uri: Annotated[str, Field(max_length=OAuth2Specs.REDIRECT_URI_LENGTH_MAX)]
     scope: Annotated[str | None, Field(max_length=OAuth2Specs.SCOPE_LIST_LENGTH_MAX)]
     state: Annotated[str | None, Field(max_length=OAuth2Specs.STATE_LENGTH_MAX)]

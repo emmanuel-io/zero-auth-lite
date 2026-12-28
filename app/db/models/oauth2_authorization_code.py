@@ -44,6 +44,9 @@ class OAuth2AuthorizationCodeDB(Base, CreatedAtMixin):
     code_hash: Mapped[str] = mapped_column(
         String(OAuth2Specs.HASH_LENGTH), nullable=False
     )
+    resource_id: Mapped[int | None] = mapped_column(
+        ForeignKey("oauth2_resource.id"), index=True
+    )
     client_id: Mapped[UUID] = mapped_column(
         Uuid(as_uuid=True),
         ForeignKey("oauth2_client.client_id", ondelete="CASCADE"),

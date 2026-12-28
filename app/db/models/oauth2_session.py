@@ -59,6 +59,9 @@ class OAuth2SessionDB(Base, PublicIdMixin, CreatedAtMixin, UpdatedAtMixin):
     organization_id: Mapped[int | None] = mapped_column(
         Integer, ForeignKey("organization.id", ondelete="CASCADE"), nullable=True
     )
+    resource_id: Mapped[int | None] = mapped_column(
+        ForeignKey("oauth2_resource.id"), index=True
+    )
     client_id: Mapped[UUID] = mapped_column(
         Uuid(as_uuid=True),
         ForeignKey("oauth2_client.client_id", ondelete="CASCADE"),

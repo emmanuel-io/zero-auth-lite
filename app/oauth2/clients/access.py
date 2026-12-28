@@ -1,7 +1,14 @@
-"""OAuth2 client organization-access policy values."""
+"""OAuth2 client access policy values."""
 
 from enum import StrEnum
 from typing import Final
+
+
+class OAuth2ClientResourcePolicy(StrEnum):
+    """Select the default audience or require a registered resource."""
+
+    DEFAULT = "default"
+    RESOURCE_BOUND = "resource_bound"
 
 
 class OAuth2ClientUserOrganizationAccess(StrEnum):

@@ -8,6 +8,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from app.oauth2.clients.access import (
     OAuth2ClientMachineOrganizationAccess,
+    OAuth2ClientResourcePolicy,
     OAuth2ClientUserOrganizationAccess,
 )
 from app.oauth2.clients.types import OAuth2ClientName
@@ -138,6 +139,8 @@ class OAuth2ClientReadDTO(_StrictDTO):
     machine_organization_access: OAuth2ClientMachineOrganizationAccess = (
         OAuth2ClientMachineOrganizationAccess.NONE
     )
+
+    resource_policy: OAuth2ClientResourcePolicy = OAuth2ClientResourcePolicy.DEFAULT
 
     model_config = ConfigDict(extra="forbid", from_attributes=True)
 
