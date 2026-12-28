@@ -5,6 +5,7 @@ import pytest
 from fastapi import status
 
 from tests.fixtures.auth import UserCredentials
+from tests.fixtures.settings import app_settings
 from tests.identifiers import deterministic_uuid
 from tests.routes.api.v1.server.oauth2_client_helpers import (
     create_public_client,
@@ -66,6 +67,7 @@ async def test_resource_management(
 
 
 @pytest.mark.asyncio
+@app_settings(oauth2={"access_token_audience": "https://reserved.example/api"})
 async def test_resource_management_rejects_invalid_policy(
     client: httpx.AsyncClient, verified_user_credentials: UserCredentials
 ) -> None:
@@ -75,7 +77,22 @@ async def test_resource_management_rejects_invalid_policy(
         RESOURCES, headers=headers, json={"uri": "http://api.example", "scopes": []}
     )
     assert invalid.status_code == status.HTTP_400_BAD_REQUEST
+    reserved = await client.post(
+        RESOURCES,
+        headers=headers,
+        json={"uri": "https://reserved.example/api", "scopes": ["read"]},
+    )
+    assert reserved.status_code == status.HTTP_400_BAD_REQUEST
+    duplicate = await client.post(
+        RESOURCES,
+        headers=headers,
+        json={"uri": "https://api.example", "scopes": ["read", "read"]},
+    )
+    assert duplicate.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT
     missing = deterministic_uuid("missing")
+    assert (
+        await client.get(f"{SERVER_CLIENTS_PATH}/{missing}/resources", headers=headers)
+    ).status_code == status.HTTP_404_NOT_FOUND
     assert (
         await client.get(f"{RESOURCES}/{missing}", headers=headers)
     ).status_code == status.HTTP_404_NOT_FOUND

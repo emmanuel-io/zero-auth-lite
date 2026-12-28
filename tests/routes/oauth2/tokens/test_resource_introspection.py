@@ -1,10 +1,15 @@
 """Introspection authority is separate from the grant that issued a token."""
 
+from datetime import datetime, timedelta, UTC
+
 import httpx
 import pytest
+from app.db.models.oauth2_session import OAuth2SessionDB
+from app.db.models.oauth2_token_state import OAuth2TokenStateDB
 from app.oauth2.signing.keys import get_verify_keys
 from app.oauth2.tokens.verification import verify_access_token
 from fastapi import FastAPI, status
+from sqlalchemy import select, update
 
 from tests.fixtures.auth import UserCredentials
 from tests.fixtures.oauth2 import (
@@ -167,3 +172,42 @@ async def test_resource_owner_introspection_remains_separate(
         assert view["resource"] == RESOURCE_B
     other = await handle.issue(RESOURCE_B)
     assert await _inspect(client, auth, other["access_token"]) == {"active": False}
+
+
+@pytest.mark.asyncio
+async def test_external_introspection_checks_stored_expiry(
+    app: FastAPI,
+    client: httpx.AsyncClient,
+    verified_user_credentials: UserCredentials,
+) -> None:
+    """An otherwise valid signature cannot override the stored expiry."""
+    handle = await setup_resource_client(client, verified_user_credentials)
+    secret = await create_confidential_machine_client(app)
+    auth = (str(MACHINE_CLIENT_ID), secret)
+    policy = {
+        "resource_policy": "resource_bound",
+        "assignments": [
+            {"resource_id": handle.ids[RESOURCE_A], "can_introspect": True}
+        ],
+    }
+    result = await client.put(
+        f"{CLIENTS_PATH}/{MACHINE_CLIENT_ID}/resources",
+        headers=handle.headers,
+        json=policy,
+    )
+    assert result.status_code == status.HTTP_200_OK
+    token = (await handle.issue())["access_token"]
+    assert (await _inspect(client, auth, token))["active"] is True
+    async with app.state.core_session_factory.begin() as session:
+        await session.execute(
+            update(OAuth2TokenStateDB)
+            .where(
+                OAuth2TokenStateDB.session_id.in_(
+                    select(OAuth2SessionDB.id).where(
+                        OAuth2SessionDB.resource_id.is_not(None)
+                    )
+                )
+            )
+            .values(access_expires_at=datetime.now(UTC) - timedelta(seconds=1))
+        )
+    assert await _inspect(client, auth, token) == {"active": False}

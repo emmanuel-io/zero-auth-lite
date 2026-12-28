@@ -398,6 +398,17 @@ async def test_operator_manages_resource_permissions(
     )
     assert result.headers["HX-Redirect"] == path
     assert f"{resource_id.group(1)} read" in (await client.get(path)).text
+    for name in ("grants", "inspectors"):
+        duplicate = await client.post(
+            path,
+            data={
+                "csrf_token": _csrf(permissions),
+                "resource_policy": "resource_bound",
+                name: f"{resource_id.group(1)}\n{resource_id.group(1)}",
+            },
+            headers={"Origin": TEST_ORIGIN},
+        )
+        assert duplicate.status_code == status.HTTP_400_BAD_REQUEST
     result = await client.post(
         f"{registry}/{resource_id.group(1)}",
         data={"csrf_token": _csrf(page), "scopes": "read"},
