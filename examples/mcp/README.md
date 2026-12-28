@@ -125,5 +125,6 @@ uv run --frozen uvicorn demo.server:create_app --factory --host 127.0.0.1 --port
 ```
 
 The [manual ChatGPT procedure](CHATGPT.md) covers a separate public HTTPS
-profile. See the [verification record](VERIFICATION.md) for the tested versions
+profile with Compose, Caddy and an external discovery probe. Use a fresh
+checkout for it. See the [verification record](VERIFICATION.md) for the tested versions
 and limitations.

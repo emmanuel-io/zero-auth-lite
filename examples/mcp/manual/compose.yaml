@@ -1,0 +1,27 @@
+name: zal-mcp-live
+services:
+  issuer:
+    build:
+      context: ../.local/issuer
+      dockerfile: docker/Dockerfile
+      target: standalone
+    environment:
+      ZA_CONFIG_FILE: /run/demo/issuer.toml
+    ports:
+      - "127.0.0.1:18453:8000"
+    volumes:
+      - ../.local/issuer.toml:/run/demo/issuer.toml:ro
+      - data:/data
+    tmpfs:
+      - /run/zero-auth-lite:uid=10001,gid=10001,mode=0700
+    stop_grace_period: 45s
+  mcp:
+    build: ..
+    command: ["uvicorn", "demo.server:create_app", "--factory", "--host", "0.0.0.0", "--port", "8101", "--no-access-log", "--no-proxy-headers"]
+    env_file: ../.local/mcp.env
+    ports:
+      - "127.0.0.1:18454:8101"
+    volumes:
+      - ../.local/inspector.json:/run/demo/inspector.json:ro
+volumes:
+  data:
