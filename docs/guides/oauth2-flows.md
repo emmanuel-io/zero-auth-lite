@@ -28,7 +28,10 @@ server.
 4. Existing authorization policy decides whether consent is needed; the page
    collects only Allow or Deny.
 5. The server redirects to the client with a short-lived, single-use code.
-6. The client sends the code and verifier to `/oauth2/token`.
+   An HTTPS issuer includes its exact identifier in `iss` on success and error.
+6. The client verifies the original state and the
+   [authorization response issuer](oauth2-discovery.md#authorization-response-issuer)
+   before sending the code and verifier to `/oauth2/token`.
 7. The server verifies PKCE, the current callback and client policy, consumes
    the code once and issues an access token plus an optional refresh token
    and ID token.
@@ -36,6 +39,14 @@ server.
 For a [resource-bound client](oauth2-resources.md), the authorization request
 names one protected resource. Consent shows the target and scopes. The
 transaction, code and session carry the same resource binding.
+
+Register the exact callback, including any application query parameters.
+The server reserves `code`, `state`, `iss`, `error`, `error_description` and
+`error_uri` for the authorization response. Encoded names, bare keys and
+repeated occurrences count. For example, a callback containing `?%69ss=old`
+is rejected. The server rechecks stored callbacks during authorization,
+consent and code exchange. An incompatible registration fails locally and
+must be replaced by an operator. Its stored URL is preserved until replacement.
 
 Authentication happens before code issuance. Authorization happens when the
 user and server approve the client and scopes. The client receives tokens but

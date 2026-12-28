@@ -6,10 +6,9 @@ description: >-
 # OAuth2 And OIDC Discovery
 
 The configured absolute HTTP(S) issuer supplies the public origin for metadata
-endpoint URLs; an incoming Host header never does. Endpoint paths come from the
-canonical named application routes and are not nested below an issuer path. The
-issuer path is used only to construct the two standards-defined `.well-known`
-discovery paths.
+endpoint URLs. Endpoint paths come from the canonical named application routes.
+The issuer path determines the two standards-defined `.well-known` discovery
+paths. Request hostnames and forwarded headers cannot select the issuer.
 
 For issuer `https://auth.example`, canonical metadata lives at:
 
@@ -34,6 +33,27 @@ Metadata advertises only enabled grants and implemented client authentication
 methods. PKCE advertises only `S256`; password, implicit, and hybrid flows are
 not advertised. OIDC discovery requires `jwks_uri`. Discovery, access tokens,
 ID tokens, and introspection use the exact same issuer.
+
+## Authorization response issuer
+
+The issuer is an exact string. For example, `https://Auth.Example:443/tenant/%7e/`
+retains its hostname case, explicit port, percent encoding and trailing slash
+in both discovery documents, token claims, active access-token introspection
+and authorization responses. The server decodes the path for HTTP routing
+while preserving the configured identifier.
+
+When authorization code is enabled with HTTPS, both discovery documents
+publish `authorization_response_iss_parameter_supported: true`. Every
+successful or error response to a validated callback includes one `iss`.
+HTTP development issuers omit the flag and the callback parameter. The flag
+is also absent when authorization code is disabled.
+
+A client that uses several authorization servers can receive a response from
+the wrong server. Before starting authorization, record the expected issuer
+with the state and PKCE verifier. Decode the callback parameters once and
+compare `iss` with that saved string. Reject a missing, repeated or different
+issuer when support was advertised. Perform this check before exchanging a
+code or acting on an error. [RFC 9207](https://www.rfc-editor.org/rfc/rfc9207)
 
 The token endpoint advertises `none` only while an enabled grant accepts public
 clients. ZeroAuthLite does not implement JWT-based client authentication, so it

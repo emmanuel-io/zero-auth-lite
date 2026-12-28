@@ -282,6 +282,11 @@ OAuth2 profile. Settings validation rejects invalid combinations before startup.
 The issuer must be an absolute HTTP(S) URL with a valid hostname and optional
 numeric port, without user information, a query string, or a fragment. In
 `deployment` mode it must additionally use HTTPS and a non-local hostname.
+Use valid percent escapes for path characters. The decoded path must be
+usable as a literal discovery route. Hostname case, explicit ports, percent
+escape spelling and trailing slashes are significant for issuer comparison.
+HTTPS issuers with authorization code enabled advertise
+[authorization response issuer identification](../guides/oauth2-discovery.md#authorization-response-issuer).
 
 Protocol inputs have explicit server limits before they reach persistence.
 Client IDs and redirect URIs follow their registration limits; scope lists,

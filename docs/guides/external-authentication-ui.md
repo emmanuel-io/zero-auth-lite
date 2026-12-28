@@ -124,6 +124,11 @@ Transactions are opaque, expire, bind to one user and organization, and are
 consumed once. The browser never supplies a client callback URL to the
 decision endpoint.
 
+Follow `redirect_url` exactly as supplied. For HTTPS issuers it carries the
+authorization server's `iss` parameter on approvals and denials. The OAuth2
+client verifies that value against the issuer recorded at authorization time.
+The frontend entry URL carries only the interaction handle.
+
 ## Device Code Interaction
 
 The Device Authorization response publishes `ui.urls.device_interaction` as
