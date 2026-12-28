@@ -25,6 +25,7 @@ from app.oauth2.authorization.result import (
     AuthorizationResult,
 )
 from app.oauth2.clients.dtos import OAuth2ClientReadDTO
+from app.oauth2.clients.redirect_uris import is_registered_redirect_uri
 from app.oauth2.clients.user_organization_authorization import (
     ensure_client_allows_user_organization,
     OAuth2ClientNotAllowedForUserOrganizationError,
@@ -74,20 +75,6 @@ class ValidatedAuthorizationRequest:
     resource: OAuth2ResourceDB | None = None
 
 
-def _authorization_error_redirect(
-    *,
-    redirect_uri: str,
-    error: OAuth2ErrorCode,
-    state: str | None,
-) -> AuthorizationRedirect:
-    """Build a redirect error only after the callback URI is trusted."""
-    query: dict[str, str] = {"error": error.value}
-    if state is not None:
-        query["state"] = state
-    separator = "&" if "?" in redirect_uri else "?"
-    return AuthorizationRedirect(url=f"{redirect_uri}{separator}{urlencode(query)}")
-
-
 class AuthorizationRequestService:
     """Validate browser authorization requests and issue one-time codes."""
 
@@ -100,6 +87,26 @@ class AuthorizationRequestService:
         """Store the dependencies required for browser authorization."""
         self.settings = settings
         self.db_session = db_session
+
+    def _authorization_response(
+        self, request: AuthorizationRequestInput, *, result: dict[str, str]
+    ) -> AuthorizationRedirect:
+        """Append a protocol response to an already trusted callback."""
+        query = dict(result)
+        if request.state is not None:
+            query["state"] = request.state
+        if self.settings.authorization_response_iss_parameter_supported:
+            query["iss"] = self.settings.issuer
+        separator = "&" if "?" in request.redirect_uri else "?"
+        return AuthorizationRedirect(
+            url=f"{request.redirect_uri}{separator}{urlencode(query)}"
+        )
+
+    def _authorization_error_redirect(
+        self, request: AuthorizationRequestInput, error: OAuth2ErrorCode
+    ) -> AuthorizationRedirect:
+        """Return a protocol error only after validating the callback."""
+        return self._authorization_response(request, result={"error": error.value})
 
     async def validate_request(  # noqa: PLR0911
         self,
@@ -125,34 +132,26 @@ class AuthorizationRequestService:
         )
         if client is None or not client.is_active:
             raise ValueError(OAuth2ErrorCode.INVALID_CLIENT)
-        if redirect_uri not in (client.redirect_uris or []):
+        if not is_registered_redirect_uri(redirect_uri, client.redirect_uris):
             raise ValueError(OAuth2ErrorCode.INVALID_REQUEST)
         if not self.settings.is_grant_enabled(OAuth2GrantType.AUTHORIZATION_CODE):
-            return _authorization_error_redirect(
-                redirect_uri=redirect_uri,
-                error=OAuth2ErrorCode.UNSUPPORTED_RESPONSE_TYPE,
-                state=request.state,
+            return self._authorization_error_redirect(
+                request, OAuth2ErrorCode.UNSUPPORTED_RESPONSE_TYPE
             )
         if request.response_type != "code":
-            return _authorization_error_redirect(
-                redirect_uri=redirect_uri,
-                error=OAuth2ErrorCode.UNSUPPORTED_RESPONSE_TYPE,
-                state=request.state,
+            return self._authorization_error_redirect(
+                request, OAuth2ErrorCode.UNSUPPORTED_RESPONSE_TYPE
             )
         if not client_allows_grant(client, OAuth2GrantType.AUTHORIZATION_CODE):
-            return _authorization_error_redirect(
-                redirect_uri=redirect_uri,
-                error=OAuth2ErrorCode.UNAUTHORIZED_CLIENT,
-                state=request.state,
+            return self._authorization_error_redirect(
+                request, OAuth2ErrorCode.UNAUTHORIZED_CLIENT
             )
         try:
             validate_pkce_method(request.code_challenge_method)
             validate_pkce_challenge(request.code_challenge)
         except ValueError:
-            return _authorization_error_redirect(
-                redirect_uri=redirect_uri,
-                error=OAuth2ErrorCode.INVALID_REQUEST,
-                state=request.state,
+            return self._authorization_error_redirect(
+                request, OAuth2ErrorCode.INVALID_REQUEST
             )
         requested_scope = normalize_scope(request.scope)
         try:
@@ -165,10 +164,8 @@ class AuthorizationRequestService:
                 oidc_enabled=self.settings.oidc_enabled,
             )
         except ValueError:
-            return _authorization_error_redirect(
-                redirect_uri=redirect_uri,
-                error=OAuth2ErrorCode.INVALID_SCOPE,
-                state=request.state,
+            return self._authorization_error_redirect(
+                request, OAuth2ErrorCode.INVALID_SCOPE
             )
         try:
             resource = await authorize_resource(
@@ -181,9 +178,7 @@ class AuthorizationRequestService:
                 scope=requested_scope,
             )
         except OAuth2ProtocolError as exc:
-            return _authorization_error_redirect(
-                redirect_uri=redirect_uri, error=exc.error, state=request.state
-            )
+            return self._authorization_error_redirect(request, exc.error)
         return ValidatedAuthorizationRequest(
             resource=resource,
             request=request,
@@ -210,17 +205,13 @@ class AuthorizationRequestService:
                 db_session=self.db_session,
             )
         except OAuth2ClientNotAllowedForUserOrganizationError:
-            return _authorization_error_redirect(
-                redirect_uri=redirect_uri,
-                error=OAuth2ErrorCode.ACCESS_DENIED,
-                state=request.state,
+            return self._authorization_error_redirect(
+                request, OAuth2ErrorCode.ACCESS_DENIED
             )
         if client.requires_consent:
             if consent == "deny":
-                return _authorization_error_redirect(
-                    redirect_uri=redirect_uri,
-                    error=OAuth2ErrorCode.ACCESS_DENIED,
-                    state=request.state,
+                return self._authorization_error_redirect(
+                    request, OAuth2ErrorCode.ACCESS_DENIED
                 )
             if consent != "approve":
                 return AuthorizationConsentPage(
@@ -266,11 +257,7 @@ class AuthorizationRequestService:
             else "unknown",
             requested_scope,
         )
-        query = {"code": raw_code}
-        if request.state is not None:
-            query["state"] = request.state
-        separator = "&" if "?" in redirect_uri else "?"
-        return AuthorizationRedirect(url=f"{redirect_uri}{separator}{urlencode(query)}")
+        return self._authorization_response(request, result={"code": raw_code})
 
     def deny_interaction(
         self,
@@ -278,10 +265,8 @@ class AuthorizationRequestService:
     ) -> AuthorizationRedirect:
         """Return a protocol denial when no browser interaction is available."""
         request = validated.request
-        return _authorization_error_redirect(
-            redirect_uri=request.redirect_uri,
-            error=OAuth2ErrorCode.ACCESS_DENIED,
-            state=request.state,
+        return self._authorization_error_redirect(
+            request, OAuth2ErrorCode.ACCESS_DENIED
         )
 
     # Keep the OAuth2 request fields visible throughout authorization.

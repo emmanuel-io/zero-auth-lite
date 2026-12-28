@@ -146,6 +146,7 @@ async def test_authorize_resource_errors_and_consent(
             assert parse_qs(urlsplit(response.headers["location"]).query) == {
                 "error": ["invalid_target"],
                 "state": ["opaque"],
+                "iss": [app.state.settings.oauth2.issuer],
             }
     repeated = await client.get(
         "/oauth2/authorize",

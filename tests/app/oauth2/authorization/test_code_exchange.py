@@ -38,6 +38,7 @@ from tests.identifiers import deterministic_uuid
         {"expires_at": datetime.now(UTC) - timedelta(days=1)},
         {"client_id": deterministic_uuid("another-client")},
         {"redirect_uri": "https://other.example/callback"},
+        {"redirect_uri": "https://client.example/callback?%69ss=legacy"},
         {"scope": "unregistered"},
         {"scope": "openid"},
         {"code_challenge": "X" * 43},
@@ -51,6 +52,8 @@ async def test_invalid_code_snapshot_never_reaches_consumption(
     """Reject each stored code binding before mutating its single-use state."""
     del verified_user_credentials
     client = oauth2_client()
+    if changes.get("redirect_uri") == "https://client.example/callback?%69ss=legacy":
+        client = client.model_copy(update={"redirect_uris": [changes["redirect_uri"]]})
     other_client = client.model_copy(
         update={"client_id": deterministic_uuid("another-client")}
     )
@@ -88,7 +91,7 @@ async def test_invalid_code_snapshot_never_reaches_consumption(
     request = AuthorizationCodeGrantRequest(
         grant_type="authorization_code",
         code="raw-code",
-        redirect_uri="https://client.example/callback",
+        redirect_uri=row.redirect_uri,
         code_verifier=CODE_VERIFIER,
     )
     with pytest.raises((OAuth2InvalidGrantError, OAuth2ProtocolError)):

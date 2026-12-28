@@ -212,6 +212,7 @@ def test_authorization_openapi_separates_requests_and_decisions(
     for method in ("get", "post"):
         operation = _operation(app, "/oauth2/authorize", method)
         assert "200" not in operation["responses"]
+        assert "iss" in operation["responses"]["302"]["description"]
         for status_code in ("302", "303"):
             headers = operation["responses"][status_code]["headers"]
             assert "Location" in headers
@@ -1496,6 +1497,14 @@ def test_userinfo_and_discovery_openapi_contract(app: FastAPI) -> None:
     for field in ("email", "email_verified", "name", "given_name", "family_name"):
         assert "anyOf" not in userinfo["properties"][field]
     oidc_metadata = schemas["OpenIDProviderMetadata"]
+    for metadata in (schemas["OAuth2AuthorizationServerMetadata"], oidc_metadata):
+        assert metadata["properties"]["issuer"]["format"] == "uri"
+        assert (
+            metadata["properties"]["authorization_response_iss_parameter_supported"][
+                "type"
+            ]
+            == "boolean"
+        )
     assert "jwks_uri" in oidc_metadata["required"]
     assert "token_endpoint_auth_methods_supported" in oidc_metadata["required"]
     for field in (
@@ -1523,6 +1532,8 @@ def test_oauth2_admin_openapi_uses_public_identifiers(app: FastAPI) -> None:
     assert "user_organization_ids" not in replacement
     assert create["name"]["minLength"] == 1
     assert replacement["name"]["minLength"] == 1
+    for model in (create, replacement):
+        assert model["redirect_uris"]["items"]["format"] == "uri"
     assert (
         create["user_organization_ids"]["maxItems"]
         == OAuth2Specs.CLIENT_ORGANIZATION_ASSIGNMENTS_MAX

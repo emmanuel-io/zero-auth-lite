@@ -271,9 +271,8 @@ def register_oauth2_routes(router: APIRouter, settings: Settings) -> None:
             responses={
                 302: {
                     "description": (
-                        "Redirect to the validated client. Success carries code and "
-                        "optional state; errors carry error, optional "
-                        "error_description/error_uri, and the original state."
+                        "Redirect to the validated client with code or error, "
+                        "the original state when supplied, and iss for HTTPS issuers."
                     )
                 },
                 303: {
@@ -296,8 +295,8 @@ def register_oauth2_routes(router: APIRouter, settings: Settings) -> None:
             responses={
                 302: {
                     "description": (
-                        "Redirect to the validated client. Success carries code and "
-                        "optional state; errors carry error and the original state."
+                        "Redirect to the validated client with code or error, "
+                        "the original state when supplied, and iss for HTTPS issuers."
                     )
                 },
                 303: {
@@ -323,8 +322,8 @@ def register_oauth2_routes(router: APIRouter, settings: Settings) -> None:
             responses={
                 302: {
                     "description": (
-                        "Redirect to the validated client with code or access_denied "
-                        "and the original state."
+                        "Redirect to the validated client with code or error, "
+                        "the original state when supplied, and iss for HTTPS issuers."
                     )
                 },
                 400: {"description": "Invalid request.", "model": OAuth2ErrorResponse},

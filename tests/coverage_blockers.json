@@ -12,8 +12,8 @@
     },
     {
       "source": "app/oauth2/authorization/code_exchange.py",
-      "line": 119,
-      "destination": "120",
+      "line": 122,
+      "destination": "123",
       "status": "unreachable under current invariants",
       "proof": "OAuth2AuthorizationCodeDB has a CHECK constraint requiring code_challenge_method = S256. Canonical SQLite connections enable foreign keys and enforce CHECK constraints. A stored code read by the canonical server cannot take the non-S256 branch without violating the schema.",
       "resolution": "Requires a separately authorized application-code correction; do not fabricate a persisted row that violates the CHECK constraint."

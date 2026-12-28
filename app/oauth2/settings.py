@@ -9,7 +9,6 @@ from urllib.parse import urlsplit
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import ed25519
 from pydantic import (
-    AnyHttpUrl,
     BaseModel,
     ConfigDict,
     Field,
@@ -19,6 +18,7 @@ from pydantic import (
 
 from app.oauth2.grants.types import OAuth2GrantType
 from app.oauth2.specs import OAuth2Specs
+from app.oauth2.urls import issuer_path, parse_http_uri
 from app.settings.defaults import (
     DEV_OAUTH2_PRIVATE_KEY_B64,
     DEV_OAUTH2_PUBLIC_KEY_B64,
@@ -107,21 +107,14 @@ class OAuth2Settings(BaseModel):
                 "or device_code_enabled"
             )
             raise ValueError(msg)
-        try:
-            AnyHttpUrl(self.issuer)
-        except ValueError as exc:
-            msg = "issuer must be an absolute HTTP(S) URL"
-            raise ValueError(msg) from exc
-        issuer = urlsplit(self.issuer)
-        if issuer.scheme not in {"http", "https"} or issuer.hostname is None:
-            msg = "issuer must be an absolute HTTP(S) URL with a hostname"
-            raise ValueError(msg)
-        if issuer.username is not None or issuer.password is not None:
+        if "@" in urlsplit(self.issuer).netloc:
             msg = "issuer must not contain user information"
             raise ValueError(msg)
-        if issuer.query or issuer.fragment:
+        if "?" in self.issuer or "#" in self.issuer:
             msg = "issuer must not contain a query string or fragment"
             raise ValueError(msg)
+        parse_http_uri(self.issuer)
+        issuer_path(self.issuer)
         if self.oidc_enabled and not self.jwks_enabled:
             msg = "oidc_enabled requires jwks_enabled"
             raise ValueError(msg)
@@ -157,6 +150,13 @@ class OAuth2Settings(BaseModel):
             for grant_type in OAuth2GrantType
             if self.is_grant_enabled(grant_type)
         }
+
+    @property
+    def authorization_response_iss_parameter_supported(self) -> bool:
+        """Enable RFC 9207 only for HTTPS issuers with authorization responses."""
+        return (
+            self.authorization_code_enabled and urlsplit(self.issuer).scheme == "https"
+        )
 
     @property
     def has_enabled_grants(self) -> bool:

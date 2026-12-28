@@ -20,6 +20,7 @@ from app.oauth2.authorization.dtos import (
 )
 from app.oauth2.clients.auth import ClientAuth
 from app.oauth2.clients.dtos import OAuth2ClientReadDTO
+from app.oauth2.clients.redirect_uris import is_registered_redirect_uri
 from app.oauth2.clients.user_organization_authorization import (
     ensure_client_allows_user_organization,
     OAuth2ClientNotAllowedForUserOrganizationError,
@@ -96,7 +97,9 @@ async def _load_authorization_code(
         raise OAuth2InvalidGrantError
     if authorization_code.client_id != client_id:
         raise OAuth2InvalidGrantError
-    if authorization_code.redirect_uri not in (client.redirect_uris or []):
+    if not is_registered_redirect_uri(
+        authorization_code.redirect_uri, client.redirect_uris
+    ):
         raise OAuth2InvalidGrantError
     if request.redirect_uri is None and authorization_code.resource_id is None:
         raise OAuth2ProtocolError(error=OAuth2ErrorCode.INVALID_REQUEST)

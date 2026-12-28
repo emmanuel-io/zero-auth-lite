@@ -45,6 +45,9 @@ def _build_metadata(
     token_endpoint_auth_methods = token_endpoint_auth_methods_supported(settings)
     return OAuth2AuthorizationServerMetadata(
         issuer=settings.issuer,
+        authorization_response_iss_parameter_supported=(
+            settings.authorization_response_iss_parameter_supported
+        ),
         authorization_endpoint=(
             public_route_url(
                 request,

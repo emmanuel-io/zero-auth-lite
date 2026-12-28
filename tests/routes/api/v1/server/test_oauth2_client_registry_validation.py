@@ -6,6 +6,7 @@ from fastapi import status
 
 from tests.fixtures.auth import UserCredentials
 from tests.routes.api.v1.server.oauth2_client_helpers import (
+    create_public_client,
     operator_auth_headers,
     SERVER_CLIENTS_PATH,
 )
@@ -67,6 +68,17 @@ async def test_oauth2_client_create_validates_authorization_code_redirects(
         "client.example/callback",
         "https://client.example/callback#token",
         "http://client.example/callback",
+        "https://client.example/callback?iss=old",
+        "https://client.example/callback?%69ss=one&%69%73%73=two",
+        "https://client.example/callback?code=old",
+        "https://client.example/callback?state",
+        "https://client.example/callback?error",
+        "https://client.example/callback?error%5Fdescription=old",
+        "https://client.example/callback?source=one;error_uri=other",
+        "https://client.example/callback#",
+        "https://client.example/callback?%xx=unknown",
+        "https://user@client.example/callback",
+        "https://client.example/callback\n",
     ],
 )
 @pytest.mark.negative
@@ -92,6 +104,30 @@ async def test_oauth2_client_create_rejects_unsafe_redirect_uris(
     )
 
     assert response.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT
+
+
+@pytest.mark.asyncio
+async def test_client_replacement_rejects_reserved_callback(
+    client: httpx.AsyncClient,
+    verified_user_credentials: UserCredentials,
+) -> None:
+    """A conflicting redirect must leave the original registration intact."""
+    headers = await operator_auth_headers(client, verified_user_credentials)
+    created = (await create_public_client(client, headers)).json()
+    path = f"{SERVER_CLIENTS_PATH}/{created['client_id']}"
+    replacement = {
+        "name": created["name"],
+        "grant_types": created["grant_types"],
+        "scopes": created["scopes"],
+        "redirect_uris": ["https://client.example/callback?%69ss=one&iss=two"],
+        "is_confidential": False,
+        "requires_consent": True,
+        "is_active": True,
+    }
+    response = await client.put(path, headers=headers, json=replacement)
+    assert response.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT
+    current = await client.get(path, headers=headers)
+    assert current.json()["redirect_uris"] == created["redirect_uris"]
 
 
 @pytest.mark.asyncio

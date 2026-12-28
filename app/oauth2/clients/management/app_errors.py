@@ -63,6 +63,9 @@ _SAFE_DETAIL_MESSAGES = {
     OAuth2ClientManagementErrorReason.REDIRECT_URI_INVALID: (
         "One or more redirect URIs are invalid."
     ),
+    OAuth2ClientManagementErrorReason.REDIRECT_URI_RESERVED_PARAMETER: (
+        "Redirect URIs must leave OAuth2 response parameters to the server."
+    ),
     OAuth2ClientManagementErrorReason.INVALID_ORGANIZATION_ID: (
         "One or more organization identifiers are invalid."
     ),

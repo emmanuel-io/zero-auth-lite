@@ -91,6 +91,7 @@ async def test_consent_decisions_preserve_callback_and_optional_state(
         assert isinstance(result, AuthorizationRedirect)
         query = parse_qs(urlsplit(result.url).query)
         assert query["source"] == ["example"]
+        assert query["iss"] == [test_settings.oauth2.issuer]
         assert query.get("state") == ([state] if state is not None else None)
         assert ("code" in query) is (decision == "approve")
         if decision == "deny":

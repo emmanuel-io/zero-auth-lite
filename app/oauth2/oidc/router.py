@@ -107,6 +107,9 @@ async def openid_configuration(
     grant_types_supported = enabled_grant_types_supported(oauth2_settings)
     return OpenIDProviderMetadata(
         issuer=oauth2_settings.issuer,
+        authorization_response_iss_parameter_supported=(
+            oauth2_settings.authorization_response_iss_parameter_supported
+        ),
         authorization_endpoint=public_route_url(
             request,
             issuer=oauth2_settings.issuer,

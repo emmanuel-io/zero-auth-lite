@@ -100,6 +100,21 @@ def test_client_policy_accepts_each_supported_flow() -> None:
     )
 
 
+def test_client_policy_rejects_encoded_callback_parameter() -> None:
+    """The service also protects registrations from non-JSON transports."""
+    with pytest.raises(InvalidOAuth2ClientPayloadError) as caught:
+        OAuth2ClientPolicy(OAuth2Settings()).validate(
+            grant_types=["authorization_code"],
+            redirect_uris=["https://client.example/callback?x=1&%69ss="],
+            is_confidential=False,
+            requires_consent=True,
+        )
+    assert (
+        caught.value.reason
+        is OAuth2ClientManagementErrorReason.REDIRECT_URI_RESERVED_PARAMETER
+    )
+
+
 def test_client_policy_keeps_reason_and_context_separate() -> None:
     """Keep diagnostic grant names out of the stable publishable reason."""
     policy = OAuth2ClientPolicy(OAuth2Settings())

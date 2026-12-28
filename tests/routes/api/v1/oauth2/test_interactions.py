@@ -141,6 +141,7 @@ async def test_authorization_interaction_requires_session_and_is_consumed_once(
 
     assert start.status_code == status.HTTP_303_SEE_OTHER
     assert urlparse(start.headers["location"]).path == "/oauth2/interaction"
+    assert "iss" not in parse_qs(urlparse(start.headers["location"]).query)
     transaction_id = _interaction_id(start, "transaction_id")
     interaction_path = f"/api/v1/oauth2/authorization-interactions/{transaction_id}"
 
@@ -183,6 +184,7 @@ async def test_authorization_interaction_requires_session_and_is_consumed_once(
     redirect = urlparse(decision.json()["redirect_url"])
     assert f"{redirect.scheme}://{redirect.netloc}{redirect.path}" == REDIRECT_URI
     assert parse_qs(redirect.query)["state"] == ["external-state"]
+    assert parse_qs(redirect.query)["iss"] == [app.state.settings.oauth2.issuer]
     assert "code" in parse_qs(redirect.query)
 
     repeated = await client.post(
@@ -236,6 +238,7 @@ async def test_authorization_interaction_denial_returns_oauth2_redirect(
     query = parse_qs(urlparse(decision.json()["redirect_url"]).query)
     assert decision.status_code == status.HTTP_200_OK
     assert query["error"] == ["access_denied"]
+    assert query["iss"] == [app.state.settings.oauth2.issuer]
     assert query["state"] == ["external-state"]
 
 
@@ -273,7 +276,9 @@ async def test_authorization_interaction_without_consent_returns_redirect(
     )
     assert interaction.status_code == status.HTTP_200_OK
     assert interaction.json()["action"] == "redirect"
-    assert "code" in parse_qs(urlparse(interaction.json()["redirect_url"]).query)
+    query = parse_qs(urlparse(interaction.json()["redirect_url"]).query)
+    assert "code" in query
+    assert query["iss"] == [app.state.settings.oauth2.issuer]
 
     repeated = await client.post(
         interaction_path,
@@ -434,6 +439,7 @@ async def test_changed_organization_policy_returns_oauth2_denial(
     query = parse_qs(urlparse(response.json()["redirect_url"]).query)
     assert response.status_code == status.HTTP_200_OK
     assert query["error"] == ["access_denied"]
+    assert query["iss"] == [app.state.settings.oauth2.issuer]
 
 
 @pytest.mark.asyncio
