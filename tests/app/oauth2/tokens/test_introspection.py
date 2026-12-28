@@ -9,7 +9,7 @@ from app.oauth2.errors import OAuth2AccessTokenInvalidError
 from app.oauth2.grants.types import OAuth2SessionGrantType
 from app.oauth2.principal_types import PrincipalType
 from app.oauth2.settings import OAuth2Settings
-from app.oauth2.tokens.introspection import TokenIntrospectionService
+from app.oauth2.tokens.introspection import ActiveAuthority, TokenIntrospectionService
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.oauth2.tokens import introspection
@@ -57,7 +57,11 @@ async def test_access_introspection_never_discloses_invalid_authority(
     monkeypatch.setattr(
         service,
         "_load_active_token_family_principal",
-        AsyncMock(return_value=None if invalid == "identity" else user_identity()),
+        AsyncMock(
+            return_value=None
+            if invalid == "identity"
+            else ActiveAuthority(user_identity())
+        ),
     )
     verification = MagicMock(return_value=payload)
     if invalid == "signature":
@@ -95,7 +99,11 @@ async def test_refresh_introspection_requires_live_identity_and_deadline(
     monkeypatch.setattr(
         service,
         "_load_active_token_family_principal",
-        AsyncMock(return_value=None if invalid == "identity" else user_identity()),
+        AsyncMock(
+            return_value=None
+            if invalid == "identity"
+            else ActiveAuthority(user_identity())
+        ),
     )
     response = await service.introspect_token(
         token=deterministic_uuid("opaque").hex,
@@ -126,7 +134,7 @@ async def test_introspection_checks_current_principal_eligibility(invalid: str) 
 
 @pytest.mark.parametrize("machine", [False, True])
 @pytest.mark.parametrize(
-    "mismatch", ["client", "subject", "organization", "principal", "valid"]
+    "mismatch", ["client", "subject", "organization", "principal", "scope", "valid"]
 )
 def test_introspection_claim_binding_for_both_principal_kinds(
     mismatch: str, *, machine: bool
@@ -156,6 +164,8 @@ def test_introspection_claim_binding_for_both_principal_kinds(
         payload = replace(payload, client_id=deterministic_uuid("other-client"))
     if mismatch == "subject":
         payload = replace(payload, subject="wrong-subject")
+    if mismatch == "scope":
+        payload = replace(payload, scope="write")
     if mismatch == "organization":
         payload = replace(payload, organization="wrong-organization")
     if mismatch == "principal":

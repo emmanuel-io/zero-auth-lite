@@ -68,6 +68,8 @@ class TokenIntrospectionResponse(BaseModel):
     nbf: int | None = None
     sub: str | None = None
     aud: str | list[str] | None = None
+    resource: str | None = None
+    organization: str | None = None
     iss: str | None = None
     jti: str | None = None
 
