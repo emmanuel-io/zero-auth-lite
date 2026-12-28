@@ -65,6 +65,7 @@ async def continue_authorization_interaction(
     if isinstance(result, AuthorizationConsentPage):
         return AuthorizationConsentRequiredResponse(
             client_name=result.client_name,
+            resource=result.resource,
             scopes=result.requested_scope.split(),
         )
     return AuthorizationRedirectResponse(redirect_url=result.url)

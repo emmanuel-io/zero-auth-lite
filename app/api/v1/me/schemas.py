@@ -129,5 +129,6 @@ class CurrentUserOAuth2SessionResponse(BaseModel):
     client_active: bool
     grant_type: OAuth2SessionGrantType
     scopes: list[str]
+    resource: str | None = Field(default=None, exclude_if=lambda value: value is None)
     created_at: datetime
     last_token_issued_at: datetime

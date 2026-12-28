@@ -22,6 +22,7 @@ class OAuth2TokenResponse(BaseModel):
     """Access-token response with optional refresh and OpenID Connect tokens."""
 
     access_token: Annotated[str, Field(description="Signed JWT access token")]
+    scope: str | None = Field(default=None, exclude_if=lambda value: value is None)
     refresh_token: Annotated[
         str | None,
         Field(description="Opaque refresh token"),

@@ -19,6 +19,7 @@ from app.oauth2.devices.dependencies import DeviceAuthorizationServiceDep
 from app.oauth2.devices.forms import (
     DeviceAuthorizationForm,
 )
+from app.oauth2.resources.policy import require_default_audience
 from app.oauth2.schemas import DeviceAuthorizationResponse
 from app.password.dependencies import PasswordHasherDep
 from app.settings.dependencies import SettingsDep
@@ -57,6 +58,7 @@ async def device_authorization(  # noqa: PLR0913
             device_authorization_service.settings.allow_client_secret_post
         ),
     )
+    require_default_audience(client_auth.client, form.resource)
     response.headers["Cache-Control"] = "no-store"
     response.headers["Pragma"] = "no-cache"
     return await device_authorization_service.create_device_authorization(

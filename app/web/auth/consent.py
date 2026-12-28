@@ -69,6 +69,7 @@ async def consent_page(  # noqa: PLR0913
         request,
         "auth/consent.html",
         client_name=result.client_name,
+        resource=result.resource,
         scopes=result.requested_scope.split(),
         transaction_id=transaction_id,
         csrf_token=csrf_token,

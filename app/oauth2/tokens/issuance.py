@@ -82,6 +82,7 @@ class TokenIssuanceService:
                 .values(
                     client_id=data.client_id,
                     grant_type=data.grant_type,
+                    resource_id=data.resource_id,
                     scope=data.scope,
                     user_id=data.user_id,
                     organization_id=data.organization_id,
@@ -114,13 +115,18 @@ class TokenIssuanceService:
         )
 
     def build_response(
-        self, tokens: IssuedTokens, *, id_token: str | None = None
+        self,
+        tokens: IssuedTokens,
+        *,
+        id_token: str | None = None,
+        scope: str | None = None,
     ) -> OAuth2TokenResponse:
         """Build the standardized token response from issued token material."""
         return OAuth2TokenResponse(
             access_token=tokens.access_token,
             refresh_token=tokens.refresh_token,
             id_token=id_token,
+            scope=scope,
             expires_in=tokens.access_token_lifetime_seconds,
             token_type="bearer",  # noqa: S106
         )

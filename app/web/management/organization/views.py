@@ -49,6 +49,7 @@ class OrganizationOAuth2SessionView:
     client_id: str
     grant_type: OAuth2SessionGrantType
     scopes: list[str]
+    resource: str | None
     user_id: str | None
     active: bool
     created_at: datetime
@@ -63,6 +64,7 @@ class OrganizationOAuth2SessionView:
             client_id=str(item.client_id),
             grant_type=item.grant_type,
             scopes=item.scopes,
+            resource=item.resource,
             user_id=str(item.user_public_id)
             if item.user_public_id is not None
             else None,

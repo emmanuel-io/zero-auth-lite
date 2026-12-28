@@ -40,6 +40,11 @@ class OAuth2ProtocolRoute(APIRoute):
             except RequestValidationError as exc:
                 error = OAuth2ErrorCode.INVALID_REQUEST
                 if any(
+                    tuple(item.get("loc", ()))[-1:] == ("resource",)
+                    for item in exc.errors()
+                ):
+                    error = OAuth2ErrorCode.INVALID_TARGET
+                elif any(
                     tuple(item.get("loc", ()))[-1:] == ("grant_type",)
                     and item.get("type") in {"enum", "literal_error"}
                     for item in exc.errors()

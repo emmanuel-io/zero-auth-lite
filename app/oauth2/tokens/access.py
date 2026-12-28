@@ -24,6 +24,7 @@ class AccessTokenPayload:
     client_id: UUID
     scope: str = ""
     principal_type: PrincipalType | None = None
+    resource_bound: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -38,13 +39,14 @@ class IssuedTokens:
     refresh_expires_at: datetime | None
 
 
-def create_access_token_payload(
+def create_access_token_payload(  # noqa: PLR0913
     *,
     user_public_id: UUID,
     organization_public_id: UUID,
     audience: str,
     client_id: UUID,
     scope: str = "",
+    resource_bound: bool = False,
 ) -> AccessTokenPayload:
     """Create claims for a user's access token."""
     return AccessTokenPayload(
@@ -54,6 +56,7 @@ def create_access_token_payload(
         access_jti=token_urlsafe(OAuth2Specs.ACCESS_TOKEN_JTI_BYTES),
         client_id=client_id,
         scope=scope,
+        resource_bound=resource_bound,
     )
 
 
@@ -137,7 +140,10 @@ def _create_access_token(  # noqa: PLR0913
     signing_key = OKPKey.import_key(
         key, parameters={"alg": OAuth2Specs.JWT_SIGNING_ALGORITHM}
     )
-    header = {"alg": OAuth2Specs.JWT_SIGNING_ALGORITHM, "typ": "JWT"}
+    header = {
+        "alg": OAuth2Specs.JWT_SIGNING_ALGORITHM,
+        "typ": "at+jwt" if payload.resource_bound else "JWT",
+    }
     if key_id is not None:
         header["kid"] = key_id
 

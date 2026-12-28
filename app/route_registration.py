@@ -1549,6 +1549,7 @@ def register_oauth2_interactions(
         router.add_api_route(
             "/api/v1/oauth2/authorization-interactions/{transaction_id}",
             oauth2_interactions.continue_authorization_interaction,
+            response_model_exclude_none=True,
             methods=["POST"],
             tags=[OAUTH2_INTERACTION_V1_TAG],
             responses=database_busy

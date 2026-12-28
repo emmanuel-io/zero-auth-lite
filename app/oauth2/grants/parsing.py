@@ -50,8 +50,9 @@ def parse_token_grant(fields: dict[str, object]) -> GrantRequest:
                 return AuthorizationCodeGrantRequest(
                     grant_type=OAuth2GrantType.AUTHORIZATION_CODE,
                     code=_require_text(fields, "code"),
-                    redirect_uri=_require_text(fields, "redirect_uri"),
+                    redirect_uri=_optional_text(fields, "redirect_uri"),
                     code_verifier=_require_text(fields, "code_verifier"),
+                    resource=_optional_text(fields, "resource"),
                     client_id=_optional_text(fields, "client_id"),
                     client_secret=_optional_text(fields, "client_secret"),
                 )
@@ -59,6 +60,7 @@ def parse_token_grant(fields: dict[str, object]) -> GrantRequest:
                 return RefreshTokenGrantRequest(
                     grant_type=OAuth2GrantType.REFRESH_TOKEN,
                     refresh_token=_require_text(fields, "refresh_token"),
+                    resource=_optional_text(fields, "resource"),
                     client_id=_optional_text(fields, "client_id"),
                     client_secret=_optional_text(fields, "client_secret"),
                     scope=_optional_text(fields, "scope"),
@@ -66,6 +68,7 @@ def parse_token_grant(fields: dict[str, object]) -> GrantRequest:
             case "client_credentials":
                 return ClientCredentialsGrantRequest(
                     grant_type=OAuth2GrantType.CLIENT_CREDENTIALS,
+                    resource=_optional_text(fields, "resource"),
                     client_id=_optional_text(fields, "client_id"),
                     client_secret=_optional_text(fields, "client_secret"),
                     scope=_optional_text(fields, "scope"),
@@ -74,6 +77,7 @@ def parse_token_grant(fields: dict[str, object]) -> GrantRequest:
                 return DeviceCodeGrantRequest(
                     grant_type=OAuth2GrantType.DEVICE_CODE,
                     device_code=_require_text(fields, "device_code"),
+                    resource=_optional_text(fields, "resource"),
                     client_id=_optional_text(fields, "client_id"),
                     client_secret=_optional_text(fields, "client_secret"),
                 )

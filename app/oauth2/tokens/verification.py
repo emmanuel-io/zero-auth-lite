@@ -28,6 +28,7 @@ def verify_access_token(
     token: str,
     issuer: str,
     access_token_audience: str,
+    resource_bound: bool = False,
     key: ed25519.Ed25519PublicKey | str | tuple[OAuth2VerifyKey, ...],
 ) -> AccessTokenPayload:
     """Verify an access token with one key or a rotation key set."""
@@ -36,12 +37,14 @@ def verify_access_token(
             token=token,
             issuer=issuer,
             access_token_audience=access_token_audience,
+            resource_bound=resource_bound,
             keys=key,
         )
     return _verify_with_key(
         token=token,
         issuer=issuer,
         access_token_audience=access_token_audience,
+        resource_bound=resource_bound,
         key=key,
     )
 
@@ -51,6 +54,7 @@ def _verify_with_key(
     token: str,
     issuer: str,
     access_token_audience: str,
+    resource_bound: bool,
     key: ed25519.Ed25519PublicKey | str,
 ) -> AccessTokenPayload:
     """Verify an access token with one trusted public key."""
@@ -76,8 +80,15 @@ def _verify_with_key(
             algorithms=[OAuth2Specs.JWT_SIGNING_ALGORITHM],
         )
         claims_registry.validate(token_data.claims)
+        expected_type = "at+jwt" if resource_bound else "JWT"
+        if (
+            token_data.header.get("typ") != expected_type
+            or token_data.claims["aud"] != access_token_audience
+        ):
+            raise OAuth2AccessTokenInvalidError
         return AccessTokenPayload(
             subject=str(token_data.claims["sub"]),
+            resource_bound=resource_bound,
             organization=(
                 str(token_data.claims["organization"])
                 if token_data.claims.get("organization") is not None
@@ -112,6 +123,7 @@ def _verify_with_key_set(
     token: str,
     issuer: str,
     access_token_audience: str,
+    resource_bound: bool,
     keys: tuple[OAuth2VerifyKey, ...],
 ) -> AccessTokenPayload:
     """Select a rotation key by ``kid`` and verify the access token."""
@@ -127,6 +139,7 @@ def _verify_with_key_set(
                 token=token,
                 issuer=issuer,
                 access_token_audience=access_token_audience,
+                resource_bound=resource_bound,
                 key=candidate.key,
             )
         except OAuth2AccessTokenInvalidError as exc:

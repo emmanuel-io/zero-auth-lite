@@ -117,6 +117,7 @@ def test_openapi_exposes_canonical_oauth2_error_codes(app: FastAPI) -> None:
         "unauthorized_client",
         "unsupported_grant_type",
         "invalid_scope",
+        "invalid_target",
         "access_denied",
         "authorization_pending",
         "slow_down",
@@ -141,6 +142,7 @@ def test_authorization_openapi_separates_requests_and_decisions(
         "response_type",
         "client_id",
         "redirect_uri",
+        "resource",
         "scope",
         "state",
         "code_challenge",
@@ -170,6 +172,7 @@ def test_authorization_openapi_separates_requests_and_decisions(
         "response_type",
         "client_id",
         "redirect_uri",
+        "resource",
         "scope",
         "state",
         "code_challenge",
@@ -267,6 +270,16 @@ def test_external_oauth2_interaction_openapi_contract() -> None:
         "approve",
         "deny",
     ]
+
+
+def test_resource_grant_openapi(app: FastAPI) -> None:
+    """Expose the target on code and refresh grants only."""
+    schemas = app.openapi()["components"]["schemas"]
+    for name in ("AuthorizationCode", "RefreshToken"):
+        fields = schemas[f"OAuth2{name}GrantForm"]["properties"]
+        assert fields["resource"]["maxLength"] == OAuth2Specs.RESOURCE_URI_LENGTH_MAX
+    for name in ("ClientCredentials", "DeviceCode"):
+        assert "resource" not in schemas[f"OAuth2{name}GrantForm"]["properties"]
 
 
 def test_token_protocol_openapi_uses_forms_and_basic_auth(app: FastAPI) -> None:
@@ -1393,6 +1406,7 @@ def test_device_forms_and_referenced_security_schemes_are_defined(
 ) -> None:
     """Expose device forms and define every security scheme they reference."""
     assert set(_form_schema(app, "/oauth2/device_authorization")["properties"]) == {
+        "resource",
         "client_id",
         "client_secret",
         "scope",

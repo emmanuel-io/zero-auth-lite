@@ -64,6 +64,7 @@ class OrganizationOAuth2SessionResponse(BaseModel):
     client_id: UUID4
     grant_type: OAuth2SessionGrantType
     scopes: list[str]
+    resource: str | None = Field(default=None, exclude_if=lambda value: value is None)
     user_public_id: UUID4 | None = Field(
         default=None,
         serialization_alias="user_id",

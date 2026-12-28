@@ -37,6 +37,7 @@ def test_protocol_error_codes_keep_the_public_vocabulary() -> None:
         "unauthorized_client",
         "unsupported_grant_type",
         "invalid_scope",
+        "invalid_target",
         "access_denied",
         "authorization_pending",
         "slow_down",

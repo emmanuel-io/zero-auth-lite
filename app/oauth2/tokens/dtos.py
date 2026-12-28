@@ -24,6 +24,7 @@ class NewTokenSessionDTO:
     user_id: int | None
     organization_id: int | None
     include_refresh_token: bool
+    resource_id: int | None = None
 
     def __post_init__(self) -> None:
         """Reject token material that does not match its persisted principal."""
@@ -37,6 +38,12 @@ class NewTokenSessionDTO:
             or self.access_payload.scope != self.scope
         ):
             msg = "Access-token client and scope must match the OAuth2 session."
+            raise ValueError(msg)
+        if self.access_payload.resource_bound != (self.resource_id is not None) or (
+            self.resource_id is not None
+            and self.grant_type != OAuth2SessionGrantType.AUTHORIZATION_CODE
+        ):
+            msg = "Resource binding requires a matching authorization code session."
             raise ValueError(msg)
         if principal_type is PrincipalType.CLIENT:
             if (

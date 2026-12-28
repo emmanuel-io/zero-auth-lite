@@ -356,6 +356,7 @@ async def request_authorization_code(
     client_id: str = str(PUBLIC_CLIENT_ID),
     redirect_uri: str = "https://client.example/callback",
     scope: str = "read",
+    resource: str | None = None,
     consent: str | None = "approve",
 ) -> httpx.Response:
     """Request an authorization code from the authorize endpoint."""
@@ -368,6 +369,8 @@ async def request_authorization_code(
         "code_challenge": create_s256_code_challenge(code_verifier=CODE_VERIFIER),
         "code_challenge_method": "S256",
     }
+    if resource is not None:
+        params["resource"] = resource
     response = await client.get(
         "/oauth2/authorize",
         params=params,

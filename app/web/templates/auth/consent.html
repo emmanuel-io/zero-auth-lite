@@ -7,6 +7,9 @@
     <p class="muted">This application is requesting access to your account. Approve only if you recognize it.</p>
   </header>
   <p class="field-hint">Signed in as {{ current_user_name }}{% if current_organization_name %} · {{ current_organization_name }}{% endif %}.</p>
+  {% if resource %}
+    <p>Protected resource <code>{{ resource }}</code></p>
+  {% endif %}
   {% include "auth/scopes.html" %}
   <form class="actions" method="post" action="/oauth2/authorize/decision">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">

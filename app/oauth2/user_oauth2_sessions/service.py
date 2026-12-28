@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.time import as_utc_aware
 from app.db.models.oauth2_client import OAuth2ClientDB
+from app.db.models.oauth2_resource import OAuth2ResourceDB
 from app.db.models.oauth2_session import OAuth2SessionDB
 from app.db.models.oauth2_token_state import OAuth2TokenStateDB
 from app.oauth2.grants.types import OAuth2SessionGrantType
@@ -45,11 +46,19 @@ class UserOAuth2SessionService:
         """List active OAuth2 sessions for the current user."""
         now = datetime.now(UTC)
         statement = (
-            select(OAuth2TokenStateDB, OAuth2SessionDB, OAuth2ClientDB)
+            select(
+                OAuth2TokenStateDB,
+                OAuth2SessionDB,
+                OAuth2ClientDB,
+                OAuth2ResourceDB.uri,
+            )
             .join(OAuth2SessionDB, OAuth2SessionDB.id == OAuth2TokenStateDB.session_id)
             .join(
                 OAuth2ClientDB,
                 OAuth2ClientDB.client_id == OAuth2SessionDB.client_id,
+            )
+            .outerjoin(
+                OAuth2ResourceDB, OAuth2ResourceDB.id == OAuth2SessionDB.resource_id
             )
             .where(OAuth2SessionDB.organization_id == user_ctx.organization_id)
             .where(OAuth2SessionDB.user_id == user_ctx.user_id)
@@ -69,7 +78,7 @@ class UserOAuth2SessionService:
             )
         ).all()
         sessions: list[UserOAuth2SessionDTO] = []
-        for token_state, oauth2_session, client in rows:
+        for token_state, oauth2_session, client, resource in rows:
             sessions.append(
                 UserOAuth2SessionDTO(
                     public_id=oauth2_session.public_id,
@@ -78,6 +87,7 @@ class UserOAuth2SessionService:
                     client_active=client.is_active,
                     grant_type=OAuth2SessionGrantType(oauth2_session.grant_type),
                     scopes=oauth2_session.scope.split(),
+                    resource=resource,
                     created_at=as_utc_aware(oauth2_session.created_at),
                     last_token_issued_at=as_utc_aware(token_state.updated_at),
                 )

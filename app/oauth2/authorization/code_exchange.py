@@ -9,6 +9,7 @@ from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.models.oauth2_authorization_code import OAuth2AuthorizationCodeDB
+from app.db.models.oauth2_resource import OAuth2ResourceDB
 from app.identity.dtos import IdentityDTO, IdentityUserDTO
 from app.oauth2.authorization.code import (
     hash_authorization_code,
@@ -29,6 +30,7 @@ from app.oauth2.grants.request import AuthorizationCodeGrantRequest
 from app.oauth2.grants.types import OAuth2GrantType, OAuth2SessionGrantType
 from app.oauth2.oidc.claims import scope_includes_openid
 from app.oauth2.oidc.id_tokens import create_id_token
+from app.oauth2.resources.policy import redeem_resource
 from app.oauth2.schemas import OAuth2TokenResponse
 from app.oauth2.settings import OAuth2Settings
 from app.oauth2.tokens.access import (
@@ -71,7 +73,7 @@ async def _load_authorization_code(
     db_session: AsyncSession,
     settings: OAuth2Settings,
     client: OAuth2ClientReadDTO,
-) -> tuple[str, AuthorizationCodeReadDTO]:
+) -> tuple[str, AuthorizationCodeReadDTO, OAuth2ResourceDB | None]:
     """Load and validate the code binding, scope, lifetime, and PKCE proof."""
     client_id = client.client_id
     code_hash = hash_authorization_code(
@@ -94,7 +96,14 @@ async def _load_authorization_code(
         raise OAuth2InvalidGrantError
     if authorization_code.client_id != client_id:
         raise OAuth2InvalidGrantError
-    if authorization_code.redirect_uri != request.redirect_uri:
+    if authorization_code.redirect_uri not in (client.redirect_uris or []):
+        raise OAuth2InvalidGrantError
+    if request.redirect_uri is None and authorization_code.resource_id is None:
+        raise OAuth2ProtocolError(error=OAuth2ErrorCode.INVALID_REQUEST)
+    if (
+        request.redirect_uri is not None
+        and authorization_code.redirect_uri != request.redirect_uri
+    ):
         raise OAuth2InvalidGrantError
     try:
         validate_requested_scope(
@@ -114,7 +123,15 @@ async def _load_authorization_code(
         code_challenge=authorization_code.code_challenge,
     ):
         raise OAuth2InvalidGrantError
-    return code_hash, authorization_code
+    resource = await redeem_resource(
+        db_session,
+        settings,
+        client,
+        resource_id=authorization_code.resource_id,
+        requested=request.resource,
+        scope=authorization_code.scope,
+    )
+    return code_hash, authorization_code, resource
 
 
 async def _consume_authorization_code(
@@ -166,6 +183,7 @@ async def _issue_authorization_code_tokens(  # noqa: PLR0913
     client: OAuth2ClientReadDTO,
     authorization_code: AuthorizationCodeReadDTO,
     identity: IdentityDTO,
+    resource: OAuth2ResourceDB | None,
 ) -> OAuth2TokenResponse:
     """Persist a new token session and build its OAuth2/OIDC response."""
     client_id = client.client_id
@@ -180,11 +198,13 @@ async def _issue_authorization_code_tokens(  # noqa: PLR0913
             access_payload=create_access_token_payload(
                 user_public_id=user.public_id,
                 organization_public_id=organization.public_id,
-                audience=settings.access_token_audience,
+                audience=resource.uri if resource else settings.access_token_audience,
+                resource_bound=resource is not None,
                 client_id=client_id,
                 scope=authorization_code.scope,
             ),
             grant_type=OAuth2SessionGrantType.AUTHORIZATION_CODE,
+            resource_id=authorization_code.resource_id,
             client_id=client_id,
             scope=authorization_code.scope,
             user_id=user.id,
@@ -212,7 +232,11 @@ async def _issue_authorization_code_tokens(  # noqa: PLR0913
         str(issued.session_public_id),
         authorization_code.scope,
     )
-    return token_issuance.build_response(issued.tokens, id_token=id_token)
+    return token_issuance.build_response(
+        issued.tokens,
+        id_token=id_token,
+        scope=authorization_code.scope if resource else None,
+    )
 
 
 # Code consumption and token issuance remain one ordered flow so their shared
@@ -230,7 +254,7 @@ async def handle_authorization_code_grant(
         client_auth=client_auth,
         settings=settings,
     )
-    code_hash, authorization_code = await _load_authorization_code(
+    code_hash, authorization_code, resource = await _load_authorization_code(
         request,
         db_session=db_session,
         settings=settings,
@@ -252,6 +276,7 @@ async def handle_authorization_code_grant(
         client=client,
         authorization_code=authorization_code,
         identity=identity,
+        resource=resource,
     )
 
 

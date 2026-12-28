@@ -32,6 +32,9 @@ class AuthorizationRequestFields(BaseModel):
         str,
         Field(min_length=1, max_length=OAuth2Specs.CODE_CHALLENGE_METHOD_LENGTH_MAX),
     ]
+    resource: Annotated[
+        str | None, Field(max_length=OAuth2Specs.RESOURCE_URI_LENGTH_MAX)
+    ] = None
     scope: Annotated[
         str | None, Field(max_length=OAuth2Specs.SCOPE_LIST_LENGTH_MAX)
     ] = None

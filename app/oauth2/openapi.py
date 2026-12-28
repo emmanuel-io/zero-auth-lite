@@ -49,10 +49,18 @@ def _token_grant_schemas() -> dict[str, dict[str, Any]]:
             "writeOnly": True,
         },
     }
+    resource = {
+        "type": "string",
+        "format": "uri",
+        "maxLength": OAuth2Specs.RESOURCE_URI_LENGTH_MAX,
+        "description": (
+            "Must match the original resource. Omission inherits the stored binding."
+        ),
+    }
     return {
         "OAuth2AuthorizationCodeGrantForm": {
             "type": "object",
-            "required": ["grant_type", "code", "redirect_uri", "code_verifier"],
+            "required": ["grant_type", "code", "code_verifier"],
             "properties": {
                 "grant_type": {"type": "string", "const": "authorization_code"},
                 "code": {
@@ -63,6 +71,10 @@ def _token_grant_schemas() -> dict[str, dict[str, Any]]:
                 "redirect_uri": {
                     "type": "string",
                     "format": "uri",
+                    "description": (
+                        "Required for default-audience clients. "
+                        "If supplied, must match the original callback."
+                    ),
                     "maxLength": OAuth2Specs.REDIRECT_URI_LENGTH_MAX,
                 },
                 "code_verifier": {
@@ -71,6 +83,7 @@ def _token_grant_schemas() -> dict[str, dict[str, Any]]:
                     "maxLength": OAuth2Specs.CODE_VERIFIER_LENGTH_MAX,
                     "pattern": OAuth2Specs.CODE_VERIFIER_PATTERN,
                 },
+                "resource": resource,
                 **optional_client_fields,
             },
         },
@@ -87,8 +100,12 @@ def _token_grant_schemas() -> dict[str, dict[str, Any]]:
                 "scope": {
                     "type": ["string", "null"],
                     "maxLength": OAuth2Specs.SCOPE_LIST_LENGTH_MAX,
-                    "description": "Not supported; supplied scope is rejected.",
+                    "description": (
+                        "Resource grants accept the original scope set. "
+                        "Default grants require omission."
+                    ),
                 },
+                "resource": resource,
                 **optional_client_fields,
             },
         },

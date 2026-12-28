@@ -11,6 +11,9 @@ from app.oauth2.specs import OAuth2Specs
 class RefreshTokenGrantRequest(BaseModel):
     """Grant type for refreshing access tokens."""
 
+    resource: Annotated[
+        str | None, Field(max_length=OAuth2Specs.RESOURCE_URI_LENGTH_MAX)
+    ] = None
     grant_type: Literal[OAuth2GrantType.REFRESH_TOKEN]
     refresh_token: Annotated[
         str,
@@ -48,6 +51,9 @@ class RefreshTokenGrantRequest(BaseModel):
 class AuthorizationCodeGrantRequest(BaseModel):
     """Grant type for exchanging authorization code for tokens."""
 
+    resource: Annotated[
+        str | None, Field(max_length=OAuth2Specs.RESOURCE_URI_LENGTH_MAX)
+    ] = None
     grant_type: Literal[OAuth2GrantType.AUTHORIZATION_CODE]
     code: Annotated[
         str,
@@ -57,11 +63,11 @@ class AuthorizationCodeGrantRequest(BaseModel):
         ),
     ]
     redirect_uri: Annotated[
-        str,
+        str | None,
         Field(
             description="Redirect URI", max_length=OAuth2Specs.REDIRECT_URI_LENGTH_MAX
         ),
-    ]
+    ] = None
     client_id: Annotated[
         str | None,
         Field(description="Client ID", max_length=OAuth2Specs.CLIENT_ID_LENGTH_MAX),
@@ -89,6 +95,9 @@ class AuthorizationCodeGrantRequest(BaseModel):
 class ClientCredentialsGrantRequest(BaseModel):
     """Grant type for client credentials flow."""
 
+    resource: Annotated[
+        str | None, Field(max_length=OAuth2Specs.RESOURCE_URI_LENGTH_MAX)
+    ] = None
     grant_type: Literal[OAuth2GrantType.CLIENT_CREDENTIALS]
     client_id: Annotated[
         str | None,
@@ -116,6 +125,9 @@ class ClientCredentialsGrantRequest(BaseModel):
 class DeviceCodeGrantRequest(BaseModel):
     """Grant type for device code polling."""
 
+    resource: Annotated[
+        str | None, Field(max_length=OAuth2Specs.RESOURCE_URI_LENGTH_MAX)
+    ] = None
     grant_type: Literal[OAuth2GrantType.DEVICE_CODE]
     device_code: Annotated[
         str,
