@@ -43,6 +43,40 @@ pytestmark = pytest.mark.api
 
 @pytest.mark.asyncio
 @pytest.mark.negative
+@pytest.mark.parametrize(
+    ("form", "error"),
+    [
+        (
+            {
+                "grant_type": "authorization_code",
+                "code": "code",
+                "code_verifier": CODE_VERIFIER,
+            },
+            "invalid_request",
+        ),
+        ({"grant_type": "client_credentials"}, "invalid_request"),
+        (
+            {
+                "grant_type": "urn:ietf:params:oauth:grant-type:device_code",
+                "device_code": "device",
+            },
+            "invalid_request",
+        ),
+        ({"grant_type": "refresh_token", "refresh_token": "unknown"}, "invalid_grant"),
+    ],
+)
+async def test_token_grants_require_client_identification(
+    client: httpx.AsyncClient, form: dict[str, str], error: str
+) -> None:
+    """Reject missing client identity before a grant can issue or rotate tokens."""
+    response = await client.post("/oauth2/token", data=form)
+    assert response.status_code == status.HTTP_400_BAD_REQUEST
+    assert response.json()["error"] == error
+    assert "access_token" not in response.json()
+
+
+@pytest.mark.asyncio
+@pytest.mark.negative
 async def test_bearer_auth_rejects_malformed_encoded_header(
     app: FastAPI,
     client: httpx.AsyncClient,
