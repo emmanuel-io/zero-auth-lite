@@ -1,10 +1,16 @@
 """Issuer-derived public URL helpers for OAuth2 and OpenID Connect."""
 
+from __future__ import annotations
+
 import re
+from typing import TYPE_CHECKING
 from urllib.parse import SplitResult, unquote, urlsplit
 
-from fastapi import Request
 from pydantic import AnyHttpUrl
+
+
+if TYPE_CHECKING:
+    from fastapi import Request
 
 
 _HTTP_URI = re.compile(
