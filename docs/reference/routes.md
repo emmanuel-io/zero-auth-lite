@@ -79,6 +79,14 @@ Other guides link here instead of restating the mounting rules.
 | `browser_session.enabled=false` or either administration toggle is false | Corresponding management UI absent | Organization and server APIs unchanged | UI toggles never disable API authority. |
 | `ui.mail_reader_enabled=true`, enabled capture delivery | `/mail/` and `/mail/{message_id}` | No reader JSON API | The entire mailbox is anonymously accessible through full pages and HTMX fragments. |
 | `ui.mail_reader_enabled=false` | No mail reader routes | Other routes unchanged | Capture delivery alone never publishes the inbox. |
+| `mcp_server_enabled=true` | Unchanged | Unchanged | Experimental Streamable HTTP at `/mcp` and public resource metadata at `/.well-known/oauth-protected-resource/mcp`. |
+| `mcp_server_enabled=false` | Unchanged | Unchanged | Both MCP paths are absent and the SDK stays inactive. |
+
+The MCP Server uses a Bearer access token for the exact resource audience.
+The metadata endpoint is public. Each tool request requires successful
+online introspection and its own profile scope. Browser cookies cannot
+authorize a tool call. A missing or inactive resource returns 503 at
+`/mcp` while the operator can still edit the registry.
 
 `identity_workflow.registration_enabled=false` removes registration and the ability to
 request another self-registration verification message. It is required when

@@ -8,6 +8,13 @@
 # db_path = "./data/zero-auth-lite.db"
 # db_echo = false
 # default_redirect_url = "https://application.example"
+# mcp_server_enabled = false
+
+[mcp_server]
+# Use private runtime credentials for the dedicated resource inspector.
+# inspector_client_id = "00000000-0000-4000-8000-000000000000"
+# inspector_client_secret = ""
+# ca_file = "/run/secrets/issuer-ca.pem"
 
 [app]
 # openapi_enabled = true

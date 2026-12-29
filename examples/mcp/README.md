@@ -1,5 +1,8 @@
 # Zero Auth Lite and an independent MCP resource server
 
+For the experimental [MCP Server](embedded/README.md) in the standard standalone
+image, see its [operator runbook](embedded/UPGRADE.md).
+
 The example uses the official Python SDK with Streamable HTTP. Zero Auth Lite
 issues tokens through its public OAuth endpoints. The MCP container receives
 only its resource URI, trusted issuer, TLS trust material and, in online mode,
