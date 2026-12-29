@@ -97,10 +97,16 @@ def register(
     uris=(RESOURCE_A, RESOURCE_B),
     scopes=(*SCOPES, "openid"),
     organizations=(),
+    operator_forms=False,
 ):
     scopes = list(scopes)
     resource_ids = {}
     for uri in uris:
+        if operator_forms:
+            from embedded.operator import register_resource
+
+            resource_ids[uri] = register_resource(client, scopes)
+            continue
         response = client.post(
             RESOURCES, headers=headers, json={"uri": uri, "scopes": scopes}
         )
@@ -153,6 +159,21 @@ def register(
             resource_ids.values() if registration is public else [resource_ids[uris[0]]]
         )
         assignments = [{"resource_id": value, **permissions} for value in allowed]
+        if operator_forms:
+            from embedded.operator import submit
+
+            field = "grants" if registration is public else "inspectors"
+            value = (
+                " ".join([resource_ids[uris[0]], *scopes])
+                if registration is public
+                else resource_ids[uris[0]]
+            )
+            submit(
+                client,
+                f"/management/operator/oauth2/clients/{registration['client_id']}/resources",
+                {"resource_policy": "resource_bound", field: value},
+            )
+            continue
         client.put(
             f"{CLIENTS}/{registration['client_id']}/resources",
             headers=headers,
@@ -214,6 +235,7 @@ def provision(*, embedded=False):
                 uris=(ISSUER + "/mcp",),
                 scopes=("profile:read", "profile:write"),
                 organizations=(first_id, other["id"]),
+                operator_forms=True,
             )
         else:
             client_id, resources, inspector = register(client, headers)

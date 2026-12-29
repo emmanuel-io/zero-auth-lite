@@ -2200,6 +2200,10 @@ gunicorn = [
     { name = "gunicorn" },
     { name = "uvicorn-worker" },
 ]
+mcp = [
+    { name = "httpx2" },
+    { name = "mcp" },
+]
 
 [package.dev-dependencies]
 dev = [
@@ -2218,10 +2222,6 @@ docs = [
     { name = "mkdocstrings-python" },
     { name = "zensical" },
 ]
-mcp-demo = [
-    { name = "httpx2" },
-    { name = "mcp" },
-]
 
 [package.metadata]
 requires-dist = [
@@ -2232,8 +2232,10 @@ requires-dist = [
     { name = "email-validator", specifier = ">=2.3.0" },
     { name = "fastapi", specifier = ">=0.168.3,<0.169.0" },
     { name = "gunicorn", marker = "extra == 'gunicorn'", specifier = ">=23.0.0" },
+    { name = "httpx2", marker = "extra == 'mcp'", specifier = "==2.18.3" },
     { name = "jinja2", specifier = ">=3.1.6" },
     { name = "joserfc", specifier = ">=1.7.6" },
+    { name = "mcp", marker = "extra == 'mcp'", specifier = "==2.4.1" },
     { name = "pwdlib", extras = ["argon2"], specifier = ">=0.3.0" },
     { name = "pydantic", specifier = ">=2.0.0" },
     { name = "pydantic-settings", specifier = ">=2.10.1" },
@@ -2243,7 +2245,7 @@ requires-dist = [
     { name = "uvicorn", specifier = ">=0.35.0" },
     { name = "uvicorn-worker", marker = "extra == 'gunicorn'", specifier = ">=0.4.0" },
 ]
-provides-extras = ["gunicorn"]
+provides-extras = ["gunicorn", "mcp"]
 
 [package.metadata.requires-dev]
 dev = [
@@ -2261,8 +2263,4 @@ dev = [
 docs = [
     { name = "mkdocstrings-python" },
     { name = "zensical" },
-]
-mcp-demo = [
-    { name = "httpx2", specifier = "==2.18.3" },
-    { name = "mcp", specifier = "==2.4.1" },
 ]

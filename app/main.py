@@ -126,6 +126,10 @@ def create_app(
         app.add_middleware(MailReaderSecurityMiddleware)
 
     register_routes(app.router, settings)
+    if settings.mcp_server_enabled:
+        from app.mcp_server.server import register_mcp_server  # noqa: PLC0415
+
+        register_mcp_server(app, settings)
     configure_openapi(app)
 
     return app

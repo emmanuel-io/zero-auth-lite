@@ -1,15 +1,5 @@
 name: zal-mcp-profile
 
-x-server: &server
-  network_mode: service:edge
-  stop_grace_period: 25s
-  environment: &settings
-    ZA_CONFIG_FILE: /run/demo/issuer.toml
-  volumes:
-    - ../.local/issuer.toml:/run/demo/issuer.toml:ro
-    - database:/data
-    - runtime:/run/zero-auth-lite
-
 services:
   edge:
     image: caddy:2.11.2-alpine
@@ -21,32 +11,22 @@ services:
       - ../.local/tls.key:/tls/key.pem:ro
     tmpfs: [/data, /config]
   issuer:
-    <<: *server
-    profiles: [provision]
+    network_mode: service:edge
+    stop_grace_period: 25s
     build:
       context: ../.local/issuer
       dockerfile: docker/Dockerfile
       target: standalone
-  demo:
-    <<: *server
-    profiles: [profile]
-    build:
-      context: ../.local/issuer
-      dockerfile: docker/Dockerfile
-      target: mcp-demo
+    env_file: ../.local/mcp.env
     environment:
-      <<: *settings
-      MCP_MODE: online
-      MCP_ISSUER: https://127.0.0.1:18443
-      MCP_RESOURCE: https://127.0.0.1:18443/mcp
-      MCP_CA_FILE: /tls/cert.pem
-      MCP_INSPECTOR_FILE: /run/demo/inspector.json
+      ZA_CONFIG_FILE: /run/demo/issuer.toml
+      MCP_SERVER_ENABLED: ${MCP_SERVER_ENABLED:-false}
+      ZA_MCP_SERVER__CA_FILE: /tls/cert.pem
     volumes:
       - ../.local/issuer.toml:/run/demo/issuer.toml:ro
       - database:/data
       - runtime:/run/zero-auth-lite
       - ../.local/tls.crt:/tls/cert.pem:ro
-      - ../.local/inspector.json:/run/demo/inspector.json:ro
 
 volumes:
   database:

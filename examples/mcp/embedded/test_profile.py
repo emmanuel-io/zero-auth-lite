@@ -17,6 +17,7 @@ from mcp.client.streamable_http import streamable_http_client
 from mcp_types import CLIENT_CAPABILITIES_META_KEY, PROTOCOL_VERSION_META_KEY
 
 from demo.callback import callback_code
+from embedded.operator import submit
 from prepare import CALLBACK, ISSUER, STATE
 from provision import CLIENTS, USERS, http, login, operator_login
 
@@ -348,3 +349,49 @@ def test_expiry(registrations):
     assert pair["expires_in"] == 45
     time.sleep(pair["expires_in"] + 1)
     assert call(pair["access_token"]).status_code == 401
+
+
+def test_live_operator_policy(registrations):
+    """Apply changes from the operator forms while the same process serves MCP."""
+    resource_id = registrations["resources"][RESOURCE]
+    registry = "/management/operator/oauth2/resources/" + resource_id
+    assignments = (
+        "/management/operator/oauth2/clients/"
+        + registrations["client_id"]
+        + "/resources"
+    )
+    token = issue(registrations)["access_token"]
+    with http() as operator:
+        operator_login(operator)
+        assert call(token).status_code == 200
+        try:
+            submit(
+                operator,
+                assignments,
+                {
+                    "resource_policy": "resource_bound",
+                    "grants": f"{resource_id} profile:read",
+                },
+            )
+            assert call(token).status_code == 401
+            reader = issue(registrations, scope="profile:read")["access_token"]
+            assert call(reader).status_code == 200
+            assert call(reader, WRITE, {"first_name": "Forbidden"}).status_code == 403
+            submit(operator, registry, {"scopes": "profile:read", "is_active": "true"})
+            assert operator.get(METADATA).json()["scopes_supported"] == ["profile:read"]
+            submit(operator, registry, {"scopes": "profile:read"})
+            assert call(reader).status_code == 503
+            assert operator.get(METADATA).json()["scopes_supported"] == []
+            assert operator.get("/health/ready").status_code == 200
+        finally:
+            submit(operator, registry, {"scopes": SCOPES, "is_active": "true"})
+            submit(
+                operator,
+                assignments,
+                {
+                    "resource_policy": "resource_bound",
+                    "grants": f"{resource_id} {SCOPES}",
+                },
+            )
+        assert call(reader).status_code == 401
+        assert call(issue(registrations)["access_token"]).status_code == 200

@@ -1,6 +1,7 @@
-"""Prepare and provision a fresh local profile lab from examples/mcp."""
+"""Prepare and provision a fresh local MCP Server lab from examples/mcp."""
 
 import argparse
+import json
 
 import httpx2
 
@@ -12,7 +13,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("step", choices=("prepare", "provision"))
     if parser.parse_args().step == "prepare":
-        prepare("examples/mcp/demo", "examples/mcp/embedded")
+        prepare()
+        (STATE / "mcp.env").write_text("")
         # A short lifetime makes real expiry testable in this isolated lab.
         config = STATE / "issuer.toml"
         config.chmod(0o600)
@@ -23,9 +25,12 @@ def main():
         )
         config.chmod(0o444)
     else:
-        # The web process needs the inspector at startup. Provision over the
-        # canonical image first, then switch to the demo on the same volume.
         provision(embedded=True)
+        inspector = json.loads((STATE / "inspector.json").read_text())
+        (STATE / "mcp.env").write_text(
+            f"ZA_MCP_SERVER__INSPECTOR_CLIENT_ID={inspector['client_id']}\n"
+            f"ZA_MCP_SERVER__INSPECTOR_CLIENT_SECRET={inspector['client_secret']}\n"
+        )
 
 
 if __name__ == "__main__":

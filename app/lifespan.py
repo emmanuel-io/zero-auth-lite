@@ -42,7 +42,12 @@ async def lifespan(app: "FastAPI") -> "AsyncGenerator[None]":
                 )
 
         logger.info("FastAPI application %s started.", app.title)
-        yield
+        if settings.mcp_server_enabled:
+            sdk = app.state.mcp_server
+            async with sdk.router.lifespan_context(sdk):
+                yield
+        else:
+            yield
     finally:
         logger.info("FastAPI application %s stopping.", app.title)
         if hasattr(app.state, "core_engine"):

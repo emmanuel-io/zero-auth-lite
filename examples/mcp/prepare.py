@@ -21,7 +21,7 @@ def password():
     return "Aa1!" + secrets.token_urlsafe(32)
 
 
-def snapshot(*extra):
+def snapshot():
     """Build the canonical image from tracked source with Git file modes."""
     from io import BytesIO
 
@@ -38,17 +38,16 @@ def snapshot(*extra):
             "docker/Dockerfile",
             "pyproject.toml",
             "uv.lock",
-            *extra,
         ]
     )
     with tarfile.open(fileobj=BytesIO(archive)) as files:
         files.extractall(STATE / "issuer", filter="data")
 
 
-def prepare(*extra):
+def prepare():
     os.umask(0o077)
     STATE.mkdir(mode=0o700)
-    snapshot(*extra)
+    snapshot()
     subprocess.run(
         [
             "openssl",
