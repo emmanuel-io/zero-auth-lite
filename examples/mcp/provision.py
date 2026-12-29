@@ -90,10 +90,12 @@ def invite(client, headers, name, organization):
     raise RuntimeError("No matching local invitation")
 
 
-def register(client, headers):
-    scopes = [*SCOPES, "openid"]
+def register(
+    client, headers, *, uris=(RESOURCE_A, RESOURCE_B), scopes=(*SCOPES, "openid")
+):
+    scopes = list(scopes)
     resource_ids = {}
-    for uri in (RESOURCE_A, RESOURCE_B):
+    for uri in uris:
         response = client.post(
             RESOURCES, headers=headers, json={"uri": uri, "scopes": scopes}
         )
@@ -139,9 +141,7 @@ def register(client, headers):
         (inspector, {"can_introspect": True, "scopes": None}),
     ):
         allowed = (
-            resource_ids.values()
-            if registration is public
-            else [resource_ids[RESOURCE_A]]
+            resource_ids.values() if registration is public else [resource_ids[uris[0]]]
         )
         assignments = [{"resource_id": value, **permissions} for value in allowed]
         client.put(
@@ -152,7 +152,7 @@ def register(client, headers):
     return public["client_id"], resource_ids, inspector
 
 
-def provision():
+def provision(*, embedded=False):
     os.umask(0o077)
     if (STATE / "clients.json").exists():
         raise RuntimeError("Use a fresh disposable stack")
@@ -168,7 +168,21 @@ def provision():
         else:
             raise RuntimeError("The disposable issuer did not become ready")
         headers = operator_login(client)
-        first = client.get(USERS, headers=headers).raise_for_status().json()["items"][0]
+        if embedded:
+            first = (
+                client.post(
+                    "/api/v1/server/organizations",
+                    headers=headers,
+                    json={"name": "MCP profile lab"},
+                )
+                .raise_for_status()
+                .json()
+            )
+            first = {"organization_id": first["id"]}
+        else:
+            first = (
+                client.get(USERS, headers=headers).raise_for_status().json()["items"][0]
+            )
         other = (
             client.post(
                 "/api/v1/server/organizations",
@@ -183,7 +197,15 @@ def provision():
             "bob": invite(client, headers, "bob", first["organization_id"]),
             "carol": invite(client, headers, "carol", other["id"]),
         }
-        client_id, resources, inspector = register(client, headers)
+        if embedded:
+            client_id, resources, inspector = register(
+                client,
+                headers,
+                uris=(ISSUER + "/mcp",),
+                scopes=("profile:read", "profile:write"),
+            )
+        else:
+            client_id, resources, inspector = register(client, headers)
     credentials = STATE / "inspector.json"
     credentials.write_text(
         json.dumps({name: inspector[name] for name in ("client_id", "client_secret")})
@@ -193,7 +215,7 @@ def provision():
         json.dumps({"client_id": client_id, "resources": resources, "users": users})
     )
     print(
-        "Registered three test users, two resources, a public client and an inspector."
+        f"Registered three test users, {len(resources)} resource(s), a public client and an inspector."
     )
 
 

@@ -23,7 +23,8 @@ RUN uv sync --frozen --no-default-groups --no-install-project --compile-bytecode
 COPY app ./app
 COPY alembic ./alembic
 COPY alembic.ini ./
-RUN python -m compileall -q app alembic
+RUN find app alembic -type d -exec chmod 755 {} + \
+    && python -m compileall -q app alembic
 
 USER 10001:10001
 
@@ -41,6 +42,7 @@ USER root
 RUN uv sync --frozen --no-default-groups --group mcp-demo --no-install-project --compile-bytecode
 COPY examples/mcp/demo ./demo
 COPY examples/mcp/embedded ./embedded
+RUN find demo embedded -type d -exec chmod 755 {} +
 USER 10001:10001
 CMD ["/usr/bin/tini", "--", "python", "-m", "embedded"]
 
