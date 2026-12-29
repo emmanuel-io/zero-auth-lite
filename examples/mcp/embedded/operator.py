@@ -5,9 +5,9 @@ import re
 from prepare import ISSUER
 
 
-def submit(client, path, fields):
+def submit(client, path, fields, *, form_path=None):
     """Submit the existing operator form with its browser CSRF token."""
-    page = client.get(path).raise_for_status().text
+    page = client.get(form_path or path).raise_for_status().text
     csrf = re.search(r'name="csrf_token" value="([^"]+)"', page)[1]
     reply = client.post(
         path, headers={"Origin": ISSUER}, data={"csrf_token": csrf, **fields}

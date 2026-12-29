@@ -354,7 +354,7 @@ def test_expiry(registrations):
 def test_live_operator_policy(registrations):
     """Apply changes from the operator forms while the same process serves MCP."""
     resource_id = registrations["resources"][RESOURCE]
-    registry = "/management/operator/oauth2/resources/" + resource_id
+    registry = "/management/operator/oauth2/resources"
     assignments = (
         "/management/operator/oauth2/clients/"
         + registrations["client_id"]
@@ -377,14 +377,29 @@ def test_live_operator_policy(registrations):
             reader = issue(registrations, scope="profile:read")["access_token"]
             assert call(reader).status_code == 200
             assert call(reader, WRITE, {"first_name": "Forbidden"}).status_code == 403
-            submit(operator, registry, {"scopes": "profile:read", "is_active": "true"})
+            submit(
+                operator,
+                f"{registry}/{resource_id}",
+                {"scopes": "profile:read", "is_active": "true"},
+                form_path=registry,
+            )
             assert operator.get(METADATA).json()["scopes_supported"] == ["profile:read"]
-            submit(operator, registry, {"scopes": "profile:read"})
+            submit(
+                operator,
+                f"{registry}/{resource_id}",
+                {"scopes": "profile:read"},
+                form_path=registry,
+            )
             assert call(reader).status_code == 503
             assert operator.get(METADATA).json()["scopes_supported"] == []
             assert operator.get("/health/ready").status_code == 200
         finally:
-            submit(operator, registry, {"scopes": SCOPES, "is_active": "true"})
+            submit(
+                operator,
+                f"{registry}/{resource_id}",
+                {"scopes": SCOPES, "is_active": "true"},
+                form_path=registry,
+            )
             submit(
                 operator,
                 assignments,
