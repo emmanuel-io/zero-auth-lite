@@ -2,7 +2,7 @@
 
 from typing import Annotated
 
-from fastapi import Depends
+from fastapi import Depends, Request
 
 from app.browser_sessions.dependencies import (
     CurrentBrowserFormUserContextDep,
@@ -15,6 +15,7 @@ from app.identity.services.self import UserSelfService
 from app.notifications.dependencies import NotificationPublisherDep
 from app.password.dependencies import PasswordHasherDep
 from app.security.session_revocation_dependencies import SecuritySessionRevocationDep
+from app.settings.dependencies import SettingsDep
 
 
 def get_user_lifecycle_service(
@@ -41,12 +42,19 @@ UserLifecycleServiceDep = Annotated[
 
 
 def get_registration_service(
+    request: Request,
+    settings: SettingsDep,
     db_session: DbSessionDep,
     notification_publisher: NotificationPublisherDep,
     password_hasher: PasswordHasherDep,
 ) -> RegistrationService:
     """Provide the canonical self-registration lifecycle."""
     return RegistrationService(
+        demo_organization_id=(
+            request.app.state.demo_organization_id
+            if settings.mcp_server.demo_enabled
+            else None
+        ),
         db_session=db_session,
         notification_publisher=notification_publisher,
         password_hasher=password_hasher,

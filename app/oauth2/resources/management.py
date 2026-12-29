@@ -78,6 +78,10 @@ class ResourceManagement:
     ) -> ResourceView:
         """Register a unique audience without contacting the resource."""
         require_operator(operator)
+        return await self.register_resource(data)
+
+    async def register_resource(self, data: ResourceRegistration) -> ResourceView:
+        """Insert a resource for an authorized operator or offline bootstrap."""
         try:
             uri = canonical_resource_uri(data.uri)
         except ValueError as exc:
@@ -155,6 +159,10 @@ class ResourceManagement:
     ) -> ClientResourceAccess:
         """Return the explicit mode even when no resources are assigned."""
         require_operator(operator)
+        return await self.client_policy(client_id)
+
+    async def client_policy(self, client_id: UUID) -> ClientResourceAccess:
+        """Read the complete policy for management or startup verification."""
         client = await self._client(client_id)
         return ClientResourceAccess(
             resource_policy=OAuth2ClientResourcePolicy(client.resource_policy),
@@ -169,6 +177,24 @@ class ResourceManagement:
     ) -> ClientResourceAccess:
         """Validate all assignments before changing any grants or permissions."""
         require_operator(operator)
+        return await self._apply_policy(client_id, data)
+
+    async def initialize_policy(
+        self, client_id: UUID, data: ClientResourceAccess
+    ) -> None:
+        """Assign an initial resource policy only to a newly registered client."""
+        current = await self.client_policy(client_id)
+        if (
+            current.assignments
+            or current.resource_policy != OAuth2ClientResourcePolicy.DEFAULT
+        ):
+            raise InvalidResourcePolicyError
+        await self._apply_policy(client_id, data)
+
+    async def _apply_policy(
+        self, client_id: UUID, data: ClientResourceAccess
+    ) -> ClientResourceAccess:
+        """Apply validated assignments after authorization or during bootstrap."""
         client = await self._client(client_id)
         previous = await self._assignments(client)
         requested = {item.resource_id: item for item in data.assignments}

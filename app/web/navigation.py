@@ -41,6 +41,7 @@ def browser_navigation(
     workflows = builtin_identity_workflows_enabled(settings)
     return {
         "show_mail_reader_ui": mail_reader_enabled(settings),
+        "mcp_demo": settings.mcp_server.demo_enabled,
         "is_authenticated": user is not None,
         "management_home_url": "/management"
         if user is not None

@@ -69,6 +69,12 @@ and stops it before database disposal. Resource registration and grants
 remain in the existing OAuth2 registry. The standalone worker continues
 to handle notifications and maintenance.
 
+With `mcp_server.demo_enabled`, the same startup lock protects one transaction
+that creates the demo organization, resource, clients and assignments. A
+restart checks the existing policy and verifies the inspector's secret against
+its stored hash. The demo skips operator bootstrap. Browser and API registration
+use the organization selected at startup and create members awaiting verification.
+
 The built-in authentication UI is enabled by default so a fresh server is
 usable without developing or deploying a separate frontend.
 

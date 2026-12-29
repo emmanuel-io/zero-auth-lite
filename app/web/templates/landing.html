@@ -14,6 +14,17 @@
     {% if sign_in_url %}<a class="button{% if register_url %} button--secondary{% else %} button--primary{% endif %}" href="{{ sign_in_url }}">Sign in</a>{% endif %}
     {% if application_url %}<a class="text-link" href="{{ application_url }}">Open application</a>{% endif %}
   </nav>
+  {% if demo_client_id %}
+  <section class="landing-section" aria-labelledby="mcp-title">
+    <h2 id="mcp-title">MCP profile demo</h2>
+    <p class="muted">Connect your MCP client using authorization code with PKCE S256. Approve <code>profile:read</code> and <code>profile:write</code> to read and update your name.</p>
+    <ul class="feature-list">
+      <li>Server URL <span>{{ demo_resource }}</span></li>
+      <li>Public client ID <span>{{ demo_client_id }}</span></li>
+    </ul>
+    <p class="field-hint">Database resets erase accounts and invalidate sessions and tokens. Register again with the same client settings.</p>
+  </section>
+  {% endif %}
   <section class="landing-section" aria-labelledby="available-title">
     <h2 id="available-title">Getting started</h2>
     <p class="muted">{% if register_url %}Create an account, {% if show_mail_reader_ui %}open <a href="/mail/">Captured mail</a> to verify your email{% else %}verify your email{% endif %}, then sign in.{% elif sign_in_url %}Sign in with an existing account to manage your identity.{% else %}Use the enabled API and protocol endpoints to connect your application.{% endif %}</p>

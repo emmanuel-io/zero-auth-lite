@@ -2,7 +2,7 @@
 
 Zero Auth Lite can expose two self-service tools through MCP Streamable HTTP.
 The standard standalone image includes the locked dependencies and starts with
-the MCP Server disabled. The public demo is the first planned deployment.
+the MCP Server disabled.
 
 Set `MCP_SERVER_ENABLED=true` before startup to activate the routes and SDK
 lifespan. Set it to `false` or omit it to disable both. The canonical settings
@@ -10,6 +10,63 @@ also accept `ZA_MCP_SERVER_ENABLED`. Use a single spelling. For a Python
 installation, install the optional extra with `uv sync --frozen --extra mcp`.
 The disabled application runs without it. The [independent example](../README.md)
 demonstrates a separate resource server using only public OAuth interfaces.
+
+## Disposable public demo
+
+Use the standard standalone image with one Render instance and ephemeral
+SQLite. Keep the existing HTTPS issuer, trusted hosts and proxy settings,
+secure cookies, CSRF origins, public workflow URLs and deployment secrets.
+The server must reach its own HTTPS discovery and introspection endpoints.
+Configure all the following values together before starting the service.
+
+| Environment variable | Value |
+| --- | --- |
+| `MCP_SERVER_ENABLED` | `true` |
+| `ZA_MCP_SERVER__DEMO_ENABLED` | `true` |
+| `ZA_MCP_SERVER__DEMO_CLIENT_ID` | A public UUID4 generated once and retained across deploys |
+| `ZA_MCP_SERVER__DEMO_REDIRECT_URIS` | JSON array of exact callbacks, for example `["https://client.example/callback"]` |
+| `ZA_MCP_SERVER__INSPECTOR_CLIENT_ID` | A separate UUID4 |
+| `ZA_MCP_SERVER__INSPECTOR_CLIENT_SECRET` | Private random URL-safe secret of 32 to 128 characters |
+| `ZA_IDENTITY_WORKFLOW__REGISTRATION_ENABLED` | `true` |
+| `ZA_MAIL__ENABLED` and `ZA_UI__MAIL_READER_ENABLED` | `true` |
+| `ZA_MAIL__PROVIDER` | `capture` |
+
+Generate each UUID separately with `python -c 'import uuid; print(uuid.uuid4())'`.
+Supply the inspector secret through private runtime configuration. Keep it
+out of logs, client settings and shared instructions. Use the exact callback
+provided by each trusted MCP client, including its path and trailing slash
+when present. The existing OAuth policy accepts HTTPS and explicit HTTP
+loopback callbacks. Use built-in pages and enable authorization code and
+client credentials. For a profile-only demo, set `ZA_OAUTH2__OIDC_ENABLED=false`
+so discovery does not advertise additional identity scopes.
+
+On an empty database, startup creates the organization, resource and both
+clients atomically. The confidential inspector can inspect access tokens
+for this resource only. Its resource-bound policy prevents machine token
+issuance. The public client requires consent and PKCE S256 and has a single
+organization assignment. A restart with the same database checks the exact
+registrations and inspector credential. A partial installation or changed
+permissions stop startup. The demo skips operator bootstrap.
+
+**Every database reset invalidates existing users, sessions and tokens.**
+The public OAuth client ID stays stable. Visitors must register again and
+authorize a fresh session using the same client settings.
+
+### Try the demo
+
+1. Open `/register` on the demo origin. Use a unique test address, a disposable
+   password and fictional profile details. Everyone can read verification
+   and password reset links in `/mail/` and can take over a demo account.
+2. Open the verification message in `/mail/`, follow its link and confirm.
+   Registration gives each visitor ordinary membership in the same organization.
+3. Copy the server URL and public client ID from the landing page. Use the
+   exact configured callback and authorization code with
+   PKCE S256, the `/mcp` resource URI and `profile:read profile:write`.
+   Sign in and approve the requested permissions.
+4. Call `get_my_profile`, then `update_my_profile` with
+   `{"first_name":"Demo"}`. Read the profile again to see the change.
+
+With demo provisioning disabled, use the normal operator-managed setup below.
 
 ## What the two tools can do
 
@@ -119,7 +176,7 @@ rm -r .local
 ```
 
 See the [local qualification record](VERIFICATION.md) and the
-[activation and deactivation runbook](UPGRADE.md) for a shared demo database.
+[activation and deactivation runbook](UPGRADE.md) for a persistent installation.
 Run the independent suite from a fresh lab directory using its own instructions.
 
 ## Future management experiments

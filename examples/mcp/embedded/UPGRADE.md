@@ -1,7 +1,8 @@
-# Render upgrade, MCP Server activation and recovery
+# Render upgrade, MCP Server activation and recovery with persistent storage
 
-The MCP Server is experimental. The public demo is its first planned
-deployment. Only the operator performs live checks and changes. Keep
+For the ephemeral public demo, follow the [disposable demo setup](README.md#disposable-public-demo).
+This runbook covers an existing persistent installation with operator-managed
+clients. The MCP Server is experimental. Only the operator performs live checks and changes. Keep
 service configuration, credentials and evidence private. Retain the
 existing public registration policy, mail capture and account flows.
 
@@ -182,8 +183,7 @@ curl -fsS "$ORIGIN/.well-known/oauth-protected-resource/mcp"
 curl -sS -i "$ORIGIN/mcp"
 ```
 
-For the documented demo origin, confirm the hostname before setting
-`ORIGIN=https://zero-auth-lite-demo.emmanuel-io.com`. For an issuer with
+Set `ORIGIN` to the verified HTTPS origin of the installation. For an issuer with
 a path, append that path to the OAuth discovery URL. Expect the protected
 resource to equal `$ORIGIN/mcp`, `authorization_servers` to contain the
 exact issuer, both tool scopes and header-only bearer transport. Check
