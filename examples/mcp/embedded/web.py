@@ -11,7 +11,7 @@ from starlette.routing import Route
 
 from demo.authorization import Settings as MCPSettings
 from demo.server import transport
-from embedded.profile import PERMISSIONS, profile_server
+from embedded.profile import PERMISSIONS, READ, profile_server
 
 
 def create_demo(settings: Settings) -> FastAPI:
@@ -29,7 +29,7 @@ def create_demo(settings: Settings) -> FastAPI:
         raise ValueError("Expected online MCP on the issuer origin with safe logging")
 
     app = create_app(settings)
-    sdk = transport(profile_server(app), mcp, PERMISSIONS)
+    sdk = transport(profile_server(app), mcp, PERMISSIONS, read_scope=READ.value)
     # Exact ASGI routes preserve the original paths and avoid a mount redirect.
     for path in ("/mcp", urlsplit(mcp.metadata_url).path):
         app.router.routes.append(Route(path, endpoint=sdk))

@@ -5,7 +5,7 @@ x-server: &server
   stop_grace_period: 25s
   environment: &settings
     ZA_CONFIG_FILE: /run/demo/issuer.toml
-  volumes: &storage
+  volumes:
     - ../.local/issuer.toml:/run/demo/issuer.toml:ro
     - database:/data
     - runtime:/run/zero-auth-lite

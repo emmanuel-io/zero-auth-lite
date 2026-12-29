@@ -1,5 +1,6 @@
 """Translate an introspected resource grant into profile-only self-service."""
 
+import asyncio
 from dataclasses import dataclass
 from uuid import UUID
 
@@ -131,6 +132,9 @@ async def self_service(
 
 def profile_server(app: FastAPI) -> MCPServer:
     """Expose two operations with independent read and write authority."""
+    # SQLite cannot upgrade a stale read snapshot to a write transaction.
+    # Serialize MCP writers before their first read in this single web process.
+    writes = asyncio.Lock()
     server = ProfileServer(
         "Zero Auth Lite profiles",
         version="0.1.0",
@@ -160,7 +164,7 @@ def profile_server(app: FastAPI) -> MCPServer:
     )
     async def update_my_profile(first_name: UserFirstName) -> bool:
         """Replace your first name. Confirm the new name before calling."""
-        async with app.state.core_session_factory.begin() as session:
+        async with writes, app.state.core_session_factory.begin() as session:
             service = await self_service(app, session, WRITE)
             await service.patch(data=UserSelfPatchDTO(first_name=first_name))
 

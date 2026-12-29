@@ -41,7 +41,8 @@ FROM standalone AS mcp-demo
 USER root
 RUN uv sync --frozen --no-default-groups --group mcp-demo --no-install-project --compile-bytecode
 COPY examples/mcp/demo ./demo
-COPY examples/mcp/embedded ./embedded
+COPY examples/mcp/embedded/__init__.py examples/mcp/embedded/__main__.py \
+    examples/mcp/embedded/profile.py examples/mcp/embedded/web.py ./embedded/
 RUN find demo embedded -type d -exec chmod 755 {} +
 USER 10001:10001
 CMD ["/usr/bin/tini", "--", "python", "-m", "embedded"]

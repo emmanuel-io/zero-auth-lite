@@ -91,7 +91,12 @@ def invite(client, headers, name, organization):
 
 
 def register(
-    client, headers, *, uris=(RESOURCE_A, RESOURCE_B), scopes=(*SCOPES, "openid")
+    client,
+    headers,
+    *,
+    uris=(RESOURCE_A, RESOURCE_B),
+    scopes=(*SCOPES, "openid"),
+    organizations=(),
 ):
     scopes = list(scopes)
     resource_ids = {}
@@ -114,6 +119,10 @@ def register(
                 "redirect_uris": [CALLBACK],
                 "is_confidential": False,
                 "requires_consent": True,
+                "user_organization_access": "selected"
+                if organizations
+                else "unrestricted",
+                "user_organization_ids": list(organizations),
             },
         )
         .raise_for_status()
@@ -178,11 +187,12 @@ def provision(*, embedded=False):
                 .raise_for_status()
                 .json()
             )
-            first = {"organization_id": first["id"]}
+            first_id = first["id"]
         else:
             first = (
                 client.get(USERS, headers=headers).raise_for_status().json()["items"][0]
             )
+            first_id = first["organization_id"]
         other = (
             client.post(
                 "/api/v1/server/organizations",
@@ -193,8 +203,8 @@ def provision(*, embedded=False):
             .json()
         )
         users = {
-            "alice": invite(client, headers, "alice", first["organization_id"]),
-            "bob": invite(client, headers, "bob", first["organization_id"]),
+            "alice": invite(client, headers, "alice", first_id),
+            "bob": invite(client, headers, "bob", first_id),
             "carol": invite(client, headers, "carol", other["id"]),
         }
         if embedded:
@@ -203,6 +213,7 @@ def provision(*, embedded=False):
                 headers,
                 uris=(ISSUER + "/mcp",),
                 scopes=("profile:read", "profile:write"),
+                organizations=(first_id, other["id"]),
             )
         else:
             client_id, resources, inspector = register(client, headers)
