@@ -20,6 +20,10 @@ before deployment.
 [Getting started](https://zero-auth-lite.emmanuel-io.com/getting-started/installation/) ·
 [Live demo](https://zero-auth-lite-demo.emmanuel-io.com/)
 
+The experimental [MCP Server](examples/mcp/embedded/README.md) is disabled
+by default. The standalone image supports runtime activation through
+`MCP_SERVER_ENABLED` and the existing OAuth administration interface.
+
 ## Standalone Docker quickstart
 
 Once a stable image is available on GHCR, this command starts ZeroAuthLite from

@@ -20,6 +20,11 @@ from sqlalchemy import insert, update
 
 from tests.fixtures.auth import login_browser, UserCredentials
 from tests.fixtures.oauth2 import create_public_authorization_code_client
+from tests.fixtures.oauth2_resources import (
+    RESOURCE_A,
+    RESOURCE_B,
+    setup_resource_client,
+)
 from tests.fixtures.settings import app_settings
 from tests.identifiers import deterministic_uuid
 
@@ -136,6 +141,7 @@ async def test_authorization_interaction_requires_session_and_is_consumed_once(
 
     assert start.status_code == status.HTTP_303_SEE_OTHER
     assert urlparse(start.headers["location"]).path == "/oauth2/interaction"
+    assert "iss" not in parse_qs(urlparse(start.headers["location"]).query)
     transaction_id = _interaction_id(start, "transaction_id")
     interaction_path = f"/api/v1/oauth2/authorization-interactions/{transaction_id}"
 
@@ -178,6 +184,7 @@ async def test_authorization_interaction_requires_session_and_is_consumed_once(
     redirect = urlparse(decision.json()["redirect_url"])
     assert f"{redirect.scheme}://{redirect.netloc}{redirect.path}" == REDIRECT_URI
     assert parse_qs(redirect.query)["state"] == ["external-state"]
+    assert parse_qs(redirect.query)["iss"] == [app.state.settings.oauth2.issuer]
     assert "code" in parse_qs(redirect.query)
 
     repeated = await client.post(
@@ -231,6 +238,7 @@ async def test_authorization_interaction_denial_returns_oauth2_redirect(
     query = parse_qs(urlparse(decision.json()["redirect_url"]).query)
     assert decision.status_code == status.HTTP_200_OK
     assert query["error"] == ["access_denied"]
+    assert query["iss"] == [app.state.settings.oauth2.issuer]
     assert query["state"] == ["external-state"]
 
 
@@ -268,7 +276,9 @@ async def test_authorization_interaction_without_consent_returns_redirect(
     )
     assert interaction.status_code == status.HTTP_200_OK
     assert interaction.json()["action"] == "redirect"
-    assert "code" in parse_qs(urlparse(interaction.json()["redirect_url"]).query)
+    query = parse_qs(urlparse(interaction.json()["redirect_url"]).query)
+    assert "code" in query
+    assert query["iss"] == [app.state.settings.oauth2.issuer]
 
     repeated = await client.post(
         interaction_path,
@@ -429,6 +439,7 @@ async def test_changed_organization_policy_returns_oauth2_denial(
     query = parse_qs(urlparse(response.json()["redirect_url"]).query)
     assert response.status_code == status.HTTP_200_OK
     assert query["error"] == ["access_denied"]
+    assert query["iss"] == [app.state.settings.oauth2.issuer]
 
 
 @pytest.mark.asyncio
@@ -595,3 +606,52 @@ async def test_changed_organization_policy_invalidates_device_interaction(
     assert preview.json()["code"] == "OAUTH2_INTERACTION_INVALID"
     assert decision.status_code == status.HTTP_400_BAD_REQUEST
     assert decision.json()["code"] == "OAUTH2_INTERACTION_INVALID"
+
+
+@pytest.mark.asyncio
+@app_settings(
+    ui={
+        "oauth2_interaction": "external",
+        "urls": {
+            "authorization_interaction": EXTERNAL_INTERACTION_URL,
+            "device_interaction": EXTERNAL_INTERACTION_URL,
+        },
+    },
+)
+async def test_external_consent_binds_the_original_resource(
+    client: httpx.AsyncClient,
+    verified_user_credentials: UserCredentials,
+) -> None:
+    """An external interaction shows the canonical target and cannot change it."""
+    handle = await setup_resource_client(client, verified_user_credentials)
+    start = await client.get(
+        "/oauth2/authorize",
+        params=_authorization_parameters(client_id=handle.client_id)
+        | {"resource": "HTTPS://A.example/mcp"},
+    )
+    transaction_id = _interaction_id(start, "transaction_id")
+    path = f"/api/v1/oauth2/authorization-interactions/{transaction_id}"
+    shown = await client.post(path, headers=handle.headers)
+    assert shown.json()["resource"] == RESOURCE_A
+    tampered = await client.post(
+        f"{path}/decision",
+        headers=handle.headers,
+        json={"decision": "approve", "resource": RESOURCE_B},
+    )
+    assert tampered.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT
+    approved = await client.post(
+        f"{path}/decision", headers=handle.headers, json={"decision": "approve"}
+    )
+    code = parse_qs(urlparse(approved.json()["redirect_url"]).query)["code"][0]
+    form = {
+        "client_id": handle.client_id,
+        "grant_type": "authorization_code",
+        "code": code,
+        "code_verifier": CODE_VERIFIER,
+        "resource": RESOURCE_B,
+    }
+    assert (await client.post("/oauth2/token", data=form)).json() == {
+        "error": "invalid_target"
+    }
+    issued = await client.post("/oauth2/token", data=form | {"resource": RESOURCE_A})
+    assert issued.status_code == status.HTTP_200_OK

@@ -32,7 +32,8 @@ the identifier or secret was wrong.
 The token, revocation, and device authorization endpoints therefore model
 Basic authentication as conditional. Introspection always requires an
 authenticated confidential client. The `client_credentials` grant is also
-confidential-only.
+confidential-only. An independent resource server needs explicit inspection
+permission for each resource. See [protected resources](oauth2-resources.md).
 
 Client confidentiality is immutable after creation. A replacement secret is
 returned once, stored as a hash, immediately replaces the previous secret, and

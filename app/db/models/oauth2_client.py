@@ -16,6 +16,10 @@ class OAuth2ClientDB(Base, CreatedAtMixin, UpdatedAtMixin):
 
     __tablename__ = "oauth2_client"
     __table_args__ = (
+        CheckConstraint(
+            "resource_policy IN ('default', 'resource_bound')",
+            name="resource_policy_valid",
+        ),
         CheckConstraint("length(trim(name)) > 0", name="name_not_blank"),
         CheckConstraint(
             "user_organization_access IN ('unrestricted', 'single', 'selected')",
@@ -51,6 +55,9 @@ class OAuth2ClientDB(Base, CreatedAtMixin, UpdatedAtMixin):
     is_confidential: Mapped[bool] = mapped_column(nullable=False, default=True)
     requires_consent: Mapped[bool] = mapped_column(nullable=False, default=True)
     is_active: Mapped[bool] = mapped_column(nullable=False, default=True)
+    resource_policy: Mapped[str] = mapped_column(
+        String(14), default="default", server_default="default"
+    )
     user_organization_access: Mapped[str] = mapped_column(
         String(OAUTH2_CLIENT_ORGANIZATION_ACCESS_LENGTH_MAX),
         nullable=False,

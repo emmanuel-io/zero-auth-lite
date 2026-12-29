@@ -1,0 +1,49 @@
+name: zal-mcp-example
+services:
+  issuer:
+    build:
+      context: ./.local/issuer
+      dockerfile: docker/Dockerfile
+      target: standalone
+    command: ["python", "-m", "app.standalone"]
+    environment:
+      ZA_CONFIG_FILE: /run/demo/issuer.toml
+    volumes:
+      - ./.local/issuer.toml:/run/demo/issuer.toml:ro
+    tmpfs:
+      - /data:uid=10001,gid=10001,mode=0700
+      - /run/zero-auth-lite:uid=10001,gid=10001,mode=0700
+  edge:
+    image: caddy:2.11.2-alpine
+    depends_on: [issuer]
+    ports:
+      - "127.0.0.1:18443:18443"
+      - "127.0.0.1:18444:18444"
+    volumes:
+      - ./Caddyfile.local:/etc/caddy/Caddyfile:ro
+      - ./.local/tls.crt:/tls/cert.pem:ro
+      - ./.local/tls.key:/tls/key.pem:ro
+    tmpfs: [/data, /config]
+  online:
+    build: .
+    network_mode: service:edge
+    environment:
+      MCP_MODE: online
+      MCP_ISSUER: https://127.0.0.1:18443
+      MCP_RESOURCE: https://127.0.0.1:18444/mcp/a
+      MCP_CA_FILE: /tls/cert.pem
+      MCP_INSPECTOR_FILE: /run/demo/inspector.json
+    volumes:
+      - ./.local/tls.crt:/tls/cert.pem:ro
+      - ./.local/inspector.json:/run/demo/inspector.json:ro
+  local:
+    build: .
+    network_mode: service:edge
+    command: ["uvicorn", "demo.server:create_app", "--factory", "--host", "127.0.0.1", "--port", "8102", "--no-access-log", "--no-proxy-headers"]
+    environment:
+      MCP_MODE: local
+      MCP_ISSUER: https://127.0.0.1:18443
+      MCP_RESOURCE: https://127.0.0.1:18444/mcp/b
+      MCP_CA_FILE: /tls/cert.pem
+    volumes:
+      - ./.local/tls.crt:/tls/cert.pem:ro

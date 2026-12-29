@@ -1,6 +1,6 @@
 [project]
 name = "zero-auth-lite"
-version = "0.2.0"
+version = "0.3.0rc1"
 description = "A lightweight, open-source, self-hosted identity provider built with FastAPI and SQLite, supporting OAuth2 and OpenID Connect."
 readme = "README.md"
 requires-python = ">=3.12"
@@ -30,6 +30,11 @@ dependencies = [
 gunicorn = [
     "gunicorn>=23.0.0",
     "uvicorn-worker>=0.4.0",
+]
+
+mcp = [
+    "mcp==2.4.1",
+    "httpx2==2.18.3",
 ]
 
 [dependency-groups]

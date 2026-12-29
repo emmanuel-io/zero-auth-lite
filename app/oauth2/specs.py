@@ -15,6 +15,7 @@ class OAuth2Specs:
     CLIENT_ID_LENGTH_MAX: Final[int] = 36
     CLIENT_SECRET_HASH_LENGTH_MAX: Final[int] = 128
     CLIENT_NAME_LENGTH_MAX: Final[int] = 100
+    RESOURCE_URI_LENGTH_MAX: Final[int] = 1024
     REDIRECT_URI_LENGTH_MAX: Final[int] = 256
     KEY_ID_LENGTH_MAX: Final[int] = 128
     HASH_LENGTH: Final[int] = SHA256_HEX_LENGTH

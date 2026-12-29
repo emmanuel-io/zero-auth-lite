@@ -6,13 +6,19 @@ from app.browser_sessions.errors import (
     BrowserSessionInvalidError,
     CSRF_ERRORS,
 )
-from app.core.errors.common import ForbiddenOperationError, UnauthorizedError
+from app.core.errors.common import (
+    ForbiddenOperationError,
+    ObjectAlreadyExistsError,
+    ObjectNotFoundError,
+    UnauthorizedError,
+)
 from app.oauth2.clients.management.app_errors import (
     InvalidOAuth2ClientError,
     OAuth2ClientManagementConflictError,
     OAuth2ClientNotFoundError,
     OAuth2ClientOrganizationAccessConflictError,
 )
+from app.oauth2.resources.management import InvalidResourcePolicyError
 
 
 AUTH_ERROR_RESPONSES = app_error_responses(
@@ -39,6 +45,9 @@ WRITE_AUTH_ERROR_RESPONSES = app_error_responses(
         ),
     },
 )
+RESOURCE_NOT_FOUND_RESPONSE = app_error_responses(ObjectNotFoundError)
+INVALID_RESOURCE_RESPONSE = app_error_responses(InvalidResourcePolicyError)
+RESOURCE_CONFLICT_RESPONSE = app_error_responses(ObjectAlreadyExistsError)
 INVALID_CLIENT_RESPONSE = app_error_responses(
     InvalidOAuth2ClientError,
     descriptions={400: "The requested OAuth2 client configuration is invalid."},

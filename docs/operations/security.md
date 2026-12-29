@@ -97,6 +97,10 @@ redaction or suppression to every reverse proxy and gateway.
 - Validate issuer, audience, expiry, signature, key ID, and persisted token
   state at resource boundaries.
 - Keep access-token lifetimes short and monitor refresh-token reuse.
+- Give each external API its own [resource identifier](../guides/oauth2-resources.md).
+  Use a separate confidential client for online checks. Require the exact
+  audience even when services share a signing key. Keep refresh tokens at
+  the OAuth client and partition user data by verified organization.
 
 ## Request Limiting And Edge Security
 

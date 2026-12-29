@@ -108,6 +108,28 @@ server-rendered workflows. External identity, management-authentication, or
 OAuth2-interaction presentation requires these adapters. The authenticated
 `/me`, `/organization`, and `/server` APIs remain mounted either way.
 
+## Experimental MCP Server
+
+| Environment variable | Default | Purpose |
+| --- | --- | --- |
+| `ZA_MCP_SERVER_ENABLED` | `false` | Enable the MCP Server at startup. The standalone image also accepts `MCP_SERVER_ENABLED`, which takes precedence when both names are present. |
+| `ZA_MCP_SERVER__INSPECTOR_CLIENT_ID` | unset | Public UUID of the confidential client authorized to inspect access tokens for the MCP resource. |
+| `ZA_MCP_SERVER__INSPECTOR_CLIENT_SECRET` | unset | Secret for that inspector. Supply it through private runtime configuration. |
+| `ZA_MCP_SERVER__CA_FILE` | unset | Optional PEM trust bundle for HTTPS discovery and introspection. The default uses system trust. |
+
+Set `MCP_SERVER_ENABLED=true` to activate the experimental server in the
+standard standalone image. Python installations can install the `mcp`
+extra. The disabled server requires no MCP credentials or dependencies.
+Activation requires an HTTPS issuer, authorization code support, SQL echo
+disabled and an application log level above DEBUG.
+
+The resource URI is the issuer's HTTPS origin followed by `/mcp`. Register
+it in the operator interface and assign `profile:read` and `profile:write`
+as needed. Resource and client policy changes take effect on the next
+request. A missing registration or inspector returns 503 at `/mcp`
+while the operator interface stays available. Restart to change activation
+or inspector credentials.
+
 ## Browser Presentation And Navigation
 
 | Environment variable | Default | Purpose |
@@ -282,6 +304,11 @@ OAuth2 profile. Settings validation rejects invalid combinations before startup.
 The issuer must be an absolute HTTP(S) URL with a valid hostname and optional
 numeric port, without user information, a query string, or a fragment. In
 `deployment` mode it must additionally use HTTPS and a non-local hostname.
+Use valid percent escapes for path characters. The decoded path must be
+usable as a literal discovery route. Hostname case, explicit ports, percent
+escape spelling and trailing slashes are significant for issuer comparison.
+HTTPS issuers with authorization code enabled advertise
+[authorization response issuer identification](../guides/oauth2-discovery.md#authorization-response-issuer).
 
 Protocol inputs have explicit server limits before they reach persistence.
 Client IDs and redirect URIs follow their registration limits; scope lists,

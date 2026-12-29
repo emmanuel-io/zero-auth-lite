@@ -30,7 +30,7 @@ def _alembic_config(*, database_path: Path, monkeypatch: pytest.MonkeyPatch) -> 
 @pytest.mark.unit
 def test_checkout_exposes_the_canonical_alembic_head() -> None:
     """Resolve the canonical migration head shipped by the checkout."""
-    assert _expected_migration_heads() == frozenset({"20261201_0002"})
+    assert _expected_migration_heads() == frozenset({"20261228_0003"})
 
 
 def test_migration_logging_preserves_existing_application_loggers(
@@ -189,7 +189,8 @@ def test_initial_migration_creates_the_canonical_schema(
                     where_clause,
                 )
 
-    assert revision == ("20261201_0002",)
+    assert revision == ("20261228_0003",)
+    assert {"oauth2_resource", "oauth2_client_resource"} <= tables
     assert "oauth2_token_state" in tables
     assert "oauth2_token_pair" not in tables
     assert {"organization_id", "user_id", "role"} == membership_columns
@@ -461,3 +462,65 @@ def test_capture_forward_upgrade_constraints_and_query_plans(
         )
     command.upgrade(config, "head")
     command.check(config)
+
+
+@pytest.mark.integration
+def test_resource_upgrade_preserves_live_grants(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Upgrade the previous schema without reinterpreting a live token family."""
+    path = tmp_path / "resources.db"
+    config = _alembic_config(database_path=path, monkeypatch=monkeypatch)
+    command.upgrade(config, "20261201_0002")
+    with closing(sqlite3.connect(path)) as db, db:
+        db.execute("PRAGMA foreign_keys=ON")
+        db.executescript("""
+            INSERT INTO organization(name, public_id) VALUES ('Org', 'org');
+            INSERT INTO user(first_name,last_name,hashed_password,is_active,is_operator,
+                invitation_pending,public_id) VALUES ('A','B','hash',1,0,0,'user');
+            INSERT INTO oauth2_client(client_id,name,grant_types,scopes,redirect_uris,
+                is_confidential,requires_consent,is_active)
+                VALUES ('client','Client','["authorization_code","refresh_token"]',
+                    '["read"]','["https://app.example/cb"]',0,1,1);
+            INSERT INTO oauth2_authorization_transaction(transaction_hash,response_type,
+                client_id,redirect_uri,code_challenge,code_challenge_method,expires_at)
+                VALUES ('pending','code','client','https://app.example/cb','proof','S256',
+                    '2099-01-01');
+            INSERT INTO oauth2_authorization_code(code_hash,client_id,redirect_uri,
+                scope,
+                code_challenge,code_challenge_method,expires_at,authenticated_at,
+                user_id,organization_id)
+                VALUES ('code','client','https://app.example/cb','read','proof','S256',
+                    '2099-01-01','2026-01-01',1,1);
+            INSERT INTO oauth2_session(client_id,grant_type,scope,user_id,
+                organization_id,public_id)
+                VALUES ('client','authorization_code','read',1,1,'session');
+            INSERT INTO oauth2_token_state(session_id,access_jti,access_token_hash,
+                access_expires_at,refresh_token_hash,refresh_expires_at)
+                VALUES (1,'jti','access','2099-01-01','refresh','2099-01-02');
+        """)
+    command.upgrade(config, "head")
+    with closing(sqlite3.connect(path)) as db, db:
+        db.execute("PRAGMA foreign_keys=ON")
+        assert db.execute("PRAGMA foreign_key_check").fetchall() == []
+        assert db.execute("SELECT resource_policy FROM oauth2_client").fetchone() == (
+            "default",
+        )
+        assert db.execute(
+            "SELECT resource_id FROM oauth2_authorization_transaction"
+        ).fetchone() == (None,)
+        assert db.execute(
+            "SELECT resource_id FROM oauth2_authorization_code"
+        ).fetchone() == (None,)
+        assert db.execute(
+            "SELECT resource_id,refresh_token_hash FROM oauth2_session "
+            "JOIN oauth2_token_state "
+            "ON session_id=oauth2_session.id"
+        ).fetchone() == (None, "refresh")
+        with pytest.raises(sqlite3.IntegrityError):
+            db.execute("UPDATE oauth2_session SET resource_id=9")
+        with pytest.raises(sqlite3.IntegrityError):
+            db.execute("UPDATE oauth2_client SET resource_policy='unknown'")
+        db.execute("UPDATE oauth2_client SET resource_policy='resource_bound'")
+    with pytest.raises(RuntimeError, match="restricted clients"):
+        command.downgrade(config, "20261201_0002")

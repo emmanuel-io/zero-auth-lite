@@ -2,12 +2,14 @@
 
 from typing import Annotated, Literal
 
-from pydantic import AnyUrl, BaseModel, Field, UrlConstraints
+from pydantic import AnyUrl, BaseModel, Field
 
 from app.oauth2.error_codes import OAuth2ErrorCode
 
 
-IssuerUrl = Annotated[AnyUrl, UrlConstraints(preserve_empty_path=True)]
+# Discovery uses validated configuration and named routes. Keep their original
+# spelling, including explicit default ports and the case of the public host.
+MetadataUrl = Annotated[str, Field(json_schema_extra={"format": "uri"})]
 
 
 class OAuth2ErrorResponse(BaseModel):
@@ -22,6 +24,7 @@ class OAuth2TokenResponse(BaseModel):
     """Access-token response with optional refresh and OpenID Connect tokens."""
 
     access_token: Annotated[str, Field(description="Signed JWT access token")]
+    scope: str | None = Field(default=None, exclude_if=lambda value: value is None)
     refresh_token: Annotated[
         str | None,
         Field(description="Opaque refresh token"),
@@ -67,6 +70,8 @@ class TokenIntrospectionResponse(BaseModel):
     nbf: int | None = None
     sub: str | None = None
     aud: str | list[str] | None = None
+    resource: str | None = None
+    organization: str | None = None
     iss: str | None = None
     jti: str | None = None
 
@@ -85,13 +90,16 @@ class DeviceAuthorizationResponse(BaseModel):
 class OAuth2AuthorizationServerMetadata(BaseModel):
     """Typed OAuth2 authorization server metadata."""
 
-    issuer: IssuerUrl
-    authorization_endpoint: AnyUrl | None = None
-    token_endpoint: AnyUrl | None = None
-    revocation_endpoint: AnyUrl | None = None
-    introspection_endpoint: AnyUrl | None = None
-    jwks_uri: AnyUrl | None = None
-    device_authorization_endpoint: AnyUrl | None = None
+    issuer: MetadataUrl
+    authorization_response_iss_parameter_supported: bool = Field(
+        default=False, exclude_if=lambda value: not value
+    )
+    authorization_endpoint: MetadataUrl | None = None
+    token_endpoint: MetadataUrl | None = None
+    revocation_endpoint: MetadataUrl | None = None
+    introspection_endpoint: MetadataUrl | None = None
+    jwks_uri: MetadataUrl | None = None
+    device_authorization_endpoint: MetadataUrl | None = None
     response_types_supported: list[str]
     grant_types_supported: list[str]
     token_endpoint_auth_methods_supported: list[str]

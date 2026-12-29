@@ -6,6 +6,7 @@
     <h1>{{ heading }}</h1>
     {% if client %}
       <p class="muted">{{ client.client_id }}</p>
+      <a href="{{ action }}/resources">Resource permissions</a>
     {% endif %}
   </header>
   <section class="panel form-panel">

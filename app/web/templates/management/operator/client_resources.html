@@ -1,0 +1,27 @@
+{% extends "management/base.html" %}
+{% block title %}Resource permissions · ZeroAuthLite{% endblock %}
+{% block content %}
+  <header class="page-header">
+    <h1>Resource permissions</h1>
+    <a href="/management/operator/oauth2/clients/{{ client_id }}">Client {{ client_id }}</a>
+    <a href="/management/operator/oauth2/resources">Look up resource IDs</a>
+  </header>
+  {% set action = "/management/operator/oauth2/clients/" ~ client_id ~ "/resources" %}
+  <section class="panel form-panel">
+    <form class="form-stack" method="post" action="{{ action }}" hx-post="{{ action }}" hx-target="main" hx-status:4xx="target:#form-feedback, swap:innerHTML">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <label for="resource-policy">Audience policy</label>
+      <select id="resource-policy" name="resource_policy">
+        <option value="default" {% if policy.resource_policy == "default" %}selected{% endif %}>Default audience</option>
+        <option value="resource_bound" {% if policy.resource_policy == "resource_bound" %}selected{% endif %}>Require an assigned resource</option>
+      </select>
+      <label for="resource-grants">Authorization grants</label>
+      <p class="field-hint">For each grant, enter a resource ID followed by its space-separated scopes on one line. An empty list denies all resource grants.</p>
+      <textarea id="resource-grants" name="grants" rows="5">{{ grants }}</textarea>
+      <label for="resource-inspectors">Access token introspection</label>
+      <p class="field-hint">Confidential clients only. Enter one resource ID per line.</p>
+      <textarea id="resource-inspectors" name="inspectors" rows="5">{{ inspectors }}</textarea>
+      <button class="button button--primary" type="submit">Save permissions</button>
+    </form>
+  </section>
+{% endblock %}

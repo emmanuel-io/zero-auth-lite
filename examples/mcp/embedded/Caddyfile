@@ -1,0 +1,18 @@
+{
+    admin off
+    default_sni 127.0.0.1
+    auto_https disable_redirects
+}
+
+https://127.0.0.1:18443 {
+    tls /tls/cert.pem /tls/key.pem
+    @mcp path /mcp /.well-known/oauth-protected-resource/mcp
+    handle @mcp {
+        reverse_proxy 127.0.0.1:8000 {
+            header_up -Cookie
+        }
+    }
+    handle {
+        reverse_proxy 127.0.0.1:8000
+    }
+}

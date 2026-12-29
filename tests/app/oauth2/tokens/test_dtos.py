@@ -146,7 +146,9 @@ def test_new_machine_session_rejects_user_token_claims() -> None:
         )
 
 
-@pytest.mark.parametrize("mismatch", ["client", "scope", "user-principal"])
+@pytest.mark.parametrize(
+    "mismatch", ["client", "scope", "user-principal", "resource-profile"]
+)
 def test_new_session_rejects_claims_inconsistent_with_its_authority(
     mismatch: str,
 ) -> None:
@@ -159,7 +161,11 @@ def test_new_session_rejects_claims_inconsistent_with_its_authority(
         payload = replace(payload, scope="other")
     if mismatch == "user-principal":
         payload = replace(payload, principal_type=PrincipalType.CLIENT)
-    with pytest.raises(ValueError, match=r"must match|invalid principal type"):
+    if mismatch == "resource-profile":
+        payload = replace(payload, resource_bound=True)
+    with pytest.raises(
+        ValueError, match=r"must match|invalid principal type|Resource binding"
+    ):
         NewTokenSessionDTO(
             access_payload=payload,
             grant_type=OAuth2SessionGrantType.AUTHORIZATION_CODE,

@@ -96,6 +96,9 @@ async def test_authorize_issues_hashed_authorization_code(
     assert parse_qs(urlparse(response.headers["location"]).query)["state"] == [
         "state-value"
     ]
+    assert parse_qs(urlparse(response.headers["location"]).query)["iss"] == [
+        app.state.settings.oauth2.issuer
+    ]
     async with app.state.core_session_factory() as db_session:
         stored_code = await db_session.scalar(
             select(OAuth2AuthorizationCodeDB.code_hash)
@@ -139,6 +142,7 @@ async def test_authorize_ignores_oauth2_bearer_and_starts_browser_login(
 
     assert response.status_code == status.HTTP_303_SEE_OTHER
     assert urlparse(response.headers["location"]).path == "/login"
+    assert "iss" not in parse_qs(urlparse(response.headers["location"]).query)
     assert response.headers["cache-control"] == "no-store"
     assert response.headers["pragma"] == "no-cache"
 
@@ -179,6 +183,9 @@ async def test_authorize_requires_consent_when_client_is_configured(
 
     assert consent_response.status_code == status.HTTP_200_OK
     assert "Allow Public Client?" in consent_response.text
+    assert parse_qs(urlparse(deny_response.headers["location"]).query)["iss"] == [
+        app.state.settings.oauth2.issuer
+    ]
     assert deny_response.status_code == status.HTTP_302_FOUND
     assert parse_qs(urlparse(deny_response.headers["location"]).query)["error"] == [
         "access_denied"
@@ -234,6 +241,7 @@ async def test_authorize_redirects_invalid_scope_to_trusted_client(
     assert response.status_code == status.HTTP_302_FOUND
     query = parse_qs(urlparse(response.headers["location"]).query)
     assert query["error"] == ["invalid_scope"]
+    assert query["iss"] == [app.state.settings.oauth2.issuer]
     assert query["state"] == ["state-value"]
 
 
@@ -324,6 +332,7 @@ async def test_authorize_rejects_unsupported_response_type(
     assert response.status_code == status.HTTP_302_FOUND
     query = parse_qs(urlparse(response.headers["location"]).query)
     assert query["error"] == ["unsupported_response_type"]
+    assert query["iss"] == [app.state.settings.oauth2.issuer]
     assert query["state"] == ["opaque-state"]
 
 
@@ -368,6 +377,7 @@ async def test_authorize_form_post_matches_get_semantics(
     assert response.status_code == status.HTTP_302_FOUND
     query = parse_qs(urlparse(response.headers["location"]).query)
     assert query["state"] == ["form-post-state"]
+    assert query["iss"] == [app.state.settings.oauth2.issuer]
     raw_code = query["code"][0]
     async with app.state.core_session_factory() as db_session:
         stored = await db_session.scalar(

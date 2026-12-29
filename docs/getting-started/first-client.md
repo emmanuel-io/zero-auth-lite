@@ -117,13 +117,13 @@ printf '%s\n' "$AUTHORIZATION_URL"
 
 ## Receive The Callback
 
-Start this one-request loopback listener in the same terminal. It rejects a
-callback whose `state` does not match and stores the short-lived authorization
+Start this one-request loopback listener in the same terminal. It checks the
+expected HTTPS issuer and state before storing the short-lived authorization
 code in a temporary file.
 
 ```bash
 export CALLBACK_CODE_FILE="$(mktemp)"
-uv run python - "$OAUTH2_STATE" "$CALLBACK_CODE_FILE" <<'PY'
+uv run python - "$OAUTH2_STATE" "$CALLBACK_CODE_FILE" "$ZA_URL" <<'PY'
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 import html
@@ -132,18 +132,24 @@ from urllib.parse import parse_qs, urlsplit
 
 expected_state = sys.argv[1]
 code_file = Path(sys.argv[2])
+expected_issuer = sys.argv[3]
 
 
 class CallbackHandler(BaseHTTPRequestHandler):
     def do_GET(self):
-        values = parse_qs(urlsplit(self.path).query)
-        state = values.get("state", [None])[0]
-        code = values.get("code", [None])[0]
-        if state != expected_state or code is None:
+        values = parse_qs(urlsplit(self.path).query, keep_blank_values=True)
+        codes = values.get("code", [])
+        if (
+            values.get("iss") != [expected_issuer]
+            or values.get("state") != [expected_state]
+            or len(codes) != 1
+            or not codes[0]
+            or "error" in values
+        ):
             self.send_response(400)
-            message = "Invalid OAuth2 callback state or missing code."
+            message = "Invalid OAuth2 callback or authorization denied."
         else:
-            code_file.write_text(code)
+            code_file.write_text(codes[0])
             self.send_response(200)
             message = "Authorization code received. Return to the terminal."
         body = f"<h1>{html.escape(message)}</h1>".encode()
@@ -211,7 +217,7 @@ disable TLS certificate verification against a deployed issuer.
 
 The token response also contains an ID token and a refresh token. A real client
 must keep the PKCE verifier private until exchange, compare the callback
-`state`, validate the ID token signature against the issuer's JWKS, and verify
+`iss` and `state`, validate the ID token signature against the issuer's JWKS, and verify
 its `iss`, `aud`, expiry, and `nonce` claims. UserInfo uses the access token; the
 ID token tells the client how and when the user was authenticated. See
 [OpenID Connect](../guides/openid-connect.md) and

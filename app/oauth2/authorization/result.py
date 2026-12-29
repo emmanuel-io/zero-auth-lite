@@ -18,6 +18,7 @@ class AuthorizationConsentPage:
     client_name: str
     requested_scope: str
     redirect_uri: str
+    resource: str | None = None
 
 
 type AuthorizationResult = AuthorizationRedirect | AuthorizationConsentPage

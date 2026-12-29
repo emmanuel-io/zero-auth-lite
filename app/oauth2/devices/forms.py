@@ -18,6 +18,9 @@ class DeviceAuthorizationForm(BaseModel):
     client_secret: Annotated[
         str | None, Field(max_length=OAuth2Specs.PROTOCOL_VALUE_LENGTH_MAX)
     ] = None
+    resource: Annotated[
+        str | None, Field(max_length=OAuth2Specs.RESOURCE_URI_LENGTH_MAX)
+    ] = None
     scope: Annotated[
         str | None, Field(max_length=OAuth2Specs.SCOPE_LIST_LENGTH_MAX)
     ] = None

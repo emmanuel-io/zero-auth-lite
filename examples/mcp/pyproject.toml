@@ -1,0 +1,29 @@
+[project]
+name = "zero-auth-lite-mcp-example"
+version = "0.1.0"
+requires-python = ">=3.12,<3.15"
+dependencies = [
+    "mcp==2.4.1",
+    "httpx2>=2.10.0",
+    "joserfc==1.8.0",
+    "starlette>=0.48.0",
+    "uvicorn>=0.31.1",
+]
+
+[dependency-groups]
+dev = ["pytest>=9", "pytest-asyncio>=1.1", "ruff>=0.12"]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = ["--tb=no", "--show-capture=no"]
+pythonpath = ["."]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+markers = ["integration: use the real local Docker stack"]
+
+[tool.ruff]
+target-version = "py312"
+line-length = 88

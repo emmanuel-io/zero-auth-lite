@@ -15,6 +15,7 @@ def organization_oauth2_session_response(
         client_id=dto.client_id,
         grant_type=dto.grant_type,
         scopes=dto.scopes,
+        resource=dto.resource,
         user_public_id=dto.user_public_id,
         organization_public_id=dto.organization_public_id,
         active=dto.active,

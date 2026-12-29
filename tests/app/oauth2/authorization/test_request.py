@@ -91,10 +91,40 @@ async def test_consent_decisions_preserve_callback_and_optional_state(
         assert isinstance(result, AuthorizationRedirect)
         query = parse_qs(urlsplit(result.url).query)
         assert query["source"] == ["example"]
+        assert query["iss"] == [test_settings.oauth2.issuer]
         assert query.get("state") == ([state] if state is not None else None)
         assert ("code" in query) is (decision == "approve")
         if decision == "deny":
             assert query["error"] == ["access_denied"]
+
+
+@pytest.mark.asyncio
+async def test_disabled_code_grant_does_not_advertise_response_issuer(
+    db_session: AsyncSession,
+) -> None:
+    """A previously registered client cannot use a disabled grant after restart."""
+    client = oauth2_client()
+    db_session.add(OAuth2ClientDB(**client.model_dump()))
+    await db_session.flush()
+    service = AuthorizationRequestService(
+        settings=OAuth2Settings(authorization_code_enabled=False, oidc_enabled=False),
+        db_session=db_session,
+    )
+    result = await service.authorize_code(
+        user_ctx=browser_principal(),
+        response_type="code",
+        client_id=str(client.client_id),
+        redirect_uri="https://client.example/callback",
+        code_challenge=create_s256_code_challenge(code_verifier=CODE_VERIFIER),
+        code_challenge_method="S256",
+        scope="read",
+        state="original",
+    )
+    assert isinstance(result, AuthorizationRedirect)
+    assert parse_qs(urlsplit(result.url).query) == {
+        "error": ["unsupported_response_type"],
+        "state": ["original"],
+    }
 
 
 @pytest.mark.asyncio

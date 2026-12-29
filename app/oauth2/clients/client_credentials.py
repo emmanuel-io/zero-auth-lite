@@ -10,6 +10,7 @@ from app.oauth2.error_codes import OAuth2ErrorCode
 from app.oauth2.errors import OAuth2ProtocolError
 from app.oauth2.grants.request import ClientCredentialsGrantRequest
 from app.oauth2.grants.types import OAuth2GrantType, OAuth2SessionGrantType
+from app.oauth2.resources.policy import require_default_audience
 from app.oauth2.schemas import OAuth2TokenResponse
 from app.oauth2.settings import OAuth2Settings
 from app.oauth2.tokens.access import (
@@ -50,6 +51,7 @@ async def handle_client_credentials_grant(
     if not client_allows_grant(client, OAuth2GrantType.CLIENT_CREDENTIALS):
         raise OAuth2ProtocolError(error=OAuth2ErrorCode.UNAUTHORIZED_CLIENT)
 
+    require_default_audience(client, request.resource)
     requested_scope = normalize_scope(request.scope)
     try:
         validate_requested_scope(

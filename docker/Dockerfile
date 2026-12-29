@@ -23,13 +23,17 @@ RUN uv sync --frozen --no-default-groups --no-install-project --compile-bytecode
 COPY app ./app
 COPY alembic ./alembic
 COPY alembic.ini ./
-RUN python -m compileall -q app alembic
+RUN find app alembic -type d -exec chmod 755 {} + \
+    && python -m compileall -q app alembic
 
 USER 10001:10001
 
 EXPOSE 8000
 
 FROM base AS standalone
+USER root
+RUN uv sync --frozen --no-default-groups --extra mcp --no-install-project --compile-bytecode
+USER 10001:10001
 
 ENV ZA_DB_PATH=/data/zero-auth-lite.db
 ENV ZA_RUNTIME_DIR=/run/zero-auth-lite

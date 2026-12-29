@@ -57,6 +57,7 @@ def current_user_oauth2_session_response(
         client_active=dto.client_active,
         grant_type=dto.grant_type,
         scopes=dto.scopes,
+        resource=dto.resource,
         created_at=dto.created_at,
         last_token_issued_at=dto.last_token_issued_at,
     )

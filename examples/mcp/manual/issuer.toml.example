@@ -1,0 +1,58 @@
+# Temporary profile. Fill every placeholder in a private file before use.
+[app]
+environment = "deployment"
+trusted_hosts = ["auth.example.org"]
+openapi_enabled = false
+
+[cors]
+allowed_origins = []
+
+[bootstrap]
+operator_email = "operator@example.org"
+operator_password = "REPLACE_WITH_STRONG_RANDOM_PASSWORD"
+
+[browser_session]
+cookie_domain = ""
+cookie_secure = true
+hash_secret = "replace-with-at-least-32-random-characters"
+
+[browser_session.csrf]
+cookie_domain = ""
+cookie_secure = true
+public_origin = "https://auth.example.org"
+trusted_origins = ["https://auth.example.org"]
+
+[oauth2]
+issuer = "https://auth.example.org"
+device_code_enabled = false
+allow_client_secret_post = false
+access_token_lifetime_seconds = 300
+refresh_token_lifetime_seconds = 3600
+signing_key_id = "REPLACE_WITH_UNIQUE_KEY_ID"
+signing_private_key_b64 = "REPLACE_WITH_FRESH_PRIVATE_KEY"
+signing_public_key_b64 = "REPLACE_WITH_MATCHING_PUBLIC_KEY"
+authorization_code_hash_secret = "replace-with-at-least-32-random-characters"
+token_hash_secret = "replace-with-at-least-32-random-characters"
+
+[identity_workflow]
+registration_enabled = false
+
+[identity_workflow.workflow_tokens]
+derivation_secret = "replace-with-at-least-32-random-characters"
+
+[ui]
+mail_reader_enabled = false
+
+[ui.urls]
+verification = "https://auth.example.org/verify-email"
+password_reset = "https://auth.example.org/reset-password"
+invitation = "https://auth.example.org/accept-invite"
+
+[mail]
+provider = "smtp"
+smtp_host = "smtp.example.org"
+smtp_port = 587
+smtp_starttls = true
+smtp_username = "REPLACE_WITH_MAIL_ACCOUNT"
+smtp_password = "REPLACE_WITH_MAIL_SECRET"
+default_from_email = "auth@example.org"

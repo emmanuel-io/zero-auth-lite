@@ -3,12 +3,14 @@
 from datetime import datetime, UTC
 from logging import getLogger
 from typing import cast, TYPE_CHECKING
+from uuid import UUID
 
 from cryptography.hazmat.primitives.asymmetric import ed25519
 from sqlalchemy import delete, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.dependencies import independent_transaction
+from app.db.models.oauth2_resource import OAuth2ResourceDB
 from app.db.models.oauth2_session import OAuth2SessionDB
 from app.db.models.oauth2_token_state import (
     OAuth2RefreshTokenHistoryDB,
@@ -25,6 +27,7 @@ from app.oauth2.error_codes import OAuth2ErrorCode
 from app.oauth2.errors import OAuth2InvalidGrantError, OAuth2ProtocolError
 from app.oauth2.grants.request import RefreshTokenGrantRequest
 from app.oauth2.grants.types import OAuth2GrantType
+from app.oauth2.resources.policy import redeem_resource
 from app.oauth2.schemas import OAuth2TokenResponse
 from app.oauth2.sessions.mapping import to_oauth2_token_family_dto
 from app.oauth2.settings import OAuth2Settings
@@ -91,6 +94,7 @@ async def revoke_reused_refresh_family(
     *,
     session_factory: "async_sessionmaker[AsyncSession]",
     refresh_hash: str,
+    client_id: UUID,
 ) -> None:
     """Revoke a family in its own transaction when an old token is reused."""
     async with independent_transaction(session_factory) as db_session:
@@ -107,6 +111,7 @@ async def revoke_reused_refresh_family(
                     OAuth2SessionDB.id == OAuth2TokenStateDB.session_id,
                 )
                 .where(OAuth2RefreshTokenHistoryDB.token_hash == refresh_hash)
+                .where(OAuth2SessionDB.client_id == client_id)
             )
         ).one_or_none()
         if session_row is None:
@@ -163,6 +168,7 @@ async def _load_refresh_family(
     db_session: AsyncSession,
     session_factory: "async_sessionmaker[AsyncSession]",
     refresh_hash: str,
+    client_id: UUID,
 ) -> OAuth2TokenFamilyReadDTO:
     """Load a current family or revoke a family found through reuse history."""
     family_row = (
@@ -172,12 +178,14 @@ async def _load_refresh_family(
                 OAuth2TokenStateDB, OAuth2TokenStateDB.session_id == OAuth2SessionDB.id
             )
             .where(OAuth2TokenStateDB.refresh_token_hash == refresh_hash)
+            .where(OAuth2SessionDB.client_id == client_id)
         )
     ).one_or_none()
     if family_row is None:
         await revoke_reused_refresh_family(
             session_factory=session_factory,
             refresh_hash=refresh_hash,
+            client_id=client_id,
         )
         raise OAuth2InvalidGrantError
     return to_oauth2_token_family_dto(*family_row)
@@ -281,6 +289,7 @@ async def _rotate_refresh_family(  # noqa: PLR0913
     refresh_deadline: datetime,
     family: OAuth2TokenFamilyReadDTO,
     identity: IdentityDTO,
+    resource: OAuth2ResourceDB | None,
 ) -> OAuth2TokenResponse:
     """Create and atomically persist replacement tokens and reuse history."""
     oauth2_session = family.session
@@ -295,7 +304,8 @@ async def _rotate_refresh_family(  # noqa: PLR0913
         access_payload=create_access_token_payload(
             user_public_id=user.public_id,
             organization_public_id=organization.public_id,
-            audience=settings.access_token_audience,
+            audience=resource.uri if resource else settings.access_token_audience,
+            resource_bound=resource is not None,
             client_id=oauth2_session.client_id,
             scope=oauth2_session.scope,
         ),
@@ -341,7 +351,9 @@ async def _rotate_refresh_family(  # noqa: PLR0913
         oauth2_session.client_id,
         oauth2_session.grant_type,
     )
-    return token_issuance.build_response(tokens)
+    return token_issuance.build_response(
+        tokens, scope=oauth2_session.scope if resource else None
+    )
 
 
 # Current-token rotation, consumed-token history, and replacement issuance share
@@ -359,6 +371,8 @@ async def handle_refresh_token_grant(  # noqa: PLR0913
     """Validate and atomically rotate one refresh token."""
     if not settings.is_grant_enabled(OAuth2GrantType.REFRESH_TOKEN):
         raise OAuth2ProtocolError(error=OAuth2ErrorCode.UNSUPPORTED_GRANT_TYPE)
+    if client_auth is None:
+        raise OAuth2InvalidGrantError
     refresh_hash = hash_oauth2_token(
         token=request.refresh_token,
         secret=settings.token_hash_secret.get_secret_value(),
@@ -367,8 +381,12 @@ async def handle_refresh_token_grant(  # noqa: PLR0913
         db_session=db_session,
         session_factory=session_factory,
         refresh_hash=refresh_hash,
+        client_id=client_auth.client_id,
     )
-    if request.scope is not None:
+    if request.scope is not None and (
+        family.session.resource_id is None
+        or set(request.scope.split()) != set(family.session.scope.split())
+    ):
         raise OAuth2InvalidGrantError(REFRESH_SCOPE_NARROWING_UNSUPPORTED)
     refresh_deadline = await _require_unexpired_refresh_family(
         family=family,
@@ -380,6 +398,14 @@ async def handle_refresh_token_grant(  # noqa: PLR0913
         settings=settings,
         client_auth=client_auth,
         family=family,
+    )
+    resource = await redeem_resource(
+        db_session,
+        settings,
+        client,
+        resource_id=family.session.resource_id,
+        requested=request.resource,
+        scope=family.session.scope,
     )
     identity = await _load_refresh_identity(
         db_session=db_session,
@@ -394,4 +420,5 @@ async def handle_refresh_token_grant(  # noqa: PLR0913
         refresh_deadline=refresh_deadline,
         family=family,
         identity=identity,
+        resource=resource,
     )

@@ -32,6 +32,7 @@ async def test_oauth_authorization_server_metadata(
     assert response.status_code == status.HTTP_200_OK
     body = response.json()
     assert body["issuer"] == app.state.settings.oauth2.issuer
+    assert body["authorization_response_iss_parameter_supported"] is True
     assert body["authorization_endpoint"] == _issuer_endpoint(app, "/oauth2/authorize")
     assert body["token_endpoint"] == _issuer_endpoint(app, "/oauth2/token")
     assert body["device_authorization_endpoint"] == (
@@ -72,6 +73,7 @@ async def test_oauth_authorization_server_metadata_reflects_enabled_grants(
     assert response.status_code == status.HTTP_200_OK
     body = response.json()
     assert body["grant_types_supported"] == []
+    assert "authorization_response_iss_parameter_supported" not in body
     assert "device_authorization_endpoint" not in body
     assert "token_endpoint" not in body
     assert "revocation_endpoint" not in body
@@ -105,6 +107,7 @@ async def test_machine_oauth2_metadata_omits_browser_capabilities(
     assert response.status_code == status.HTTP_200_OK
     body = response.json()
     assert "authorization_endpoint" not in body
+    assert "authorization_response_iss_parameter_supported" not in body
     assert body["response_types_supported"] == []
     assert body["code_challenge_methods_supported"] == []
     assert body["grant_types_supported"] == ["client_credentials"]
@@ -209,6 +212,7 @@ async def test_openid_configuration_when_enabled(
     assert response.status_code == status.HTTP_200_OK
     body = response.json()
     assert body["issuer"] == app.state.settings.oauth2.issuer
+    assert body["authorization_response_iss_parameter_supported"] is True
     assert body["authorization_endpoint"] == _issuer_endpoint(app, "/oauth2/authorize")
     assert body["token_endpoint"] == _issuer_endpoint(app, "/oauth2/token")
     assert body["userinfo_endpoint"] == _issuer_endpoint(app, "/oauth2/userinfo")

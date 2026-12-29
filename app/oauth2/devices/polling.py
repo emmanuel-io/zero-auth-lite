@@ -31,6 +31,7 @@ from app.oauth2.errors import (
 )
 from app.oauth2.grants.request import DeviceCodeGrantRequest
 from app.oauth2.grants.types import OAuth2GrantType, OAuth2SessionGrantType
+from app.oauth2.resources.policy import require_default_audience
 from app.oauth2.schemas import OAuth2TokenResponse
 from app.oauth2.settings import OAuth2Settings
 from app.oauth2.tokens.access import (
@@ -169,6 +170,7 @@ async def _reload_and_validate_device_client(
     if current_auth is None:
         raise OAuth2ProtocolError(error=OAuth2ErrorCode.INVALID_CLIENT)
     client = current_auth.client
+    require_default_audience(client, None)
     if not client_allows_grant(client, OAuth2GrantType.DEVICE_CODE):
         raise OAuth2ProtocolError(error=OAuth2ErrorCode.UNAUTHORIZED_CLIENT)
     try:
@@ -299,6 +301,7 @@ async def handle_device_code_grant(  # noqa: PLR0913
         client_auth=client_auth,
     )
     client = validated_client_auth.client
+    require_default_audience(client, request.resource)
     client_id = client.client_id
     device_code_hash = hash_oauth2_token(
         token=request.device_code,

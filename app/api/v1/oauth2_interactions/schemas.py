@@ -19,6 +19,7 @@ class AuthorizationConsentRequiredResponse(BaseModel):
     action: Literal["consent_required"] = "consent_required"
     client_name: str
     scopes: list[str]
+    resource: str | None = None
 
 
 class AuthorizationRedirectResponse(BaseModel):

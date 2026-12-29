@@ -58,6 +58,9 @@ class OAuth2AuthorizationTransactionDB(Base, CreatedAtMixin):
     response_type: Mapped[str] = mapped_column(
         String(OAuth2Specs.RESPONSE_TYPE_LENGTH_MAX), nullable=False
     )
+    resource_id: Mapped[int | None] = mapped_column(
+        ForeignKey("oauth2_resource.id"), index=True
+    )
     client_id: Mapped[UUID] = mapped_column(
         Uuid(as_uuid=True),
         ForeignKey("oauth2_client.client_id", ondelete="CASCADE"),

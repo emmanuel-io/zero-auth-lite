@@ -25,9 +25,8 @@ def client_registration_dto(
 ) -> OAuth2ClientRegistrationDTO:
     """Convert an HTTP creation payload to a service DTO."""
     return OAuth2ClientRegistrationDTO(
-        **payload.model_dump(exclude={"grant_types", "redirect_uris"}),
+        **payload.model_dump(exclude={"grant_types"}),
         grant_types=[grant.value for grant in payload.grant_types],
-        redirect_uris=[str(uri) for uri in payload.redirect_uris],
     )
 
 
@@ -36,9 +35,8 @@ def client_replace_dto(
 ) -> OAuth2ClientRegistryReplaceDTO:
     """Convert an HTTP replacement payload to a service DTO."""
     return OAuth2ClientRegistryReplaceDTO(
-        **payload.model_dump(exclude={"grant_types", "redirect_uris"}),
+        **payload.model_dump(exclude={"grant_types"}),
         grant_types=[grant.value for grant in payload.grant_types],
-        redirect_uris=[str(uri) for uri in payload.redirect_uris],
     )
 
 

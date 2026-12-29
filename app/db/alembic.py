@@ -17,6 +17,7 @@ from app.db.models.oauth2_client import OAuth2ClientDB
 from app.db.models.oauth2_device_authorization import (
     OAuth2DeviceAuthorizationDB,
 )
+from app.db.models.oauth2_resource import OAuth2ClientResourceDB, OAuth2ResourceDB
 from app.db.models.oauth2_session import OAuth2SessionDB
 from app.db.models.oauth2_token_state import (
     OAuth2RefreshTokenHistoryDB,
@@ -35,8 +36,10 @@ __all__ = [
     "OAuth2AuthorizationCodeDB",
     "OAuth2AuthorizationTransactionDB",
     "OAuth2ClientDB",
+    "OAuth2ClientResourceDB",
     "OAuth2DeviceAuthorizationDB",
     "OAuth2RefreshTokenHistoryDB",
+    "OAuth2ResourceDB",
     "OAuth2SessionDB",
     "OAuth2TokenStateDB",
     "OrganizationDB",

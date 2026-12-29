@@ -74,7 +74,8 @@ class AuthorizationInteractionService:
             return None
         try:
             validated = await self.authorization_service.validate_request(
-                self._request_input(transaction)
+                self._request_input(transaction),
+                stored_resource_id=transaction.resource_id,
             )
         except ValueError:
             return None
@@ -137,6 +138,7 @@ class AuthorizationInteractionService:
                 code_challenge=transaction.code_challenge,
                 code_challenge_method=transaction.code_challenge_method,
                 consent=decision,
+                stored_resource_id=transaction.resource_id,
             )
         except ValueError:
             return None

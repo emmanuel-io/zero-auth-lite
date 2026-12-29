@@ -24,6 +24,7 @@ class OAuth2ClientManagementErrorReason(StrEnum):
     REDIRECT_URI_FRAGMENT_NOT_ALLOWED = "redirect_uri_fragment_not_allowed"
     REDIRECT_URI_HTTPS_REQUIRED = "redirect_uri_https_required"
     REDIRECT_URI_INVALID = "redirect_uri_invalid"
+    REDIRECT_URI_RESERVED_PARAMETER = "redirect_uri_reserved_parameter"
     INVALID_ORGANIZATION_ID = "invalid_organization_id"
     ORGANIZATION_NOT_FOUND = "organization_not_found"
     CLIENT_TYPE_IS_IMMUTABLE = "client_type_is_immutable"

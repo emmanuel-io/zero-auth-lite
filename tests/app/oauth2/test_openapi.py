@@ -117,6 +117,7 @@ def test_openapi_exposes_canonical_oauth2_error_codes(app: FastAPI) -> None:
         "unauthorized_client",
         "unsupported_grant_type",
         "invalid_scope",
+        "invalid_target",
         "access_denied",
         "authorization_pending",
         "slow_down",
@@ -141,6 +142,7 @@ def test_authorization_openapi_separates_requests_and_decisions(
         "response_type",
         "client_id",
         "redirect_uri",
+        "resource",
         "scope",
         "state",
         "code_challenge",
@@ -170,6 +172,7 @@ def test_authorization_openapi_separates_requests_and_decisions(
         "response_type",
         "client_id",
         "redirect_uri",
+        "resource",
         "scope",
         "state",
         "code_challenge",
@@ -209,6 +212,7 @@ def test_authorization_openapi_separates_requests_and_decisions(
     for method in ("get", "post"):
         operation = _operation(app, "/oauth2/authorize", method)
         assert "200" not in operation["responses"]
+        assert "iss" in operation["responses"]["302"]["description"]
         for status_code in ("302", "303"):
             headers = operation["responses"][status_code]["headers"]
             assert "Location" in headers
@@ -267,6 +271,33 @@ def test_external_oauth2_interaction_openapi_contract() -> None:
         "approve",
         "deny",
     ]
+
+
+def test_resource_management_openapi(app: FastAPI) -> None:
+    """Publish operator resource errors and public identifiers."""
+    path = "/api/v1/server/oauth2/resources"
+    response = _operation(app, path, "post")["responses"]
+    assert {"201", "400", "401", "403", "409", "503"} <= response.keys()
+    policy = _operation(
+        app, "/api/v1/server/oauth2/clients/{client_id}/resources", "put"
+    )
+    assert {"400", "404"} <= policy["responses"].keys()
+    schema = app.openapi()["components"]["schemas"]["ResourceView"]
+    assert schema["properties"]["id"]["format"] == "uuid4"
+
+
+def test_resource_grant_openapi(app: FastAPI) -> None:
+    """Expose the target on code and refresh grants only."""
+    schemas = app.openapi()["components"]["schemas"]
+    assert {"aud", "resource", "organization"} <= schemas["TokenIntrospectionResponse"][
+        "properties"
+    ].keys()
+    assert "scope" in schemas["OAuth2TokenResponse"]["properties"]
+    for name in ("AuthorizationCode", "RefreshToken"):
+        fields = schemas[f"OAuth2{name}GrantForm"]["properties"]
+        assert fields["resource"]["maxLength"] == OAuth2Specs.RESOURCE_URI_LENGTH_MAX
+    for name in ("ClientCredentials", "DeviceCode"):
+        assert "resource" not in schemas[f"OAuth2{name}GrantForm"]["properties"]
 
 
 def test_token_protocol_openapi_uses_forms_and_basic_auth(app: FastAPI) -> None:
@@ -1393,6 +1424,7 @@ def test_device_forms_and_referenced_security_schemes_are_defined(
 ) -> None:
     """Expose device forms and define every security scheme they reference."""
     assert set(_form_schema(app, "/oauth2/device_authorization")["properties"]) == {
+        "resource",
         "client_id",
         "client_secret",
         "scope",
@@ -1465,6 +1497,14 @@ def test_userinfo_and_discovery_openapi_contract(app: FastAPI) -> None:
     for field in ("email", "email_verified", "name", "given_name", "family_name"):
         assert "anyOf" not in userinfo["properties"][field]
     oidc_metadata = schemas["OpenIDProviderMetadata"]
+    for metadata in (schemas["OAuth2AuthorizationServerMetadata"], oidc_metadata):
+        assert metadata["properties"]["issuer"]["format"] == "uri"
+        assert (
+            metadata["properties"]["authorization_response_iss_parameter_supported"][
+                "type"
+            ]
+            == "boolean"
+        )
     assert "jwks_uri" in oidc_metadata["required"]
     assert "token_endpoint_auth_methods_supported" in oidc_metadata["required"]
     for field in (
@@ -1492,6 +1532,8 @@ def test_oauth2_admin_openapi_uses_public_identifiers(app: FastAPI) -> None:
     assert "user_organization_ids" not in replacement
     assert create["name"]["minLength"] == 1
     assert replacement["name"]["minLength"] == 1
+    for model in (create, replacement):
+        assert model["redirect_uris"]["items"]["format"] == "uri"
     assert (
         create["user_organization_ids"]["maxItems"]
         == OAuth2Specs.CLIENT_ORGANIZATION_ASSIGNMENTS_MAX

@@ -20,6 +20,12 @@ ZeroAuthLite issues one only when `openid` was granted. It preserves `nonce`,
 uses the configured issuer and client audience, and includes a `kid` that
 resolves in JWKS.
 
+A [resource-bound authorization](oauth2-resources.md) may request `openid`
+when the client, resource and assignment all allow it. The ID token still
+names the client in `aud`. The access token names the external API. The
+client may use the ID token for login. The external API should use the
+access token's verified subject and organization for authorization.
+
 ## UserInfo
 
 UserInfo returns current identity claims for the subject represented by a valid
@@ -36,6 +42,12 @@ Both GET and POST require Bearer authentication and the `openid` scope.
 `openid` always permits `sub`; `profile` permits name claims; and `email`
 permits `email` and `email_verified`. Unavailable or unauthorized optional
 claims are omitted rather than returned as `null`.
+
+UserInfo accepts only an access token for the configured default audience.
+An external API token returns `401 invalid_token` even with `openid`. A
+client that requires UserInfo must use a separate default-audience client
+and authorization. This limits interoperability with clients that expect
+one access token to work at both endpoints.
 
 ## JWKS
 

@@ -61,10 +61,18 @@ at least one enabled grant.
 The route reference owns the complete
 [startup route matrix](../reference/routes.md#startup-route-matrix).
 
+The root `mcp_server_enabled` flag controls the optional MCP Server.
+The `mcp_server` section holds inspector credentials and TLS trust
+settings. When enabled, `create_app()` adds the MCP transport and protected
+resource metadata. The canonical lifespan starts the SDK after bootstrap
+and stops it before database disposal. Resource registration and grants
+remain in the existing OAuth2 registry. The standalone worker continues
+to handle notifications and maintenance.
+
 The built-in authentication UI is enabled by default so a fresh server is
 usable without developing or deploying a separate frontend.
 
-`app/main.py` builds the application and delegates route declarations to
+`app/main.py` builds the application and delegates canonical route declarations to
 `app/route_registration.py`. The registry maintains the order of the
 protocol, health, browser, and versioned API surfaces. Handler implementations
 remain in their owning features. Browser-session JSON transport lives under

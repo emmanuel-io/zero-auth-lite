@@ -5,7 +5,7 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
-from pydantic import AnyHttpUrl, model_validator
+from pydantic import AliasChoices, AnyHttpUrl, Field, model_validator
 from pydantic_settings import (
     BaseSettings,
     PydanticBaseSettingsSource,
@@ -24,6 +24,7 @@ from app.settings.app import AppSettings
 from app.settings.cors import CorsSettings
 from app.settings.deployment_validation import validate_deployment_settings
 from app.settings.identity_workflow import IdentityWorkflowSettings
+from app.settings.mcp_server import MCPServerSettings
 from app.settings.topology_validation import (
     validate_authentication_available,
     validate_feature_topology,
@@ -143,6 +144,11 @@ class Settings(BaseSettings):
     api: APISettings = APISettings()
     cors: CorsSettings = CorsSettings()
     oauth2: OAuth2Settings = OAuth2Settings()
+    mcp_server_enabled: bool = Field(
+        default=False,
+        validation_alias=AliasChoices("MCP_SERVER_ENABLED", "ZA_MCP_SERVER_ENABLED"),
+    )
+    mcp_server: MCPServerSettings = MCPServerSettings()
     identity_workflow: IdentityWorkflowSettings = IdentityWorkflowSettings()
     notification_outbox: NotificationOutboxSettings = NotificationOutboxSettings()
     bootstrap: BootstrapSettings = BootstrapSettings()

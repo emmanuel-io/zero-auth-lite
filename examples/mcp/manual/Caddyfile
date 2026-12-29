@@ -1,0 +1,40 @@
+# Template for a dedicated gateway with publicly trusted certificates.
+# Replace the example hosts and the exact private administration source.
+auth.example.org {
+    log_skip
+    @operator remote_ip 192.0.2.10
+    handle @operator {
+        reverse_proxy 127.0.0.1:18453
+    }
+    @oauth path /.well-known/oauth-authorization-server /.well-known/openid-configuration /oauth2/authorize /oauth2/authorize/decision /oauth2/token /oauth2/revoke /oauth2/introspect /oauth2/jwks.json /oauth2/userinfo /login /logout /consent /static/*
+    handle @oauth {
+        reverse_proxy 127.0.0.1:18453
+    }
+    handle {
+        respond 404
+    }
+}
+
+mcp.example.org {
+    # Keep status and timing, discard the entire request and response headers.
+    log {
+        format filter {
+            wrap json
+            fields {
+                request delete
+                resp_headers delete
+            }
+        }
+    }
+    log_append /mcp endpoint mcp
+    log_append /.well-known/oauth-protected-resource/mcp endpoint metadata
+    @mcp path /mcp /.well-known/oauth-protected-resource/mcp
+    handle @mcp {
+        reverse_proxy 127.0.0.1:18454 {
+            header_up -Cookie
+        }
+    }
+    handle {
+        respond 404
+    }
+}

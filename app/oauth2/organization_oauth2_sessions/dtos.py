@@ -30,6 +30,7 @@ class OrganizationOAuth2SessionDTO:
     refresh_expires_at: datetime | None
     created_at: datetime
     updated_at: datetime
+    resource: str | None = None
 
 
 @dataclass(frozen=True, slots=True)

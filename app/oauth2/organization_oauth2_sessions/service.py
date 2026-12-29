@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors.base import AppError
 from app.core.errors.common import ForbiddenOperationError
+from app.db.models.oauth2_resource import OAuth2ResourceDB
 from app.db.models.oauth2_session import OAuth2SessionDB
 from app.db.models.oauth2_token_state import OAuth2TokenStateDB
 from app.db.models.organization_membership import OrganizationMembershipDB
@@ -91,7 +92,12 @@ class OrganizationOAuth2SessionService:
                 return OrganizationOAuth2SessionPageDTO(items=[], total=0)
             internal_user_id = user.id
         stmt = (
-            select(OAuth2TokenStateDB, OAuth2SessionDB, UserDB.public_id)
+            select(
+                OAuth2TokenStateDB,
+                OAuth2SessionDB,
+                UserDB.public_id,
+                OAuth2ResourceDB.uri,
+            )
             .join(OAuth2SessionDB, OAuth2SessionDB.id == OAuth2TokenStateDB.session_id)
             .outerjoin(
                 OrganizationMembershipDB,
@@ -102,6 +108,9 @@ class OrganizationOAuth2SessionService:
                 ),
             )
             .outerjoin(UserDB, UserDB.id == OrganizationMembershipDB.user_id)
+            .outerjoin(
+                OAuth2ResourceDB, OAuth2ResourceDB.id == OAuth2SessionDB.resource_id
+            )
             .where(OAuth2SessionDB.organization_id == actor_ctx.organization_id)
         )
         if client_id is not None:
@@ -126,7 +135,7 @@ class OrganizationOAuth2SessionService:
             )
         ).all()
         sessions: list[OrganizationOAuth2SessionDTO] = []
-        for token_row, session_row, row_user_public_id in rows:
+        for token_row, session_row, row_user_public_id, resource in rows:
             token_state = OAuth2TokenStateReadDTO.model_validate(token_row)
             session = to_oauth2_session_dto(session_row)
             public_user_id = (
@@ -138,6 +147,7 @@ class OrganizationOAuth2SessionService:
                     client_id=session.client_id,
                     grant_type=session.grant_type,
                     scopes=session.scope.split(),
+                    resource=resource,
                     user_public_id=public_user_id,
                     organization_public_id=actor_ctx.organization_public_id,
                     active=token_family_is_current(token_state, session),

@@ -17,6 +17,25 @@ pytestmark = pytest.mark.unit
         {"issuer": "https://issuer.example?query=true"},
         {"issuer": "https://issuer.example#fragment"},
         {"issuer": "http:issuer.example"},
+        {"issuer": "https://issuer.example?"},
+        {"issuer": "https://issuer.example#"},
+        {"issuer": "https://@issuer.example"},
+        {"issuer": "https://issuer.example:"},
+        {"issuer": "https://issuer.example:0"},
+        {"issuer": "https://issuer.example:65536"},
+        {"issuer": "https://issuer..example"},
+        {"issuer": "https://-issuer.example"},
+        {"issuer": "https://127.1"},
+        {"issuer": "https://issuer.example/%"},
+        {"issuer": "https://issuer.example/%xy"},
+        {"issuer": "https://issuer.example/%2e%2e"},
+        {"issuer": "https://issuer.example/%7Btenant%7D"},
+        {"issuer": "https://issuer.example/%0A"},
+        {"issuer": "https://issuer.example/%ff"},
+        {"issuer": "https://issuer.example/a b"},
+        {"issuer": "https://issuer.example/a\\b"},
+        {"issuer": " https://issuer.example"},
+        {"issuer": "https://issuer.example\n"},
         {"oidc_enabled": True, "jwks_enabled": False},
         {"signing_key_id": None},
         {
@@ -36,6 +55,25 @@ def test_invalid_protocol_configuration_is_rejected(values: dict[str, object]) -
     """Reject ambiguous issuers and incompatible publication or grant policies."""
     with pytest.raises(ValidationError):
         OAuth2Settings(**values)
+
+
+@pytest.mark.parametrize(
+    "issuer",
+    [
+        "https://Auth.Example:443",
+        "https://auth.example/",
+        "https://auth.example:8443/tenant/%7eName/%2F/",
+        "https://[2001:DB8::1]:443/issuer",
+        "http://localhost:8000",
+    ],
+)
+def test_issuer_identity_preserves_exact_spelling(issuer: str) -> None:
+    """Keep the original URI for protocol identity after validating its components."""
+    settings = OAuth2Settings(issuer=issuer)
+    assert settings.issuer == issuer
+    assert settings.authorization_response_iss_parameter_supported is issuer.startswith(
+        "https:"
+    )
 
 
 @pytest.mark.parametrize(

@@ -22,6 +22,10 @@ from app.oauth2.clients.management.errors import (
 )
 from app.oauth2.clients.management.policy import OAuth2ClientPolicy
 from app.oauth2.clients.management.support import OAuth2ClientManagementSupport
+from app.oauth2.resources.revocation import (
+    invalidate_client_requests,
+    remove_assignment_scopes,
+)
 from app.security.principals import UserPrincipalContext
 
 
@@ -45,8 +49,17 @@ class OAuth2ClientRegistryService(OAuth2ClientManagementSupport):
             or bool(set(existing.grant_types) - set(updated.grant_types))
             or (existing.is_active and not updated.is_active)
         )
+        if narrowed or set(existing.redirect_uris or []) - set(
+            updated.redirect_uris or []
+        ):
+            await invalidate_client_requests(self.db_session, updated.client_id)
         if not narrowed:
             return
+        removed = set(existing.scopes) - set(updated.scopes)
+        if removed:
+            await remove_assignment_scopes(
+                self.db_session, removed, client_id=updated.client_id
+            )
         revoked_sessions = await self.session_revocation.persist(
             client_id=updated.client_id
         )

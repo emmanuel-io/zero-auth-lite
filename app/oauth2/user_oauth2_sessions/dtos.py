@@ -19,6 +19,7 @@ class UserOAuth2SessionDTO:
     scopes: list[str]
     created_at: datetime
     last_token_issued_at: datetime
+    resource: str | None = None
 
 
 @dataclass(frozen=True, slots=True)

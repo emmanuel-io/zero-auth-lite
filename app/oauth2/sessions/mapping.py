@@ -21,6 +21,7 @@ def to_oauth2_session_dto(session: OAuth2SessionDB) -> OAuth2SessionReadDTO:
         client_id=session.client_id,
         grant_type=OAuth2SessionGrantType(session.grant_type),
         scope=session.scope,
+        resource_id=session.resource_id,
         user_id=session.user_id,
         organization_id=session.organization_id,
         ended_at=(

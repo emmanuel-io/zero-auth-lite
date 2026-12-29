@@ -2,10 +2,10 @@
 
 from typing import NotRequired, TypedDict
 
-from pydantic import AnyUrl, BaseModel, UUID4
+from pydantic import BaseModel, Field, UUID4
 
 from app.core.types import EmailValue
-from app.oauth2.schemas import IssuerUrl
+from app.oauth2.schemas import MetadataUrl
 
 
 class UserInfoResponse(TypedDict):
@@ -22,11 +22,14 @@ class UserInfoResponse(TypedDict):
 class OpenIDProviderMetadata(BaseModel):
     """Typed OpenID Connect discovery metadata."""
 
-    issuer: IssuerUrl
-    authorization_endpoint: AnyUrl
-    token_endpoint: AnyUrl
-    userinfo_endpoint: AnyUrl
-    jwks_uri: AnyUrl
+    issuer: MetadataUrl
+    authorization_response_iss_parameter_supported: bool = Field(
+        default=False, exclude_if=lambda value: not value
+    )
+    authorization_endpoint: MetadataUrl
+    token_endpoint: MetadataUrl
+    userinfo_endpoint: MetadataUrl
+    jwks_uri: MetadataUrl
     response_types_supported: list[str]
     grant_types_supported: list[str]
     token_endpoint_auth_methods_supported: list[str]

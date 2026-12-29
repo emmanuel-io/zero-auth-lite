@@ -12,8 +12,8 @@
     },
     {
       "source": "app/oauth2/authorization/code_exchange.py",
-      "line": 110,
-      "destination": "111",
+      "line": 122,
+      "destination": "123",
       "status": "unreachable under current invariants",
       "proof": "OAuth2AuthorizationCodeDB has a CHECK constraint requiring code_challenge_method = S256. Canonical SQLite connections enable foreign keys and enforce CHECK constraints. A stored code read by the canonical server cannot take the non-S256 branch without violating the schema.",
       "resolution": "Requires a separately authorized application-code correction; do not fabricate a persisted row that violates the CHECK constraint."
@@ -28,19 +28,43 @@
     },
     {
       "source": "app/oauth2/tokens/introspection.py",
-      "line": 126,
-      "destination": "127",
+      "line": 153,
+      "destination": "154",
       "status": "unreachable under current invariants",
       "proof": "The refresh family query matches refresh_token_hash to a non-null computed digest. OAuth2TokenStateDB.refresh_pair requires refresh_expires_at to be non-null whenever refresh_token_hash is non-null. A matching canonical SQLite row therefore cannot have a missing refresh deadline.",
       "resolution": "Requires a separately authorized application-code correction; do not fabricate a query result that violates refresh_pair."
     },
     {
       "source": "app/oauth2/tokens/refresh.py",
-      "line": 194,
-      "destination": "195",
+      "line": 202,
+      "destination": "203",
       "status": "unreachable under current invariants",
       "proof": "handle_refresh_token_grant obtains its family through _load_refresh_family, which queries refresh_token_hash with a non-null digest. OAuth2TokenStateDB.refresh_pair requires a non-null refresh_expires_at for that matching row. _require_unexpired_refresh_family therefore cannot receive a missing deadline from the canonical flow. Calling the private helper with an access-only family bypasses that invariant.",
       "resolution": "Requires a separately authorized application-code correction; do not fabricate a refresh lookup result or call the private helper with an unrelated access-only family."
+    },
+    {
+      "source": "app/oauth2/resources/policy.py",
+      "line": 62,
+      "destination": "63",
+      "status": "unreachable under current invariants",
+      "proof": "The grant query projects the scopes column and requires scopes IS NOT NULL. The scopes_array constraint permits only JSON arrays for non-null values, excluding JSON null. The projection and predicate use the same SQLite snapshot.",
+      "resolution": "Keep the explicit denial for absent grant scopes. An inspection-only assignment fails the query before this guard."
+    },
+    {
+      "source": "app/oauth2/resources/revocation.py",
+      "line": 76,
+      "destination": "75",
+      "status": "unreachable under current invariants",
+      "proof": "The pruning query selects only assignments with scopes IS NOT NULL. The scopes_array constraint excludes JSON null. The management paths use a request-owned transaction and do not stage a null scope change on a loaded assignment before pruning. Concurrent writers cannot change the selected rows inside the transaction.",
+      "resolution": "Keep the nullable ORM attribute check so pruning never turns an inspection-only assignment into a grant."
+    },
+    {
+      "source": "app/oauth2/clients/auth.py",
+      "line": 69,
+      "destination": "70",
+      "status": "unreachable under current invariants",
+      "proof": "For enabled authorization_code and client_credentials requests the grant dependency returns a ClientAuth or raises. The typed grant form rejects missing or unsupported grant types and the router rejects disabled grants before reload. Device polling validates the client before polling. Refresh now rejects a missing client before family lookup. Revocation and introspection use separate authentication dependencies and never call this helper.",
+      "resolution": "Keep the optional helper contract and verify missing client handling through all four token grants."
     }
   ]
 }

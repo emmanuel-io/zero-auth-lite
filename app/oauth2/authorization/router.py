@@ -24,7 +24,10 @@ from app.oauth2.authorization.http import (
     authorization_response,
     map_authorization_error,
 )
-from app.oauth2.authorization.request import AuthorizationRequestInput
+from app.oauth2.authorization.request import (
+    AuthorizationRequestInput,
+    ValidatedAuthorizationRequest,
+)
 from app.oauth2.authorization.result import (
     AuthorizationConsentPage,
     AuthorizationRedirect,
@@ -50,6 +53,7 @@ def _authorization_request_input(
         code_challenge=params.code_challenge,
         code_challenge_method=params.code_challenge_method,
         scope=params.scope,
+        resource=params.resource,
         state=params.state,
         nonce=params.nonce,
     )
@@ -110,7 +114,7 @@ async def _handle_authorization_request(
         if settings.ui.oauth2_interaction_is_disabled:
             return authorization_service.deny_interaction(validated)
         transaction_id = await _create_authorization_transaction(
-            request_input=request_input,
+            validated=validated,
             authorization_service=authorization_service,
             transaction_service=transaction_service,
             user_ctx=None,
@@ -132,7 +136,7 @@ async def _handle_authorization_request(
         if settings.ui.oauth2_interaction_is_disabled:
             return authorization_service.deny_interaction(validated)
         transaction_id = await _create_authorization_transaction(
-            request_input=request_input,
+            validated=validated,
             authorization_service=authorization_service,
             transaction_service=transaction_service,
             user_ctx=user_ctx,
@@ -151,12 +155,13 @@ async def _handle_authorization_request(
 
 async def _create_authorization_transaction(
     *,
-    request_input: AuthorizationRequestInput,
+    validated: ValidatedAuthorizationRequest,
     authorization_service: AuthorizationRequestServiceDep,
     transaction_service: AuthorizationTransactionServiceDep,
     user_ctx: CurrentBrowserUserContextDep | None,
 ) -> str:
     """Persist trusted browser interaction state behind an opaque handle."""
+    request_input = validated.request
     transaction_id = create_authorization_transaction_id()
     await transaction_service.create(
         data=AuthorizationTransactionCreateDTO(
@@ -167,7 +172,8 @@ async def _create_authorization_transaction(
                 ),
             ),
             response_type=request_input.response_type,
-            client_id=request_input.client_id,
+            resource_id=validated.resource.id if validated.resource else None,
+            client_id=validated.client.client_id,
             redirect_uri=request_input.redirect_uri,
             scope=request_input.scope,
             state=request_input.state,
@@ -227,6 +233,7 @@ async def authorize_decision(
             code_challenge=request_input.code_challenge,
             code_challenge_method=request_input.code_challenge_method,
             consent=decision.decision,
+            stored_resource_id=transaction.resource_id,
         )
     except ValueError as exc:
         raise map_authorization_error(exc) from exc

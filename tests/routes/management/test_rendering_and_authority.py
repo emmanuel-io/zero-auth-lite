@@ -214,9 +214,24 @@ async def test_oauth2_client_form_validates_organization_id_lines_in_dto(
 
 @pytest.mark.asyncio
 @pytest.mark.negative
+@pytest.mark.parametrize(
+    ("callback", "message"),
+    [
+        (
+            "https://client.example/callback#fragment",
+            "Redirect URIs must not contain a fragment.",
+        ),
+        (
+            "https://client.example/callback?%69ss=old",
+            "Redirect URIs must leave OAuth2 response parameters to the server.",
+        ),
+    ],
+)
 async def test_oauth2_client_form_rejects_unsafe_redirect_uri(
     client: httpx.AsyncClient,
     verified_user_credentials: UserCredentials,
+    callback: str,
+    message: str,
 ) -> None:
     """Apply the canonical redirect URI policy to the HTML adapter."""
     await login_browser(client, verified_user_credentials)
@@ -227,7 +242,7 @@ async def test_oauth2_client_form_rejects_unsafe_redirect_uri(
         data={
             "name": "Unsafe client",
             "grant_types": "authorization_code",
-            "redirect_uris": "https://client.example/callback#fragment",
+            "redirect_uris": callback,
             "user_organization_access": "unrestricted",
             "csrf_token": _csrf(client_page),
         },
@@ -236,7 +251,7 @@ async def test_oauth2_client_form_rejects_unsafe_redirect_uri(
 
     assert response.status_code == status.HTTP_400_BAD_REQUEST
     assert response.headers["content-type"].startswith("text/html")
-    assert "Redirect URIs must not contain a fragment." in response.text
+    assert message in response.text
 
 
 @pytest.mark.asyncio

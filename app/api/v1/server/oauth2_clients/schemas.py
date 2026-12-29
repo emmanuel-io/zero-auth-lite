@@ -3,7 +3,7 @@
 from typing import Annotated
 
 from fastapi import Query
-from pydantic import BaseModel, ConfigDict, Field, field_validator, HttpUrl, UUID4
+from pydantic import BaseModel, ConfigDict, Field, field_validator, UUID4
 
 from app.api.schemas import DEFAULT_PAGE_LIMIT_MAX
 from app.oauth2.clients.access import (
@@ -17,7 +17,13 @@ from app.oauth2.scopes import ScopeName
 from app.oauth2.specs import OAuth2Specs
 
 
-RedirectUri = Annotated[HttpUrl, Field(max_length=OAuth2Specs.REDIRECT_URI_LENGTH_MAX)]
+RedirectUri = Annotated[
+    str,
+    Field(
+        max_length=OAuth2Specs.REDIRECT_URI_LENGTH_MAX,
+        json_schema_extra={"format": "uri"},
+    ),
+]
 
 
 def reject_duplicates[T](values: list[T]) -> list[T]:
@@ -70,7 +76,7 @@ class OAuth2ClientCreateRequest(BaseModel):
 
     @field_validator("redirect_uris")
     @classmethod
-    def validate_redirect_uris(cls, value: list[HttpUrl]) -> list[HttpUrl]:
+    def validate_redirect_uris(cls, value: list[str]) -> list[str]:
         """Validate registered redirect URIs."""
         return validate_redirect_uris(value)
 
@@ -96,7 +102,7 @@ class OAuth2ClientReplaceRequest(BaseModel):
 
     @field_validator("redirect_uris")
     @classmethod
-    def validate_redirect_uris(cls, value: list[HttpUrl]) -> list[HttpUrl]:
+    def validate_redirect_uris(cls, value: list[str]) -> list[str]:
         """Validate registered redirect URIs."""
         return validate_redirect_uris(value)
 

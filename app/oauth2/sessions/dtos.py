@@ -21,6 +21,7 @@ class OAuth2SessionReadDTO:
     created_at: datetime
     updated_at: datetime
     ended_at: datetime | None = None
+    resource_id: int | None = None
 
     def is_active(self) -> bool:
         """Return whether the authorization session has not been ended."""

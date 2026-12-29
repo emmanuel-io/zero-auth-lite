@@ -47,6 +47,7 @@
                 <small>{{ session.id }}</small>
               </td>
               <td>{{ session.grant_type }}<br>
+                {% if session.resource %}<code>{{ session.resource }}</code><br>{% endif %}
                 <small>{{ session.scopes|join(' ') }}</small>
               </td>
               <td>{{ session.user_id or 'Machine' }}</td>

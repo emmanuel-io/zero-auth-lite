@@ -8,6 +8,10 @@ from fastapi import FastAPI, status
 
 from tests.fixtures.auth import login_browser, UserCredentials
 from tests.identifiers import UUID4_PATTERN
+from tests.routes.api.v1.server.oauth2_client_helpers import (
+    create_public_client,
+    operator_auth_headers,
+)
 from tests.routes.management.helpers import with_external_management_presentation
 
 
@@ -355,3 +359,59 @@ async def test_operator_other_organization_session_actions_return_to_overview(
     assert response.status_code == status.HTTP_303_SEE_OTHER
     assert response.headers["location"].startswith(f"{overview_url}?notice=")
     assert (await client.get("/management/operator")).status_code == status.HTTP_200_OK
+
+
+@pytest.mark.asyncio
+async def test_operator_manages_resource_permissions(
+    client: httpx.AsyncClient, verified_user_credentials: UserCredentials
+) -> None:
+    """Save a resource and a client permission through the HTMX forms."""
+    headers = await operator_auth_headers(client, verified_user_credentials)
+    created = await create_public_client(client, headers)
+    client_id = created.json()["client_id"]
+    registry = "/management/operator/oauth2/resources"
+    path = f"/management/operator/oauth2/clients/{client_id}/resources"
+    page = await client.get(registry)
+    result = await client.post(
+        registry,
+        data={
+            "csrf_token": _csrf(page),
+            "uri": "https://api.example/data",
+            "scopes": "read write",
+            "is_active": "true",
+        },
+        headers={"Origin": TEST_ORIGIN, "HX-Request": "true"},
+    )
+    assert result.headers["HX-Redirect"] == registry
+    page = await client.get(registry)
+    resource_id = re.search(rf"<code>({UUID4_PATTERN})</code>", page.text)
+    assert resource_id is not None
+    permissions = await client.get(path)
+    result = await client.post(
+        path,
+        data={
+            "csrf_token": _csrf(permissions),
+            "resource_policy": "resource_bound",
+            "grants": f"{resource_id.group(1)} read",
+        },
+        headers={"Origin": TEST_ORIGIN, "HX-Request": "true"},
+    )
+    assert result.headers["HX-Redirect"] == path
+    assert f"{resource_id.group(1)} read" in (await client.get(path)).text
+    for name in ("grants", "inspectors"):
+        duplicate = await client.post(
+            path,
+            data={
+                "csrf_token": _csrf(permissions),
+                "resource_policy": "resource_bound",
+                name: f"{resource_id.group(1)}\n{resource_id.group(1)}",
+            },
+            headers={"Origin": TEST_ORIGIN},
+        )
+        assert duplicate.status_code == status.HTTP_400_BAD_REQUEST
+    result = await client.post(
+        f"{registry}/{resource_id.group(1)}",
+        data={"csrf_token": _csrf(page), "scopes": "read"},
+        headers={"Origin": TEST_ORIGIN},
+    )
+    assert result.status_code == status.HTTP_303_SEE_OTHER
