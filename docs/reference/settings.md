@@ -116,6 +116,9 @@ OAuth2-interaction presentation requires these adapters. The authenticated
 | `ZA_MCP_SERVER__INSPECTOR_CLIENT_ID` | unset | Public UUID of the confidential client authorized to inspect access tokens for the MCP resource. |
 | `ZA_MCP_SERVER__INSPECTOR_CLIENT_SECRET` | unset | Secret for that inspector. Supply it through private runtime configuration. |
 | `ZA_MCP_SERVER__CA_FILE` | unset | Optional PEM trust bundle for HTTPS discovery and introspection. The default uses system trust. |
+| `ZA_MCP_SERVER__DEMO_ENABLED` | `false` | Provision a disposable public demo at startup. Also requires MCP activation, built-in registration and consent, captured mail and its shared reader. |
+| `ZA_MCP_SERVER__DEMO_CLIENT_ID` | unset | Stable UUID4 for the public authorization-code client. Use a different UUID4 for the inspector. |
+| `ZA_MCP_SERVER__DEMO_REDIRECT_URIS` | `[]` | JSON array of exact OAuth callback URLs. Demo mode requires at least one and rejects wildcards and duplicates. |
 
 Set `MCP_SERVER_ENABLED=true` to activate the experimental server in the
 standard standalone image. Python installations can install the `mcp`
@@ -123,12 +126,19 @@ extra. The disabled server requires no MCP credentials or dependencies.
 Activation requires an HTTPS issuer, authorization code support, SQL echo
 disabled and an application log level above DEBUG.
 
-The resource URI is the issuer's HTTPS origin followed by `/mcp`. Register
+The resource URI is the issuer's HTTPS origin followed by `/mcp`. In normal mode, register
 it in the operator interface and assign `profile:read` and `profile:write`
 as needed. Resource and client policy changes take effect on the next
 request. A missing registration or inspector returns 503 at `/mcp`
 while the operator interface stays available. Restart to change activation
 or inspector credentials.
+
+For the disposable demo, configure both client IDs, the private inspector
+secret and the exact callback list before startup. The server verifies an
+existing demo installation and stops on a conflict. Each database reset
+invalidates users, sessions and tokens. Keeping the public client ID and
+callbacks stable lets visitors reconnect with the same client configuration.
+See the [public demo setup](https://github.com/emmanuel-io/zero-auth-lite/blob/main/examples/mcp/embedded/README.md#disposable-public-demo).
 
 ## Browser Presentation And Navigation
 

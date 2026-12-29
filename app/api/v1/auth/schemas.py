@@ -20,7 +20,7 @@ class EmailRequest(BaseModel):
 
 
 class RegisterRequest(BaseModel):
-    """Request to create an organization and its initial administrator."""
+    """Request to register an initial administrator or an MCP demo member."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -32,12 +32,13 @@ class RegisterRequest(BaseModel):
     first_name: Annotated[UserFirstName, Field(description="User first name.")] = ""
     last_name: Annotated[UserLastName, Field(description="User last name.")] = ""
     organization_name: Annotated[
-        OrganizationName, Field(description="User organization name.")
+        OrganizationName,
+        Field(description="Organization name. The MCP demo uses its own organization."),
     ]
 
 
 class RegistrationResponse(BaseModel):
-    """Public result of organization and initial-user registration."""
+    """Public result of self-registration."""
 
     public_id: UUID4 = Field(serialization_alias="id")
     organization_public_id: UUID4 = Field(serialization_alias="organization_id")

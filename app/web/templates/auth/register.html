@@ -4,16 +4,24 @@
   <header class="auth-header">
     <p class="eyebrow">Create an account</p>
     <h1 id="page-title">Register</h1>
-    <p class="muted">Create an organization and become its first administrator. Verify your email before signing in.</p>
+    {% if mcp_demo %}
+      <p class="muted">Join the MCP demo as a member. Use a disposable email address, a unique password and fictional profile details. Anyone can read the verification and password reset links in the shared inbox.</p>
+    {% else %}
+      <p class="muted">Create an organization and become its first administrator. Verify your email before signing in.</p>
+    {% endif %}
   </header>
   {% if show_mail_reader_ui %}<p class="field-hint workflow-hint">After registering, open <a href="/mail/">Captured mail</a> to verify your test email address. This inbox is shared with everyone who can access it; no emails are delivered externally.</p>{% endif %}
   {% if error %}<div class="alert" role="alert">{{ error }}</div>{% endif %}
   <form class="form-stack" method="post" action="/register">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    {% if mcp_demo %}
+    <input type="hidden" name="organization_name" value="MCP Demo">
+    {% else %}
     <div class="field">
       <label for="organization_name">Organization name</label>
       <input id="organization_name" name="organization_name" autocomplete="organization" value="{{ organization_name }}" maxlength="{{ form_constraints.organization_name_max }}" required>
     </div>
+    {% endif %}
     <div class="field">
       <label for="first_name">First name</label>
       <input id="first_name" name="first_name" value="{{ first_name }}" autocomplete="given-name" maxlength="{{ form_constraints.first_name_max }}">

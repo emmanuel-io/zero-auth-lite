@@ -2,6 +2,7 @@
 
 from logging import getLogger
 from typing import TYPE_CHECKING
+from uuid import UUID
 
 from sqlalchemy import insert
 from sqlalchemy.exc import IntegrityError
@@ -59,16 +60,7 @@ class OAuth2ClientRegistrationService(OAuth2ClientManagementSupport):
     ) -> OAuth2ClientCreateResultDTO:
         """Create a global OAuth2 client."""
         require_operator(operator_ctx)
-        self.policy.validate(
-            grant_types=dto.grant_types,
-            redirect_uris=dto.redirect_uris or [],
-            is_confidential=dto.is_confidential,
-            requires_consent=dto.requires_consent,
-        )
-        validate_user_organization_policy(
-            mode=dto.user_organization_access,
-            organization_ids=dto.user_organization_ids,
-        )
+        self._validate(dto)
         raw_secret = generate_oauth2_client_secret() if dto.is_confidential else None
         if raw_secret is not None:
             # This entry point discards incidental session activity before hashing.
@@ -79,10 +71,63 @@ class OAuth2ClientRegistrationService(OAuth2ClientManagementSupport):
             if raw_secret
             else None
         )
+        client = await self._insert_client(
+            dto, client_id=generate_oauth2_client_id(), hashed_secret=hashed_secret
+        )
+        logger.info(
+            (
+                "event=oauth2_client_created outcome=attempted client_id=%s "
+                "subject_id=%s confidential=%s active=%s grant_types=%s"
+            ),
+            client.client_id,
+            str(operator_ctx.user_public_id)
+            if operator_ctx.user_public_id
+            else "unknown",
+            client.is_confidential,
+            client.is_active,
+            ",".join(client.grant_types),
+        )
+        await self.db_session.flush()
+        return OAuth2ClientCreateResultDTO(client=client, client_secret=raw_secret)
+
+    async def register_client(
+        self,
+        dto: OAuth2ClientRegistrationDTO,
+        *,
+        client_id: UUID,
+        hashed_secret: str | None,
+    ) -> OAuth2ClientReadDTO:
+        """Insert a new registration for an authorized operator or offline bootstrap."""
+        self._validate(dto)
+        return await self._insert_client(
+            dto, client_id=client_id, hashed_secret=hashed_secret
+        )
+
+    def _validate(self, dto: OAuth2ClientRegistrationDTO) -> None:
+        """Check registration before spending time hashing credentials."""
+        self.policy.validate(
+            grant_types=dto.grant_types,
+            redirect_uris=dto.redirect_uris or [],
+            is_confidential=dto.is_confidential,
+            requires_consent=dto.requires_consent,
+        )
+        validate_user_organization_policy(
+            mode=dto.user_organization_access,
+            organization_ids=dto.user_organization_ids,
+        )
+
+    async def _insert_client(
+        self,
+        dto: OAuth2ClientRegistrationDTO,
+        *,
+        client_id: UUID,
+        hashed_secret: str | None,
+    ) -> OAuth2ClientReadDTO:
+        """Persist a validated registration and its initial organization access."""
         organizations = await self._resolve_organizations(dto.user_organization_ids)
         try:
             data = OAuth2ClientPersistenceCreateDTO(
-                client_id=generate_oauth2_client_id(),
+                client_id=client_id,
                 client_secret=hashed_secret,
                 **dto.model_dump(exclude={"user_organization_ids"}),
             )
@@ -102,18 +147,4 @@ class OAuth2ClientRegistrationService(OAuth2ClientManagementSupport):
         except IntegrityError as exc:
             raise OAuth2ClientConflictError from exc
 
-        logger.info(
-            (
-                "event=oauth2_client_created outcome=attempted client_id=%s "
-                "subject_id=%s confidential=%s active=%s grant_types=%s"
-            ),
-            client.client_id,
-            str(operator_ctx.user_public_id)
-            if operator_ctx.user_public_id
-            else "unknown",
-            client.is_confidential,
-            client.is_active,
-            ",".join(client.grant_types),
-        )
-        await self.db_session.flush()
-        return OAuth2ClientCreateResultDTO(client=client, client_secret=raw_secret)
+        return client

@@ -134,7 +134,13 @@ class MCPTransport:
         user = await verify(
             match[1], self.settings.oauth2.issuer, self.resource, inspector
         )
-        if user is None:
+        if user is None or (
+            inspector.demo_enabled
+            and (
+                user.client_id != inspector.demo_client_id
+                or user.organization != self.app.state.demo_organization_id
+            )
+        ):
             return self.challenge(READ.value, "invalid_token")
         return user
 
@@ -179,6 +185,7 @@ class MCPTransport:
 def register_mcp_server(app: FastAPI, settings: Settings) -> None:
     """Expose the exact ASGI paths and share the SDK lifespan with FastAPI."""
     transport = MCPTransport(app, settings)
+    app.state.mcp_resource = transport.resource
     app.state.mcp_server = transport.sdk
     app.router.routes.append(Route(PATH, endpoint=transport))
     app.router.routes.append(Route(METADATA, endpoint=transport.metadata))

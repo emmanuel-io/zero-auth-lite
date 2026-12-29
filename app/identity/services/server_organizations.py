@@ -58,19 +58,7 @@ class ServerOrganizationsService:
     async def create(self, *, dto: OrganizationCreateDTO) -> OrganizationReadDTO:
         """Create an organization through the operator boundary."""
         self._require_actor()
-        try:
-            async with self.db_session.begin_nested():
-                row = (
-                    await self.db_session.execute(
-                        insert(OrganizationDB)
-                        .values(**dto.model_dump())
-                        .returning(OrganizationDB)
-                    )
-                ).scalar_one()
-                await self.db_session.flush()
-        except IntegrityError as exc:
-            raise map_integrity_error(exc) from exc
-        return OrganizationReadDTO.model_validate(row)
+        return await create_organization(self.db_session, dto)
 
     async def get(self, *, organization_id: UUID) -> OrganizationReadDTO:
         """Retrieve an organization by public ID."""
@@ -101,3 +89,22 @@ class ServerOrganizationsService:
         if row is None:
             raise ObjectNotFoundError
         return row
+
+
+async def create_organization(
+    db_session: AsyncSession, dto: OrganizationCreateDTO
+) -> OrganizationReadDTO:
+    """Insert a validated organization for server administration or bootstrap."""
+    try:
+        async with db_session.begin_nested():
+            row = (
+                await db_session.execute(
+                    insert(OrganizationDB)
+                    .values(**dto.model_dump())
+                    .returning(OrganizationDB)
+                )
+            ).scalar_one()
+            await db_session.flush()
+    except IntegrityError as exc:
+        raise map_integrity_error(exc) from exc
+    return OrganizationReadDTO.model_validate(row)

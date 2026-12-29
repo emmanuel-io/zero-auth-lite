@@ -19,6 +19,14 @@ async def landing_page(
     return render_page(
         request,
         "landing.html",
+        demo_client_id=(
+            settings.mcp_server.demo_client_id
+            if settings.mcp_server.demo_enabled
+            else None
+        ),
+        demo_resource=(
+            request.app.state.mcp_resource if settings.mcp_server.demo_enabled else None
+        ),
         sign_in_url=(
             management_authentication_entry_url(settings)
             if settings.browser_session.enabled

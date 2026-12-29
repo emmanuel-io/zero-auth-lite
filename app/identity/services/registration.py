@@ -1,6 +1,8 @@
 """Self-registration lifecycle for the canonical identity server."""
 
-from sqlalchemy import insert
+from uuid import UUID
+
+from sqlalchemy import insert, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -21,7 +23,7 @@ from app.password.protocols import PasswordHasherProtocol
 
 
 class RegistrationService:
-    """Create the first user and organization for a self-registration request."""
+    """Register an organization administrator or a disposable demo member."""
 
     def __init__(
         self,
@@ -29,16 +31,18 @@ class RegistrationService:
         db_session: AsyncSession,
         notification_publisher: NotificationPublisher,
         password_hasher: PasswordHasherProtocol,
+        demo_organization_id: UUID | None = None,
     ) -> None:
         """Initialize request persistence, notifications, and password hashing."""
         self.db_session = db_session
         self.notification_publisher = notification_publisher
         self.password_hasher = password_hasher
+        self.demo_organization_id = demo_organization_id
 
     async def register(
         self, *, registration: RegistrationCreateDTO
     ) -> RegisteredUserDTO:
-        """Create an organization and its initial administrator identity.
+        """Create an identity and request verification for its email address.
 
         Raises:
             ObjectAlreadyExistsError: If the email is already owned or reserved.
@@ -52,13 +56,24 @@ class RegistrationService:
             raise ObjectAlreadyExistsError
         try:
             async with self.db_session.begin_nested():
-                organization = (
-                    await self.db_session.execute(
-                        insert(OrganizationDB)
-                        .values(name=registration.organization_name)
-                        .returning(OrganizationDB)
-                    )
-                ).scalar_one()
+                if self.demo_organization_id is None:
+                    organization = (
+                        await self.db_session.execute(
+                            insert(OrganizationDB)
+                            .values(name=registration.organization_name)
+                            .returning(OrganizationDB)
+                        )
+                    ).scalar_one()
+                    role = OrganizationMembershipRole.ADMIN
+                else:
+                    organization = (
+                        await self.db_session.execute(
+                            select(OrganizationDB).where(
+                                OrganizationDB.public_id == self.demo_organization_id
+                            )
+                        )
+                    ).scalar_one()
+                    role = OrganizationMembershipRole.MEMBER
                 user, _membership, user_email = await create_user_identity(
                     self.db_session,
                     command=UserCreateCommand(
@@ -68,7 +83,7 @@ class RegistrationService:
                         password=registration.password,
                         first_name=registration.first_name,
                         last_name=registration.last_name,
-                        role=OrganizationMembershipRole.ADMIN,
+                        role=role,
                     ),
                     hashed_password=password_hash,
                 )
@@ -82,7 +97,7 @@ class RegistrationService:
             first_name=user.first_name,
             last_name=user.last_name,
             is_active=user.is_active,
-            role=OrganizationMembershipRole.ADMIN,
+            role=role,
             email_verified=user.email_verified,
         )
         await self.notification_publisher.publish(

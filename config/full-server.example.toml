@@ -14,6 +14,9 @@
 # Use private runtime credentials for the dedicated resource inspector.
 # inspector_client_id = "00000000-0000-4000-8000-000000000000"
 # inspector_client_secret = ""
+# demo_enabled = false
+# demo_client_id = "00000000-0000-4000-8000-000000000001"
+# demo_redirect_uris = []
 # ca_file = "/run/secrets/issuer-ca.pem"
 
 [app]

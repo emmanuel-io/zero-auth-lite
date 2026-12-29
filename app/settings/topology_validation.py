@@ -11,6 +11,21 @@ if TYPE_CHECKING:
 
 def validate_feature_topology(settings: Settings) -> None:
     """Reject incompatible authentication and presentation capabilities."""
+    if settings.mcp_server.demo_enabled and not (
+        settings.mcp_server_enabled
+        and settings.oauth2.authorization_code_enabled
+        and settings.oauth2.client_credentials_enabled
+        and settings.identity_workflow.registration_enabled
+        and settings.ui.identity_workflow_is_builtin
+        and settings.ui.oauth2_interaction_is_builtin
+        and settings.ui.mail_reader_enabled
+        and settings.mail.provider == "capture"
+    ):
+        msg = (
+            "MCP demo requires the MCP Server, authorization code and client "
+            "credentials, built-in registration and consent, and captured mail."
+        )
+        raise ValueError(msg)
     if settings.ui.mail_reader_enabled and not (
         settings.mail.enabled and settings.mail.provider == "capture"
     ):

@@ -1646,6 +1646,7 @@ def test_retained_derivation_secrets_are_immutable_startup_values() -> None:
     [
         {"app": {"unknown": True}},
         {"api": {"unknown": True}},
+        {"mcp_server": {"unknown": True}},
         {"identity_workflow": {"unknown": True}},
         {"identity_workflow": {"email": {"unknown": True}}},
         {"identity_workflow": {"workflow_tokens": {"unknown": True}}},
@@ -1677,8 +1678,12 @@ def test_every_settings_section_rejects_unknown_fields(
     settings: dict[str, object],
 ) -> None:
     """Reject configuration typos at every nested settings boundary."""
-    with pytest.raises(ValidationError, match="unknown"):
+    with pytest.raises(ValidationError) as error:
         Settings.model_validate(settings)
+    assert any(
+        detail["type"] == "extra_forbidden"
+        for detail in error.value.errors(include_input=False)
+    )
 
 
 def test_deployment_capture_requires_no_smtp_but_preserves_security() -> None:

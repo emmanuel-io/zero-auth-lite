@@ -1,5 +1,26 @@
 # ZeroAuthLite changelog
 
+## 0.3.0-rc.2
+
+This prerelease adds opt-in provisioning for a disposable MCP demo in the
+standard standalone image. The MCP Server remains experimental. Local tests
+exercise the visitor flow through both profile tools. Real ChatGPT connections
+remain unverified.
+
+- Set `MCP_SERVER_ENABLED=true` and `ZA_MCP_SERVER__DEMO_ENABLED=true` with
+  the [demo configuration](https://github.com/emmanuel-io/zero-auth-lite/blob/v0.3.0-rc.2/examples/mcp/embedded/README.md#disposable-public-demo).
+  Startup registers the protected resource, a confidential inspector and
+  a public authorization-code client with PKCE S256 and exact callbacks.
+  An existing installation must match the configured credentials and policy.
+- Visitors join one organization as members and verify their accounts through
+  the shared capture inbox. Use fictional details and disposable passwords.
+  A database reset invalidates users, sessions and tokens. The configured
+  public client ID survives the reset.
+- The Alembic head remains `20261228_0003`. The standard image supports
+  Linux AMD64 and ARM64. For a regular installation, follow the
+  [standalone quickstart](https://github.com/emmanuel-io/zero-auth-lite/blob/v0.3.0-rc.2/README.md#standalone-docker-quickstart)
+  with `ghcr.io/emmanuel-io/zero-auth-lite:0.3.0-rc.2`.
+
 ## 0.3.0-rc.1
 
 This prerelease adds OAuth2 protected resources and an experimental MCP Server

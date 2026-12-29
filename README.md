@@ -23,6 +23,8 @@ before deployment.
 The experimental [MCP Server](examples/mcp/embedded/README.md) is disabled
 by default. The standalone image supports runtime activation through
 `MCP_SERVER_ENABLED` and the existing OAuth administration interface.
+The [disposable public demo](examples/mcp/embedded/README.md#disposable-public-demo)
+can also provision the MCP clients and resource at startup on ephemeral SQLite.
 
 ## Standalone Docker quickstart
 

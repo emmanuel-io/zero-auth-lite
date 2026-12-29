@@ -112,6 +112,7 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(
         env_prefix="ZA_",
         env_nested_delimiter="__",
+        hide_input_in_errors=True,
         extra="forbid",
         frozen=True,
         nested_model_default_partial_update=True,

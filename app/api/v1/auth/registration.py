@@ -1,4 +1,4 @@
-"""Organization and initial-user registration HTTP routes."""
+"""Public registration HTTP routes."""
 
 from app.api.v1.auth.schemas import (
     RegisterRequest,
@@ -12,7 +12,7 @@ async def register_user(
     payload: RegisterRequest,
     registration_service: RegistrationServiceDep,
 ) -> RegistrationResponse:
-    """Register an organization and its initial user through the identity lifecycle."""
+    """Register an organization administrator or a member of the MCP demo."""
     registration = RegistrationCreateDTO(
         email=payload.email,
         password=payload.password,
