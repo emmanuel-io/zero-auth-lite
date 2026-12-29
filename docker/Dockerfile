@@ -36,6 +36,14 @@ ENV ZA_RUNTIME_DIR=/run/zero-auth-lite
 
 CMD ["python", "-m", "app.standalone"]
 
+FROM standalone AS mcp-demo
+USER root
+RUN uv sync --frozen --no-default-groups --group mcp-demo --no-install-project --compile-bytecode
+COPY examples/mcp/demo ./demo
+COPY examples/mcp/embedded ./embedded
+USER 10001:10001
+CMD ["/usr/bin/tini", "--", "python", "-m", "embedded"]
+
 # Keep the web server as the default target for Compose and ordinary builds.
 FROM base AS server
 

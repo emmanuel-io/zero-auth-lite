@@ -63,7 +63,7 @@ def _prepare_directories(settings: Settings) -> None:
                 pass
 
 
-def _run(supervisor: Supervisor, *, port: int) -> int:
+def _run(supervisor: Supervisor, *, port: int, web_module: str) -> int:
     """Validate before migration, then reuse the existing application commands."""
     settings, generated_path = load_standalone_settings()
     configure_logging(settings.app.log_level)
@@ -100,7 +100,7 @@ def _run(supervisor: Supervisor, *, port: int) -> int:
         [
             sys.executable,
             "-m",
-            "app.standalone.web",
+            web_module,
             "--port",
             str(port),
             "--shutdown-seconds",
@@ -112,7 +112,9 @@ def _run(supervisor: Supervisor, *, port: int) -> int:
     return supervisor.wait_for_application()
 
 
-def main(argv: Sequence[str] | None = None) -> int:
+def main(
+    argv: Sequence[str] | None = None, *, web_module: str = "app.standalone.web"
+) -> int:
     """Validate settings and own process signals throughout initialization."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--port", type=_port, default=os.environ.get("PORT", "8000"))
@@ -124,7 +126,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     }
     result = 1
     try:
-        result = _run(supervisor, port=args.port)
+        result = _run(supervisor, port=args.port, web_module=web_module)
     except InitializationError as exc:
         sys.stderr.write(f"Standalone startup failed. {exc}\n")
     except Exception as exc:  # noqa: BLE001

@@ -95,6 +95,7 @@ class Principal:
     subject: str
     organization: str
     scopes: frozenset[str]
+    client_id: str
 
 
 def _identifier(value: object) -> str:
@@ -111,7 +112,7 @@ def principal(claims: dict, settings: Settings, now: float) -> Principal:
         raise ValueError("Invalid expiry")
     if claims.get("principal_type", "user") != "user":
         raise ValueError("Expected user authority")
-    _identifier(claims["client_id"])
+    client_id = _identifier(claims["client_id"])
     if settings.mode == "online" and (
         claims["active"] is not True
         or claims["resource"] != settings.resource
@@ -130,6 +131,7 @@ def principal(claims: dict, settings: Settings, now: float) -> Principal:
         _identifier(claims["sub"]),
         _identifier(claims["organization"]),
         frozenset(scope.split()),
+        client_id,
     )
 
 
