@@ -33,6 +33,15 @@ authorization request can receive `invalid_target` through its callback.
 At the token endpoint, a target mismatch leaves a valid code or current
 refresh token usable for the original resource.
 
+## MCP registration errors
+
+The optional JSON registration endpoint uses HTTP 400 for malformed requests
+(`invalid_request`), duplicate or unapproved callbacks (`invalid_redirect_uri`)
+and unsupported grants, authentication methods or scopes
+(`invalid_client_metadata`). A missing organization, unavailable resource or
+full registry returns `503 temporarily_unavailable`. Registration errors
+stay at the endpoint and never redirect to a submitted callback.
+
 ## Endpoint Errors
 
 The token endpoint uses `invalid_client`, `invalid_grant`,

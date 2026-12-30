@@ -33,6 +33,8 @@ def test_protocol_error_codes_keep_the_public_vocabulary() -> None:
     assert [code.value for code in OAuth2ErrorCode] == [
         "invalid_request",
         "invalid_client",
+        "invalid_client_metadata",
+        "invalid_redirect_uri",
         "invalid_grant",
         "unauthorized_client",
         "unsupported_grant_type",

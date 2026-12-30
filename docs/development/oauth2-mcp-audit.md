@@ -296,6 +296,12 @@ which identity scopes are allowed for a given client.
 
 ## Proposed implementation sequence
 
+The original audit below describes the 0.2.0 baseline. The 0.3.0 scope
+now includes opt-in dynamic registration for the embedded MCP resource.
+The server issues a UUID and uses the existing registry and assignments.
+Phase 5 URL identifiers and remote document retrieval remain deferred.
+See the [current registration flow](../guides/oauth2-flows.md#dynamic-registration-for-mcp).
+
 Each phase ends with focused HTTP and OpenAPI tests. Keep the changes in
 small commits on this branch. The first release decision should depend on
 the manual-client integration evidence.

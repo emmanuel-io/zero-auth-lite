@@ -22,9 +22,41 @@ class MCPServerSettings(BaseModel):
     inspector_client_id: UUID | None = None
     inspector_client_secret: SecretStr | None = None
     ca_file: Path | None = None
+    dcr_enabled: bool = False
+    dcr_organization_id: UUID4 | None = None
+    dcr_redirect_uris: tuple[str, ...] = ()
     demo_enabled: bool = False
     demo_client_id: UUID4 | None = None
     demo_redirect_uris: tuple[str, ...] = ()
+
+    @property
+    def registration_callbacks(self) -> tuple[str, ...]:
+        """Use the demo allowlist or the dedicated operator configuration."""
+        return self.demo_redirect_uris if self.demo_enabled else self.dcr_redirect_uris
+
+    @model_validator(mode="after")
+    def validate_registration(self) -> Self:
+        """Require an explicit, single organization and exact HTTPS callbacks."""
+        if not self.dcr_enabled:
+            return self
+        if self.demo_enabled:
+            if self.dcr_organization_id or self.dcr_redirect_uris:
+                msg = "Demo DCR uses the demo organization and callback list."
+                raise ValueError(msg)
+        elif not self.dcr_organization_id:
+            msg = "MCP DCR requires one organization outside demo mode."
+            raise ValueError(msg)
+        callbacks = self.registration_callbacks
+        if not callbacks or any(
+            not uri.startswith("https://")
+            or "*" in uri
+            or len(uri) > OAuth2Specs.REDIRECT_URI_LENGTH_MAX
+            for uri in callbacks
+        ):
+            msg = "MCP DCR requires exact HTTPS callbacks without wildcards."
+            raise ValueError(msg)
+        validate_redirect_uris(list(callbacks))
+        return self
 
     @model_validator(mode="after")
     def validate_demo(self) -> Self:

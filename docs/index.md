@@ -99,6 +99,6 @@ see [security](operations/security.md).
 SAML, SCIM, LDAP, social login, provider federation, enterprise IAM administration,
 and Kubernetes deployment templates are outside the scope. Unsupported
 OAuth2/OIDC features include the password grant, implicit and hybrid flows,
-dynamic client registration, PAR, JAR, DPoP, and token exchange. See
+PAR, JAR, DPoP, and token exchange. See
 [OAuth2 scope](guides/oauth2-flows.md#supported-subset) and
 [OIDC behavior](guides/openid-connect.md#zeroauthlite-behavior) for the implemented subset.

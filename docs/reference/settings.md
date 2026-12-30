@@ -116,6 +116,9 @@ OAuth2-interaction presentation requires these adapters. The authenticated
 | `ZA_MCP_SERVER__INSPECTOR_CLIENT_ID` | unset | Public UUID of the confidential client authorized to inspect access tokens for the MCP resource. |
 | `ZA_MCP_SERVER__INSPECTOR_CLIENT_SECRET` | unset | Secret for that inspector. Supply it through private runtime configuration. |
 | `ZA_MCP_SERVER__CA_FILE` | unset | Optional PEM trust bundle for HTTPS discovery and introspection. The default uses system trust. |
+| `ZA_MCP_SERVER__DCR_ENABLED` | `false` | Allow public MCP client registration at the OAuth endpoint. Requires MCP and authorization code. |
+| `ZA_MCP_SERVER__DCR_ORGANIZATION_ID` | unset | Single organization UUID4 for dynamic clients outside demo mode. |
+| `ZA_MCP_SERVER__DCR_REDIRECT_URIS` | `[]` | Exact HTTPS callbacks for dynamic clients outside demo mode. The demo uses its own callback list. |
 | `ZA_MCP_SERVER__DEMO_ENABLED` | `false` | Provision a disposable public demo at startup. Also requires MCP activation, built-in registration and consent, captured mail and its shared reader. |
 | `ZA_MCP_SERVER__DEMO_CLIENT_ID` | unset | Stable UUID4 for the public authorization-code client. Use a different UUID4 for the inspector. |
 | `ZA_MCP_SERVER__DEMO_REDIRECT_URIS` | `[]` | JSON array of exact OAuth callback URLs. Demo mode requires at least one and rejects wildcards and duplicates. |

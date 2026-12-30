@@ -113,6 +113,8 @@ def test_openapi_exposes_canonical_oauth2_error_codes(app: FastAPI) -> None:
     assert app.openapi()["components"]["schemas"]["OAuth2ErrorCode"]["enum"] == [
         "invalid_request",
         "invalid_client",
+        "invalid_client_metadata",
+        "invalid_redirect_uri",
         "invalid_grant",
         "unauthorized_client",
         "unsupported_grant_type",

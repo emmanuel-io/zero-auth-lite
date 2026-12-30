@@ -94,6 +94,7 @@ class OAuth2AuthorizationServerMetadata(BaseModel):
     authorization_response_iss_parameter_supported: bool = Field(
         default=False, exclude_if=lambda value: not value
     )
+    registration_endpoint: MetadataUrl | None = None
     authorization_endpoint: MetadataUrl | None = None
     token_endpoint: MetadataUrl | None = None
     revocation_endpoint: MetadataUrl | None = None

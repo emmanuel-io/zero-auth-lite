@@ -137,8 +137,11 @@ class MCPTransport:
         if user is None or (
             inspector.demo_enabled
             and (
-                user.client_id != inspector.demo_client_id
-                or user.organization != self.app.state.demo_organization_id
+                user.organization != self.app.state.demo_organization_id
+                or (
+                    not inspector.dcr_enabled
+                    and user.client_id != inspector.demo_client_id
+                )
             )
         ):
             return self.challenge(READ.value, "invalid_token")

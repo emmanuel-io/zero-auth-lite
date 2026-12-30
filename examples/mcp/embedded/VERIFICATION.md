@@ -60,6 +60,42 @@ accounting for shifted source lines found zero new or regressed gaps.
 The strict 100% branch check still exits with status 1 for the same
 182 historical destinations. The coverage configuration is unchanged.
 
-Real ChatGPT interoperability remains pending an operator deployment.
-The local SDK used a manually registered public PKCE client. No live
-infrastructure was accessed.
+## ChatGPT on the disposable Render demo
+
+The operator reported a successful connection using a predefined public OAuth
+client, an empty client secret, `profile:read` and `profile:write`, with OIDC
+disabled in the ChatGPT connection settings. The deployed image digest and
+commit were unavailable. This is a separate observation from the local lab.
+
+1. ChatGPT authenticated and called `get_my_profile`. It received the first
+   and last names.
+2. After explicit user confirmation, ChatGPT called `update_my_profile`
+   to change the first name.
+3. A subsequent `get_my_profile` returned the changed first name.
+
+Earlier attempts failed with a generic connection message. The OIDC setting
+differed before the successful attempt. The cause remains unknown. The
+observation establishes readback in the running demo. Persistence across
+restart, the exact OAuth exchange, separate scope denials, other users,
+refresh, revocation and reconnection remain unverified in ChatGPT. The
+shared capture inbox and ephemeral SQLite make this a disposable test.
+
+## Dynamic registration trial
+
+The reported manual connection predates DCR. A live DCR result is pending.
+Use a fresh disposable connection with no predefined client ID or secret.
+Select automatic registration and disable OIDC in the ChatGPT connection
+settings for the profile-only trial. Allow the exact callback shown by the
+client. Use both profile scopes. Confirm OAuth discovery advertises the
+registration endpoint and the issuer identification flag.
+
+Record whether the client registers with HTTP 201 and uses that ID for the
+authorization request. Verify the resource, PKCE S256, consent, issuer and
+successful token exchange. Read both names, approve a first-name change,
+and read again. Check the last name is unchanged. Record the observed
+outcome of reconnecting separately. A database reset discards the dynamic
+client. Recreate a connection that keeps using a stale ID.
+
+Keep only sanitized status codes, tool names, scopes, configuration choices
+and equality checks. Omit personal data, IDs, secrets, codes, tokens and
+raw request or response logs.

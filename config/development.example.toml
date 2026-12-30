@@ -13,6 +13,9 @@ default_redirect_url = "http://localhost:8000/"
 # Activation requires HTTPS and a log level above DEBUG.
 # inspector_client_id = "00000000-0000-4000-8000-000000000000"
 # inspector_client_secret = ""
+# dcr_enabled = false
+# dcr_organization_id = "00000000-0000-4000-8000-000000000002"
+# dcr_redirect_uris = []
 # demo_enabled = false
 # demo_client_id = "00000000-0000-4000-8000-000000000001"
 # demo_redirect_uris = []

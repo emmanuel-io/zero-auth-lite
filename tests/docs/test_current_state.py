@@ -3,6 +3,7 @@
 import re
 import tomllib
 from collections.abc import Iterable
+from importlib.util import find_spec
 from pathlib import Path
 
 from app.browser_sessions.settings import BrowserSessionSettings
@@ -11,6 +12,7 @@ from app.main import create_app
 from app.oauth2.settings import OAuth2Settings
 from app.settings.api import APISettings
 from app.settings.identity_workflow import IdentityWorkflowSettings
+from app.settings.mcp_server import MCPServerSettings
 from app.settings.root import Settings
 from app.settings.ui import (
     IdentityWorkflowUIMode,
@@ -207,6 +209,27 @@ def test_route_reference_matches_every_supported_route_contract() -> None:
         for entry in _application_routes(create_app(settings))
     }
 
+    optional = {
+        ("GET", "/.well-known/oauth-protected-resource/mcp"),
+        ("POST", "/oauth2/register"),
+    }
+    if find_spec("mcp") is not None:
+        settings = Settings.model_construct(
+            mcp_server_enabled=True,
+            mcp_server=MCPServerSettings(
+                dcr_enabled=True,
+                dcr_organization_id="00000000-0000-4000-8000-000000000002",
+                dcr_redirect_uris=("https://client.example/callback",),
+            ),
+            oauth2=OAuth2Settings().model_copy(
+                update={"issuer": "https://issuer.example"}
+            ),
+        )
+        mounted.update(_application_routes(create_app(settings)))
+        assert optional <= mounted
+    else:
+        assert optional <= documented
+        documented -= optional
     assert documented == mounted
 
 
@@ -217,6 +240,7 @@ def test_route_reference_profiles_cover_conditional_mounting() -> None:
         for settings in _route_settings_variants()
     )
 
+    assert ("POST", "/oauth2/register") not in builtin
     assert ("GET", "/login") in builtin
     assert ("GET", "/consent") in builtin
     mail_routes = {

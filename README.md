@@ -25,6 +25,8 @@ by default. The standalone image supports runtime activation through
 `MCP_SERVER_ENABLED` and the existing OAuth administration interface.
 The [disposable public demo](examples/mcp/embedded/README.md#disposable-public-demo)
 can also provision the MCP clients and resource at startup on ephemeral SQLite.
+[Dynamic registration](examples/mcp/embedded/README.md#optional-dynamic-client-registration)
+is a separate opt-in for public MCP clients with approved callbacks.
 
 ## Standalone Docker quickstart
 
