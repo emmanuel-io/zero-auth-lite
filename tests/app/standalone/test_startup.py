@@ -82,6 +82,11 @@ def test_migrate_start_serve_and_stop(
             output.seek(0)
             log = output.read()
             completed = log.index(b"Migration exited status=0")
+            if pending_upgrade:
+                assert (
+                    log.index(b"Running upgrade 20261201_0002 -> 20261228_0003")
+                    < completed
+                )
             assert completed < log.index(b"Started web process")
             assert completed < log.index(b"Started worker process")
             assert completed < log.index(b"GET /health/ready -> 200")

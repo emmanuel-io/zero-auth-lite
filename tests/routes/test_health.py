@@ -47,24 +47,40 @@ async def test_readiness_returns_ok_for_current_migrated_database(
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("break_revision", "restore_revision"),
+    [
+        (
+            "INSERT INTO alembic_version (version_num) VALUES ('unexpected')",
+            "DELETE FROM alembic_version WHERE version_num = 'unexpected'",
+        ),
+        (
+            "ALTER TABLE alembic_version RENAME TO saved_version",
+            "ALTER TABLE saved_version RENAME TO alembic_version",
+        ),
+        (
+            "ALTER TABLE alembic_version RENAME COLUMN version_num TO saved_revision",
+            "ALTER TABLE alembic_version RENAME COLUMN saved_revision TO version_num",
+        ),
+    ],
+    ids=["extra-head", "missing-table", "unreadable-revision"],
+)
 async def test_readiness_detects_revision_changes_after_startup(
     app: FastAPI,
     client: httpx.AsyncClient,
+    break_revision: str,
+    restore_revision: str,
 ) -> None:
-    """Check the live database again after a revision change and recovery."""
+    """Fail closed on live SQLite changes and recover after restoring the schema."""
     async with app.state.core_engine.begin() as connection:
-        await connection.exec_driver_sql(
-            "INSERT INTO alembic_version (version_num) VALUES ('unexpected')"
-        )
+        await connection.exec_driver_sql(break_revision)
 
     response = await client.get("/health/ready")
     assert response.status_code == status.HTTP_503_SERVICE_UNAVAILABLE
     assert response.json() == {"status": "not_ready"}
 
     async with app.state.core_engine.begin() as connection:
-        await connection.exec_driver_sql(
-            "DELETE FROM alembic_version WHERE version_num = 'unexpected'"
-        )
+        await connection.exec_driver_sql(restore_revision)
 
     assert (await client.get("/health/ready")).status_code == status.HTTP_200_OK
 

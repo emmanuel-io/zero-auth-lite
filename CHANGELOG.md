@@ -14,8 +14,9 @@ remain available.
 - The server binds the client to one organization and the MCP resource.
   Only `profile:read` and `profile:write` are available. Refresh requires
   an explicit request and server support. The registry admits up to 32
-  profile grant assignments including manual clients. Limit registration
-  traffic at the trusted edge.
+  profile grant assignments including manual clients. The disposable demo
+  reserves one for its predefined client. Unused registrations count until
+  removed or reset. External rate limiting is deployment guidance.
 - The [disposable demo](https://github.com/emmanuel-io/zero-auth-lite/blob/v0.3.0-rc.3/examples/mcp/embedded/README.md#disposable-public-demo)
   uses its existing organization and callback list. Its shared inbox
   exposes account links. Use fictional identities and disposable passwords.
@@ -28,6 +29,12 @@ remain available.
   [Live DCR verification](https://github.com/emmanuel-io/zero-auth-lite/blob/v0.3.0-rc.3/examples/mcp/embedded/VERIFICATION.md#dynamic-registration-trial)
   is pending. This profile supports public clients with authentication method
   `none`, without OIDC scopes or URL-based client identification.
+
+Readiness now checks SQLite's live Alembic revisions without logging
+migration setup on every probe. Missing, mismatched or unreadable revisions
+return HTTP 503 until the database recovers. Standalone startup waits for
+a successful migration before launching the web and worker processes.
+Migration progress, failures and readiness transitions remain visible.
 
 Use `ghcr.io/emmanuel-io/zero-auth-lite:0.3.0-rc.3` on Linux AMD64 or ARM64.
 The Alembic head remains `20261228_0003`. Follow the
