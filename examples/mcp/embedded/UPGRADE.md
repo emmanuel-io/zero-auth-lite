@@ -9,7 +9,7 @@ existing public registration policy, mail capture and account flows.
 ## Preflight
 
 Wait for the GitHub prerelease and successful publication of
-`ghcr.io/emmanuel-io/zero-auth-lite:0.3.0-rc.1`. Match its digest to
+`ghcr.io/emmanuel-io/zero-auth-lite:0.3.0-rc.3`. Match its digest to
 the release workflow summary. Use the existing image-backed Render service
 and schedule a maintenance window. A service with a persistent disk has
 downtime during deployment.
@@ -73,7 +73,7 @@ access logs and caching of tool results.
 
 1. In **Environment**, leave MCP unset or stage `MCP_SERVER_ENABLED=false`
    using **Save only**. In **Settings → Image**, edit the image URL to
-   `ghcr.io/emmanuel-io/zero-auth-lite:0.3.0-rc.1` and save. If saving
+   `ghcr.io/emmanuel-io/zero-auth-lite:0.3.0-rc.3` and save. If saving
    does not start a deploy, use **Manual Deploy → Deploy latest reference**
    once. Check the deployed digest against the published version.
 2. The standalone command runs `alembic upgrade head` before the web process
@@ -193,6 +193,11 @@ token and introspection endpoints. If OIDC is enabled, verify its issuer,
 scopes and JWKS separately at the issuer's `/.well-known/openid-configuration`.
 
 ## ChatGPT qualification
+
+For the optional DCR trial, follow the [dynamic registration instructions](README.md#optional-dynamic-client-registration)
+and [verification checklist](VERIFICATION.md#dynamic-registration-trial).
+The steps below use manual registration. For a public demo, use its existing
+callback allowlist and skip the persistent installation procedure.
 
 1. In [ChatGPT Plugins](https://chatgpt.com/plugins), choose **+ → Add custom
    MCP server** in an authorized workspace. Enter a test name and description,

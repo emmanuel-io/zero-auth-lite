@@ -1,5 +1,39 @@
 # ZeroAuthLite changelog
 
+## 0.3.0-rc.3
+
+This prerelease enables a live ChatGPT trial of optional OAuth dynamic
+client registration for the experimental embedded MCP server. The standard
+standalone image keeps MCP and DCR disabled by default. Manual registrations
+remain available.
+
+- Enable `MCP_SERVER_ENABLED=true` and `ZA_MCP_SERVER__DCR_ENABLED=true`.
+  OAuth discovery advertises `/oauth2/register` only with DCR enabled.
+  The public client receives a UUID and no secret. It must use an exact
+  approved HTTPS callback, authorization code with PKCE S256 and consent.
+- The server binds the client to one organization and the MCP resource.
+  Only `profile:read` and `profile:write` are available. Refresh requires
+  an explicit request and server support. The registry admits up to 32
+  profile grant assignments including manual clients. Limit registration
+  traffic at the trusted edge.
+- The [disposable demo](https://github.com/emmanuel-io/zero-auth-lite/blob/v0.3.0-rc.3/examples/mcp/embedded/README.md#disposable-public-demo)
+  uses its existing organization and callback list. Its shared inbox
+  exposes account links. Use fictional identities and disposable passwords.
+  Restart with the same database preserves dynamic registrations. A reset
+  erases them along with accounts and tokens. Recreate a connection that
+  retains an obsolete client ID. The configured manual client ID stays stable.
+- The operator reported a successful ChatGPT profile read, confirmed write
+  and readback with a predefined public client, empty secret, both profile
+  scopes and OIDC disabled in ChatGPT. Earlier failures remain unexplained.
+  [Live DCR verification](https://github.com/emmanuel-io/zero-auth-lite/blob/v0.3.0-rc.3/examples/mcp/embedded/VERIFICATION.md#dynamic-registration-trial)
+  is pending. This profile supports public clients with authentication method
+  `none`, without OIDC scopes or URL-based client identification.
+
+Use `ghcr.io/emmanuel-io/zero-auth-lite:0.3.0-rc.3` on Linux AMD64 or ARM64.
+The Alembic head remains `20261228_0003`. Follow the
+[standalone quickstart](https://github.com/emmanuel-io/zero-auth-lite/blob/v0.3.0-rc.3/README.md#standalone-docker-quickstart)
+for regular installations. The prerelease updates only its versioned image tag.
+
 ## 0.3.0-rc.2
 
 This prerelease adds opt-in provisioning for a disposable MCP demo in the
