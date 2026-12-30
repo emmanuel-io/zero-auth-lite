@@ -17,7 +17,13 @@ from app.db.models.user import UserDB
 from app.identity.organizations.dtos import OrganizationCreateDTO
 from app.identity.services.server_organizations import create_organization
 from app.identity.users.enums import OrganizationMembershipRole
-from app.mcp_server.profile import PERMISSIONS
+from app.mcp_server.registration import (
+    MAX_PROFILE_CLIENTS,
+    profile_policy,
+    PROFILE_SCOPES,
+    public_registration,
+    RegistrationRequest,
+)
 from app.oauth2.clients.access import (
     OAuth2ClientResourcePolicy,
     OAuth2ClientUserOrganizationAccess,
@@ -25,6 +31,7 @@ from app.oauth2.clients.access import (
 from app.oauth2.clients.dtos import OAuth2ClientReadDTO, OAuth2ClientRegistrationDTO
 from app.oauth2.clients.management.policy import OAuth2ClientPolicy
 from app.oauth2.clients.management.registration import OAuth2ClientRegistrationService
+from app.oauth2.errors import OAuth2ProtocolError
 from app.oauth2.grants.types import OAuth2GrantType
 from app.oauth2.resources.dtos import (
     ClientResourceAccess,
@@ -39,7 +46,7 @@ from app.settings.root import Settings
 
 ORGANIZATION_NAME = "MCP Demo"
 CLIENT_COUNT = 2
-SCOPES = list(PERMISSIONS.values())
+SCOPES = list(PROFILE_SCOPES)
 
 
 class DemoConflictError(RuntimeError):
@@ -77,7 +84,14 @@ async def bootstrap_demo(
         password_hasher=hasher,
     )
     async with db.begin():
-        existing = await _existing_demo(db, settings, resources, resource_uri)
+        existing = await _existing_demo(
+            db,
+            settings,
+            resources,
+            resource_uri,
+            inspector_id=inspector_id,
+            public_id=public_id,
+        )
     if existing is not None:
         organization_id, stored_hash = existing
         if not await verify_password(
@@ -96,7 +110,11 @@ async def bootstrap_demo(
             ResourceRegistration(uri=resource_uri, scopes=SCOPES)
         )
         for client_id, registration, policy in _clients(
-            settings, organization.public_id, resource.id
+            inspector_id,
+            public_id,
+            config.demo_redirect_uris,
+            organization.public_id,
+            resource.id,
         ):
             await registrations.register_client(
                 registration,
@@ -107,16 +125,22 @@ async def bootstrap_demo(
     return organization.public_id
 
 
-async def _existing_demo(
+async def _existing_demo(  # noqa: PLR0913
     db: AsyncSession,
     settings: Settings,
     resources: ResourceManagement,
     resource_uri: str,
+    *,
+    inspector_id: UUID,
+    public_id: UUID,
 ) -> tuple[UUID, str] | None:
     """Accept an empty installation or an exact match, including all assignments."""
     organizations = list(await db.scalars(select(OrganizationDB).limit(2)))
     resources_found = list(await db.scalars(select(OAuth2ResourceDB).limit(2)))
-    clients = list(await db.scalars(select(OAuth2ClientDB).limit(CLIENT_COUNT + 1)))
+    max_clients = (
+        MAX_PROFILE_CLIENTS + 1 if settings.mcp_server.dcr_enabled else CLIENT_COUNT
+    )
+    clients = list(await db.scalars(select(OAuth2ClientDB).limit(max_clients + 1)))
     if not organizations and not resources_found and not clients:
         if await db.scalar(select(UserDB.id).limit(1)) is not None:
             raise DemoConflictError
@@ -125,7 +149,7 @@ async def _existing_demo(
     if (
         len(organizations) != 1
         or len(resources_found) != 1
-        or len(clients) != CLIENT_COUNT
+        or not CLIENT_COUNT <= len(clients) <= max_clients
     ):
         raise DemoConflictError
     organization = organizations[0]
@@ -146,50 +170,93 @@ async def _existing_demo(
         raise DemoConflictError
 
     by_id = {client.client_id: client for client in clients}
-    for client_id, registration, policy in _clients(
-        settings, organization.public_id, resource.public_id
-    ):
-        row = by_id.get(client_id)
+    expected_clients = _clients(
+        inspector_id,
+        public_id,
+        settings.mcp_server.demo_redirect_uris,
+        organization.public_id,
+        resource.public_id,
+    )
+    for client_id, registration, policy in expected_clients:
+        row = by_id.pop(client_id, None)
         if row is None:
             raise DemoConflictError
-        actual = OAuth2ClientReadDTO.model_validate(row)
-        expected = OAuth2ClientReadDTO(
-            client_id=client_id,
-            client_secret=actual.client_secret
-            if registration.is_confidential
-            else None,
-            resource_policy=policy.resource_policy,
-            **registration.model_dump(exclude={"user_organization_ids"}),
-        )
-        assigned = list(
-            await db.scalars(
-                select(OrganizationDB.public_id)
-                .join(OAuth2ClientUserOrganizationDB)
-                .where(OAuth2ClientUserOrganizationDB.client_id == row.id)
+        await _verify_client(db, resources, row, registration, policy)
+    for row in by_id.values():
+        # A restart must reject foreign clients and drift in dynamic grants.
+        try:
+            registration = public_registration(
+                RegistrationRequest(
+                    redirect_uris=row.redirect_uris or [],
+                    grant_types=row.grant_types,
+                    scope=" ".join(row.scopes),
+                ),
+                settings.mcp_server,
+                organization.public_id,
             )
-        )
-        if (
-            actual != expected
-            or assigned != registration.user_organization_ids
-            or await resources.client_policy(client_id) != policy
+        except (OAuth2ProtocolError, ValueError) as exc:
+            raise DemoConflictError from exc
+        if any(
+            not settings.oauth2.is_grant_enabled(grant) for grant in row.grant_types
         ):
             raise DemoConflictError
-    inspector_id = settings.mcp_server.inspector_client_id
-    if inspector_id is None or not (stored_hash := by_id[inspector_id].client_secret):
+        await _verify_client(
+            db,
+            resources,
+            row,
+            registration,
+            profile_policy(resource.public_id, row.scopes),
+        )
+    stored_hash = next(
+        row.client_secret for row in clients if row.client_id == inspector_id
+    )
+    if not stored_hash:
         raise DemoConflictError
     return organization.public_id, stored_hash
 
 
+async def _verify_client(
+    db: AsyncSession,
+    resources: ResourceManagement,
+    row: OAuth2ClientDB,
+    registration: OAuth2ClientRegistrationDTO,
+    policy: ClientResourceAccess,
+) -> None:
+    """Compare every persisted registration and assignment with its policy."""
+    client_id = row.client_id
+    actual = OAuth2ClientReadDTO.model_validate(row)
+    expected = OAuth2ClientReadDTO(
+        client_id=client_id,
+        client_secret=actual.client_secret if registration.is_confidential else None,
+        resource_policy=policy.resource_policy,
+        **registration.model_dump(exclude={"user_organization_ids"}),
+    )
+    assigned = list(
+        await db.scalars(
+            select(OrganizationDB.public_id)
+            .join(OAuth2ClientUserOrganizationDB)
+            .where(OAuth2ClientUserOrganizationDB.client_id == row.id)
+        )
+    )
+    if (
+        actual != expected
+        or assigned != registration.user_organization_ids
+        or await resources.client_policy(client_id) != policy
+    ):
+        raise DemoConflictError
+
+
 def _clients(
-    settings: Settings, organization_id: UUID, resource_id: UUID
+    inspector_id: UUID,
+    public_id: UUID,
+    redirect_uris: tuple[str, ...],
+    organization_id: UUID,
+    resource_id: UUID,
 ) -> list[tuple[UUID, OAuth2ClientRegistrationDTO, ClientResourceAccess]]:
     """Describe the two independent authorities for the same protected resource."""
-    config = settings.mcp_server
-    if config.inspector_client_id is None or config.demo_client_id is None:
-        raise DemoConflictError
     return [
         (
-            config.inspector_client_id,
+            inspector_id,
             OAuth2ClientRegistrationDTO(
                 name="MCP Demo Inspector",
                 grant_types=[OAuth2GrantType.CLIENT_CREDENTIALS],
@@ -206,20 +273,15 @@ def _clients(
             ),
         ),
         (
-            config.demo_client_id,
+            public_id,
             OAuth2ClientRegistrationDTO(
                 name="MCP Demo",
                 grant_types=[OAuth2GrantType.AUTHORIZATION_CODE],
                 scopes=SCOPES,
-                redirect_uris=list(config.demo_redirect_uris),
+                redirect_uris=list(redirect_uris),
                 user_organization_access=OAuth2ClientUserOrganizationAccess.SINGLE,
                 user_organization_ids=[organization_id],
             ),
-            ClientResourceAccess(
-                resource_policy=OAuth2ClientResourcePolicy.RESOURCE_BOUND,
-                assignments=[
-                    ResourceAssignment(resource_id=resource_id, scopes=SCOPES)
-                ],
-            ),
+            profile_policy(resource_id, SCOPES),
         ),
     ]

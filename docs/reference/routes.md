@@ -79,6 +79,7 @@ Other guides link here instead of restating the mounting rules.
 | `browser_session.enabled=false` or either administration toggle is false | Corresponding management UI absent | Organization and server APIs unchanged | UI toggles never disable API authority. |
 | `ui.mail_reader_enabled=true`, enabled capture delivery | `/mail/` and `/mail/{message_id}` | No reader JSON API | The entire mailbox is anonymously accessible through full pages and HTMX fragments. |
 | `ui.mail_reader_enabled=false` | No mail reader routes | Other routes unchanged | Capture delivery alone never publishes the inbox. |
+| `mcp_server.dcr_enabled=true` | Unchanged | Unchanged | Enables public MCP registration at `POST /oauth2/register` and advertises it in OAuth discovery. |
 | `mcp_server_enabled=true` | Unchanged | Unchanged | Experimental Streamable HTTP at `/mcp` and public resource metadata at `/.well-known/oauth-protected-resource/mcp`. |
 | `mcp_server_enabled=false` | Unchanged | Unchanged | Both MCP paths are absent and the SDK stays inactive. |
 
@@ -451,6 +452,8 @@ Protocol paths below include their canonical `/oauth2` prefix.
 | --- | --- | --- |
 | `GET`, `POST` | `/oauth2/authorize` | Start an authorization-code request with PKCE. |
 | `POST` | `/oauth2/authorize/decision` | Approve or deny a server-side authorization transaction. |
+| `GET` | `/.well-known/oauth-protected-resource/mcp` | Discover the enabled MCP resource and its supported scopes. |
+| `POST` | `/oauth2/register` | Register a public MCP client when explicitly enabled. |
 | `POST` | `/oauth2/token` | Exchange a supported grant for tokens. |
 | `POST` | `/oauth2/revoke` | Revoke a token. |
 | `POST` | `/oauth2/introspect` | Check token activity as an authenticated client. |

@@ -19,6 +19,7 @@ async def landing_page(
     return render_page(
         request,
         "landing.html",
+        dcr_enabled=settings.mcp_server.dcr_enabled,
         demo_client_id=(
             settings.mcp_server.demo_client_id
             if settings.mcp_server.demo_enabled

@@ -4,18 +4,21 @@ import re
 import shutil
 from importlib.util import find_spec
 from pathlib import Path
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import httpx
 import pytest
 from app.db.models.oauth2_client import OAuth2ClientDB
+from app.db.models.oauth2_resource import OAuth2ResourceDB
+from app.db.models.organization import OrganizationDB
+from app.db.models.user import UserDB
 from app.main import create_app
 from app.notifications.dispatcher import dispatch_pending_once
 from app.settings.root import Settings
 from asgi_lifespan import LifespanManager
 from fastapi import FastAPI, status
 from pydantic import ValidationError
-from sqlalchemy import select, update
+from sqlalchemy import delete, select, update
 
 from tests.fixtures.app import open_test_client
 from tests.fixtures.auth import login_browser, UserCredentials
@@ -40,11 +43,11 @@ DEMO = {
     "inspector_client_secret": SECRET,
 }
 AUTH = (INSPECTOR, SECRET)
-DEMO_SETTINGS = app_settings(
-    mcp_server_enabled=True,
-    mcp_server=DEMO,
-    mail={"enabled": True, "provider": "capture"},
-    ui={
+DEMO_CONFIG = {
+    "mcp_server_enabled": True,
+    "mcp_server": DEMO,
+    "mail": {"enabled": True, "provider": "capture"},
+    "ui": {
         "mail_reader_enabled": True,
         "urls": {
             "verification": "http://testserver/verify-email",
@@ -53,8 +56,10 @@ DEMO_SETTINGS = app_settings(
             "device_interaction": "http://testserver/oauth2/device/verify",
         },
     },
-    browser_session={"csrf": {"public_origin": "http://testserver"}},
-)
+    "browser_session": {"csrf": {"public_origin": "http://testserver"}},
+}
+
+DEMO_SETTINGS = app_settings(**DEMO_CONFIG)
 requires_mcp = pytest.mark.skipif(find_spec("mcp") is None, reason="Install MCP extra")
 
 
@@ -149,8 +154,39 @@ async def _register(app: FastAPI, client: httpx.AsyncClient) -> httpx.Response:
     return login
 
 
+async def _demo_client(app: FastAPI, client: httpx.AsyncClient) -> str:
+    """Register a public client when enabled and check restart compatibility."""
+    if not app.state.settings.mcp_server.dcr_enabled:
+        assert (
+            await client.post("/oauth2/register", json={})
+        ).status_code == status.HTTP_404_NOT_FOUND
+        return CLIENT
+    result = await client.post(
+        "/oauth2/register",
+        json={
+            "redirect_uris": [REDIRECT],
+            "token_endpoint_auth_method": "none",
+            "grant_types": ["authorization_code", "refresh_token"],
+            "scope": "profile:read profile:write",
+        },
+    )
+    assert result.status_code == status.HTTP_201_CREATED
+    client_id = result.json()["client_id"]
+    assert client_id != CLIENT
+    async with LifespanManager(create_app(app.state.settings)):
+        pass
+    return str(client_id)
+
+
 @requires_mcp
-@DEMO_SETTINGS
+@pytest.mark.parametrize(
+    "settings_overrides",
+    [
+        DEMO_CONFIG,
+        DEMO_CONFIG | {"mcp_server": DEMO | {"dcr_enabled": True}},
+    ],
+    indirect=True,
+)
 @pytest.mark.asyncio
 async def test_public_demo(
     app: FastAPI,
@@ -162,6 +198,8 @@ async def test_public_demo(
     """Exercise the actual OAuth endpoints and tools, then replace the database."""
     import httpx2  # noqa: PLC0415
 
+    dynamic = app.state.settings.mcp_server.dcr_enabled
+    client_id = await _demo_client(app, client)
     landing = await client.get("/")
     assert CLIENT in landing.text
     assert RESOURCE in landing.text
@@ -191,7 +229,7 @@ async def test_public_demo(
     ).status_code == status.HTTP_403_FORBIDDEN
     wrong_callback = await request_authorization_code(
         client,
-        client_id=CLIENT,
+        client_id=client_id,
         redirect_uri=REDIRECT + "/",
         resource=RESOURCE,
         scope="profile:read",
@@ -199,10 +237,19 @@ async def test_public_demo(
     )
     assert wrong_callback.status_code == status.HTTP_400_BAD_REQUEST
     assert "location" not in wrong_callback.headers
+    consent = await request_authorization_code(
+        client,
+        client_id=client_id,
+        resource=RESOURCE,
+        scope="profile:read",
+        consent=None,
+    )
+    assert consent.status_code == status.HTTP_200_OK
+    assert "transaction_id" in consent.text
     response = await request_authorization_code(
         client,
         login_response=login,
-        client_id=CLIENT,
+        client_id=client_id,
         resource=RESOURCE,
         scope="profile:read profile:write",
     )
@@ -210,7 +257,7 @@ async def test_public_demo(
         "/oauth2/token",
         data={
             "grant_type": "authorization_code",
-            "client_id": CLIENT,
+            "client_id": client_id,
             "redirect_uri": REDIRECT,
             "code": authorization_code_from_redirect(response),
             "code_verifier": CODE_VERIFIER,
@@ -219,7 +266,7 @@ async def test_public_demo(
     )
     assert token.status_code == status.HTTP_200_OK
     access = token.json()["access_token"]
-    assert token.json()["refresh_token"] is None
+    assert bool(token.json()["refresh_token"]) == dynamic
     assert (
         await client.post(
             "/oauth2/token", auth=AUTH, data={"grant_type": "client_credentials"}
@@ -274,11 +321,37 @@ async def test_public_demo(
         assert not result.json()["result"].get("isError")
     assert result.json()["result"]["structuredContent"]["first_name"] == "Demo"
 
+    await _check_reset(app, tmp_path, migrated_database_template, client_id, access)
+
+
+async def _check_reset(
+    app: FastAPI,
+    tmp_path: Path,
+    migrated_database_template: Path,
+    client_id: str,
+    access: str,
+) -> None:
+    """Check client identity after a database reset."""
     reset_path = tmp_path / "reset.db"
     shutil.copyfile(migrated_database_template, reset_path)
     fresh = create_app(app.state.settings.model_copy(update={"db_path": reset_path}))
     async with LifespanManager(fresh), open_test_client(fresh) as restarted:
         assert fresh.state.demo_organization_id != app.state.demo_organization_id
+        if client_id != CLIENT:
+            stale = await request_authorization_code(
+                restarted,
+                client_id=client_id,
+                resource=RESOURCE,
+                scope="profile:read",
+                consent=None,
+            )
+            assert stale.status_code == status.HTTP_400_BAD_REQUEST
+            assert "location" not in stale.headers
+            replacement = await restarted.post(
+                "/oauth2/register", json={"redirect_uris": [REDIRECT]}
+            )
+            assert replacement.status_code == status.HTTP_201_CREATED
+            assert replacement.json()["client_id"] != client_id
         assert (
             await restarted.post(
                 "/oauth2/introspect", data={"token": access}, auth=AUTH
@@ -329,3 +402,142 @@ async def test_restart_and_conflicts(app: FastAPI) -> None:
                 OAuth2ClientDB.client_id == settings.mcp_server.demo_client_id
             )
         ) == ["profile:read"]
+
+
+@requires_mcp
+@DEMO_SETTINGS
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "conflict", ["extra_org", "disabled_resource", "missing_client", "empty_hash"]
+)
+async def test_restart_rejects_partial_or_altered_installations(
+    app: FastAPI, conflict: str
+) -> None:
+    """Refuse to repair or take over a database with incompatible demo state."""
+    from app.mcp_server.demo import DemoConflictError  # noqa: PLC0415
+
+    async with app.state.core_session_factory.begin() as db:
+        if conflict == "extra_org":
+            db.add(OrganizationDB(name="Existing organization"))
+        elif conflict == "disabled_resource":
+            await db.execute(update(OAuth2ResourceDB).values(is_active=False))
+        elif conflict == "missing_client":
+            await db.execute(
+                update(OAuth2ClientDB)
+                .where(
+                    OAuth2ClientDB.client_id
+                    == app.state.settings.mcp_server.demo_client_id
+                )
+                .values(client_id=uuid4())
+            )
+        else:
+            await db.execute(
+                update(OAuth2ClientDB)
+                .where(OAuth2ClientDB.is_confidential.is_(True))
+                .values(client_secret="")
+            )
+    with pytest.raises(DemoConflictError):
+        async with LifespanManager(create_app(app.state.settings)):
+            pass
+
+
+@requires_mcp
+@DEMO_SETTINGS
+@pytest.mark.asyncio
+async def test_demo_refuses_existing_users_without_an_organization(
+    app: FastAPI,
+) -> None:
+    """A surviving user alone prevents treating the database as disposable."""
+    from app.mcp_server.demo import DemoConflictError  # noqa: PLC0415
+
+    async with app.state.core_session_factory.begin() as db:
+        await db.execute(delete(OAuth2ClientDB))
+        await db.execute(delete(OAuth2ResourceDB))
+        await db.execute(delete(OrganizationDB))
+        db.add(UserDB(hashed_password=str(uuid4()), is_active=False))
+    with pytest.raises(DemoConflictError):
+        async with LifespanManager(create_app(app.state.settings)):
+            pass
+
+
+@requires_mcp
+@DEMO_SETTINGS
+@pytest.mark.asyncio
+async def test_bootstrap_refuses_disabled_configuration(app: FastAPI) -> None:
+    """Calling bootstrap directly must still require the explicit demo opt-in."""
+    from app.mcp_server.demo import bootstrap_demo  # noqa: PLC0415
+
+    settings = Settings.model_validate(
+        {
+            **app.state.settings.model_dump(),
+            "mcp_server": DEMO | {"demo_enabled": False},
+        }
+    )
+    async with app.state.core_session_factory() as db:
+        with pytest.raises(ValueError, match="requires explicit configuration"):
+            await bootstrap_demo(db, settings, RESOURCE, app.state.password_hasher)
+
+
+@requires_mcp
+@DEMO_SETTINGS
+@pytest.mark.asyncio
+async def test_existing_policy_cannot_be_initialized_again(app: FastAPI) -> None:
+    """The bootstrap path cannot replace a registered client's existing grants."""
+    from app.oauth2.resources.management import (  # noqa: PLC0415
+        InvalidResourcePolicyError,
+        ResourceManagement,
+    )
+
+    async with app.state.core_session_factory.begin() as db:
+        resources = ResourceManagement(db, app.state.settings.oauth2)
+        client_id = app.state.settings.mcp_server.demo_client_id
+        existing = await resources.client_policy(client_id)
+        with pytest.raises(InvalidResourcePolicyError):
+            await resources.initialize_policy(client_id, existing)
+        assert await resources.client_policy(client_id) == existing
+
+
+@requires_mcp
+@app_settings(**(DEMO_CONFIG | {"mcp_server": DEMO | {"dcr_enabled": True}}))
+@pytest.mark.asyncio
+@pytest.mark.parametrize("drift", ["callback", "refresh", "consent"])
+async def test_dynamic_client_drift_stops_restart(
+    app: FastAPI, client: httpx.AsyncClient, drift: str
+) -> None:
+    """Reject changed client policy even when the two fixed registrations match."""
+    from app.mcp_server.demo import DemoConflictError  # noqa: PLC0415
+
+    result = await client.post(
+        "/oauth2/register",
+        json={
+            "redirect_uris": [REDIRECT],
+            "grant_types": ["authorization_code", "refresh_token"],
+        },
+    )
+    assert result.status_code == status.HTTP_201_CREATED
+    settings = app.state.settings
+    if drift == "refresh":
+        settings = Settings.model_validate(
+            {
+                **settings.model_dump(),
+                "oauth2": {
+                    **settings.oauth2.model_dump(),
+                    "refresh_token_enabled": False,
+                },
+            }
+        )
+    else:
+        changes = (
+            {"redirect_uris": ["https://other.example/cb"]}
+            if drift == "callback"
+            else {"requires_consent": False}
+        )
+        async with app.state.core_session_factory.begin() as db:
+            await db.execute(
+                update(OAuth2ClientDB)
+                .where(OAuth2ClientDB.client_id == UUID(result.json()["client_id"]))
+                .values(**changes)
+            )
+    with pytest.raises(DemoConflictError):
+        async with LifespanManager(create_app(settings)):
+            pass

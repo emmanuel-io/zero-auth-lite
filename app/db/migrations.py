@@ -5,8 +5,8 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from alembic.config import Config
-from alembic.migration import MigrationContext
 from alembic.script import ScriptDirectory
+from sqlalchemy import inspect, text
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 
@@ -27,8 +27,12 @@ def _expected_migration_heads() -> frozenset[str]:
 
 def _database_migration_heads(sync_connection: "Connection") -> frozenset[str]:
     """Return the Alembic heads currently recorded in the database."""
-    context = MigrationContext.configure(sync_connection)
-    return frozenset(context.get_current_heads())
+    # Read Alembic's default version table without initializing a migration
+    # context and logging its DDL settings on every readiness probe.
+    if not inspect(sync_connection).has_table("alembic_version"):
+        return frozenset()
+    revisions = sync_connection.scalars(text("SELECT version_num FROM alembic_version"))
+    return frozenset(revisions)
 
 
 def _require_current_migration_heads(

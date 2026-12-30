@@ -144,12 +144,26 @@ Because the current verification endpoint uses browser authentication,
 enabling device code requires the session feature. Sessionless interactive
 authentication is intentionally not implemented.
 
+## Dynamic registration for MCP
+
+The optional MCP server can issue a public client ID through
+`POST /oauth2/register`. The client discovers the endpoint in OAuth
+authorization server metadata. The operator chooses the exact HTTPS
+callbacks and one organization. The server assigns only the embedded
+`/mcp` resource and the requested profile scopes.
+
+Registration creates no user session or token. The user must sign in and
+approve the requested scopes. The client must use authorization code with
+PKCE S256 and the exact callback. The optional refresh grant requires
+server support and an explicit request at registration. Manual registrations
+remain available through the existing operator interface.
+
 ## Supported Subset
 
 ZeroAuthLite supports authorization code with mandatory PKCE S256, refresh token,
 client credentials, and device code. It also implements revocation and
 introspection. It deliberately does not implement password, implicit, hybrid,
-dynamic client registration, PAR, JAR, DPoP, or token exchange.
+PAR, JAR, DPoP, or token exchange.
 
 ## Introspection And Principal Resolution
 

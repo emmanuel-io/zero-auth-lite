@@ -69,6 +69,11 @@ and stops it before database disposal. Resource registration and grants
 remain in the existing OAuth2 registry. The standalone worker continues
 to handle notifications and maintenance.
 
+With `mcp_server.dcr_enabled`, OAuth discovery advertises `/oauth2/register`.
+The typed JSON endpoint assigns one organization and the MCP resource in
+the same transaction as client creation. It reuses the public client policy
+and exact callback checks. Demo restarts verify dynamic registrations too.
+
 With `mcp_server.demo_enabled`, the same startup lock protects one transaction
 that creates the demo organization, resource, clients and assignments. A
 restart checks the existing policy and verifies the inspector's secret against

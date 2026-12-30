@@ -11,6 +11,11 @@ if TYPE_CHECKING:
 
 def validate_feature_topology(settings: Settings) -> None:
     """Reject incompatible authentication and presentation capabilities."""
+    if settings.mcp_server.dcr_enabled and not (
+        settings.mcp_server_enabled and settings.oauth2.authorization_code_enabled
+    ):
+        msg = "MCP DCR requires the MCP Server and authorization code."
+        raise ValueError(msg)
     if settings.mcp_server.demo_enabled and not (
         settings.mcp_server_enabled
         and settings.oauth2.authorization_code_enabled

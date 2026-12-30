@@ -11,6 +11,42 @@ installation, install the optional extra with `uv sync --frozen --extra mcp`.
 The disabled application runs without it. The [independent example](../README.md)
 demonstrates a separate resource server using only public OAuth interfaces.
 
+## Optional dynamic client registration
+
+Enable `ZA_MCP_SERVER__DCR_ENABLED=true` alongside MCP to advertise
+`POST /oauth2/register` in OAuth discovery. Outside the demo, configure
+`ZA_MCP_SERVER__DCR_ORGANIZATION_ID` with an existing organization UUID
+and `ZA_MCP_SERVER__DCR_REDIRECT_URIS` with a JSON array of exact HTTPS
+callbacks. Register the active MCP resource and inspector through the
+operator UI first. In demo mode use only the demo callback list and
+organization. The configured manual client remains available.
+
+The endpoint accepts public registration without an initial access token.
+A callback allowlist limits where codes can go. It does not authenticate
+the registering application. Use a trusted edge to limit request size
+and frequency. The server admits up to 32 profile grant assignments,
+including manual grants. The demo reserves one for its configured client.
+A full registry returns 503. Repeated registrations create distinct UUIDs.
+
+A compatible client submits JSON such as
+
+```json
+{
+  "redirect_uris": ["https://client.example/callback"],
+  "token_endpoint_auth_method": "none",
+  "grant_types": ["authorization_code", "refresh_token"],
+  "response_types": ["code"],
+  "scope": "profile:read profile:write"
+}
+```
+
+The server returns HTTP 201 and effective metadata, including a UUID4
+client ID. The consent screen uses a server-owned name. The client may
+omit refresh or request it when enabled. Omitted scope selects both
+profile scopes. Registration issues no secret, token, identity scopes,
+administration rights or introspection assignment. No remote metadata
+or keys are fetched. The client must still use PKCE S256 and consent.
+
 ## Disposable public demo
 
 Use the standard standalone image with one Render instance and ephemeral
@@ -50,7 +86,11 @@ permissions stop startup. The demo skips operator bootstrap.
 
 **Every database reset invalidates existing users, sessions and tokens.**
 The public OAuth client ID stays stable. Visitors must register again and
-authorize a fresh session using the same client settings.
+authorize a fresh session. A dynamic client survives a restart with the
+same database. A reset erases its ID. A connection that caches that ID
+must register again. In ChatGPT, recreate the connection if reconnecting
+reuses the old ID. Keep DCR enabled while a demo database contains dynamic
+registrations. The startup check refuses unexpected clients when disabled.
 
 ### Try the demo
 

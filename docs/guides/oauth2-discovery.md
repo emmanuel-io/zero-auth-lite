@@ -34,6 +34,11 @@ methods. PKCE advertises only `S256`; password, implicit, and hybrid flows are
 not advertised. OIDC discovery requires `jwks_uri`. Discovery, access tokens,
 ID tokens, and introspection use the exact same issuer.
 
+When MCP dynamic registration is enabled, OAuth authorization server metadata
+includes `registration_endpoint` on the configured issuer origin. The public
+registration flow supports `none` for token endpoint authentication. The
+separate OpenID Connect discovery document describes identity features.
+
 ## Authorization response issuer
 
 The issuer is an exact string. For example, `https://Auth.Example:443/tenant/%7e/`

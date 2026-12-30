@@ -6,7 +6,7 @@ from app.oauth2.grants.types import OAuth2GrantType
 from app.oauth2.schemas import OAuth2AuthorizationServerMetadata
 from app.oauth2.settings import OAuth2Settings
 from app.oauth2.urls import public_route_url
-from app.settings.dependencies import OAuth2SettingsDep
+from app.settings.dependencies import SettingsDep
 
 
 def token_endpoint_auth_methods_supported(settings: OAuth2Settings) -> list[str]:
@@ -34,9 +34,10 @@ def enabled_grant_types_supported(settings: OAuth2Settings) -> list[str]:
 
 def _build_metadata(
     request: Request,
-    settings: OAuth2SettingsDep,
+    root: SettingsDep,
 ) -> OAuth2AuthorizationServerMetadata:
     """Build one typed metadata response."""
+    settings = root.oauth2
     grant_types_supported = enabled_grant_types_supported(settings)
     authorization_code_enabled = settings.is_grant_enabled(
         OAuth2GrantType.AUTHORIZATION_CODE
@@ -47,6 +48,13 @@ def _build_metadata(
         issuer=settings.issuer,
         authorization_response_iss_parameter_supported=(
             settings.authorization_response_iss_parameter_supported
+        ),
+        registration_endpoint=(
+            public_route_url(
+                request, issuer=settings.issuer, route_name="register_mcp_client"
+            )
+            if root.mcp_server.dcr_enabled
+            else None
         ),
         authorization_endpoint=(
             public_route_url(
@@ -129,7 +137,7 @@ def _build_metadata(
 
 async def oauth_authorization_server_metadata(
     request: Request,
-    settings: OAuth2SettingsDep,
+    settings: SettingsDep,
 ) -> OAuth2AuthorizationServerMetadata:
     """Return OAuth2 Authorization Server Metadata."""
     return _build_metadata(request, settings)

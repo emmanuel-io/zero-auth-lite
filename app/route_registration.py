@@ -115,6 +115,7 @@ from app.http_paths import (
     OAUTH2_TOKEN_ENDPOINT,
     OAUTH2_USERINFO_ENDPOINT,
 )
+from app.mcp_server.registration import register_mcp_client, RegistrationResponse
 from app.oauth2 import metadata as oauth_metadata
 from app.oauth2.authorization import router as authorization
 from app.oauth2.devices import router as device_authorization
@@ -248,6 +249,27 @@ def register_oauth2_routes(router: APIRouter, settings: Settings) -> None:
         response_model_exclude_none=True,
         name="oauth_authorization_server_metadata",
     )
+    if settings.mcp_server.dcr_enabled:
+        router.add_api_route(
+            "/oauth2/register",
+            register_mcp_client,
+            methods=["POST"],
+            tags=[OAUTH2_AUTHORIZATION_CODE_FLOW_TAG],
+            route_class_override=OAuth2ProtocolRoute,
+            status_code=status.HTTP_201_CREATED,
+            response_model=RegistrationResponse,
+            responses={
+                400: {
+                    "description": "Invalid registration.",
+                    "model": OAuth2ErrorResponse,
+                },
+                503: {
+                    "description": "Registration unavailable.",
+                    "model": OAuth2ErrorResponse,
+                },
+            },
+            name="register_mcp_client",
+        )
     if settings.oauth2.oidc_enabled:
         router.add_api_route(
             openid_configuration_path(settings.oauth2.issuer),

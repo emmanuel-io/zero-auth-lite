@@ -20,9 +20,10 @@
     <p class="muted">Connect your MCP client using authorization code with PKCE S256. Approve <code>profile:read</code> and <code>profile:write</code> to read and update your name.</p>
     <ul class="feature-list">
       <li>Server URL <span>{{ demo_resource }}</span></li>
+      {% if dcr_enabled %}<li>Dynamic registration <span>Choose automatic OAuth client registration.</span></li>{% endif %}
       <li>Public client ID <span>{{ demo_client_id }}</span></li>
     </ul>
-    <p class="field-hint">Database resets erase accounts and invalidate sessions and tokens. Register again with the same client settings.</p>
+    <p class="field-hint">Database resets erase accounts and invalidate sessions and tokens. {% if dcr_enabled %}Create a new connection to register a fresh client. The manual client ID stays available.{% else %}Register again with the same client settings.{% endif %}</p>
   </section>
   {% endif %}
   <section class="landing-section" aria-labelledby="available-title">
