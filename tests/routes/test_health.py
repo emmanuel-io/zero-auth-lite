@@ -1,5 +1,6 @@
 """Black-box HTTP tests for the health endpoint."""
 
+import logging
 from unittest.mock import patch
 
 import httpx
@@ -30,12 +31,42 @@ async def test_liveness_returns_ok_while_lifespan_is_active(
 @pytest.mark.asyncio
 async def test_readiness_returns_ok_for_current_migrated_database(
     client: httpx.AsyncClient,
+    caplog: pytest.LogCaptureFixture,
 ) -> None:
-    """Assert readiness confirms SQLite and the checkout's Alembic heads."""
-    response = await client.get("/health/ready")
+    """Keep HTTP summaries without Alembic setup messages on repeated probes."""
+    with caplog.at_level(logging.INFO):
+        responses = [await client.get("/health/ready") for _ in range(2)]
 
-    assert response.status_code == status.HTTP_200_OK
-    assert response.json() == {"status": "ok"}
+    for response in responses:
+        assert response.status_code == status.HTTP_200_OK
+        assert response.json() == {"status": "ok"}
+    assert not any(
+        record.name == "alembic.runtime.migration" for record in caplog.records
+    )
+    assert sum(record.name == "app.http" for record in caplog.records) == len(responses)
+
+
+@pytest.mark.asyncio
+async def test_readiness_detects_revision_changes_after_startup(
+    app: FastAPI,
+    client: httpx.AsyncClient,
+) -> None:
+    """Check the live database again after a revision change and recovery."""
+    async with app.state.core_engine.begin() as connection:
+        await connection.exec_driver_sql(
+            "INSERT INTO alembic_version (version_num) VALUES ('unexpected')"
+        )
+
+    response = await client.get("/health/ready")
+    assert response.status_code == status.HTTP_503_SERVICE_UNAVAILABLE
+    assert response.json() == {"status": "not_ready"}
+
+    async with app.state.core_engine.begin() as connection:
+        await connection.exec_driver_sql(
+            "DELETE FROM alembic_version WHERE version_num = 'unexpected'"
+        )
+
+    assert (await client.get("/health/ready")).status_code == status.HTTP_200_OK
 
 
 @pytest.mark.asyncio

@@ -38,6 +38,15 @@ authentication workflow tokens may appear there. The same correlation ID is
 returned as `X-Request-ID` and is reused when a valid client-supplied request ID
 is accepted.
 
+At INFO, each successful `GET /health/ready` produces one `app.http` summary.
+The probe reads the revisions in SQLite's `alembic_version` table and compares
+them with the cached migration heads shipped with the server. Reading the
+table on every request lets the probe detect schema changes after startup.
+The first failed probe logs a warning and returns `503`. Further failures
+return `503` until the database is ready again, when the server logs recovery.
+Alembic reports its migration context and DDL settings when running migration
+commands.
+
 Logs emitted outside an HTTP request, including startup, cleanup, and outbox
 worker activity, use `cid:background` because no request correlation exists.
 When a request publishes a durable outbox event, its correlation ID is stored
